@@ -1,35 +1,41 @@
-# CareerGraph data contracts (MS2)
+# CareerGraph Data Formats (MS2)
 
-Four JSON formats that pass between pipeline stages. Agree on these first so everyone can build in parallel.
+Use these JSON examples to build in parallel. Each program should produce the agreed format, replacing sample content with real data.
 
-| File | Produced by | Read by |
-| --- | --- | --- |
-| `examples/job.json` | data-snapshot (Jasper's tracker export) | jd-parser, rag-index, api |
-| `examples/jd_requirements.json` | jd-parser (rules + LLM fallback) | rag-index, matcher |
-| `examples/resume_profile.json` | resume extractor (LLM) | matcher |
-| `examples/match_result.json` | matcher + recommendation | api, frontend |
+## Files
 
-All examples use the running example from the slides (one JD with R1–R4, one resume with E1.1 and P1.1).
+| Example | Contains | Produced by | Used by |
+| --- | --- | --- | --- |
+| `examples/job.json` | Job details, full JD, and source | Jasper's tracker export | JD parser, retrieval, backend |
+| `examples/jd_requirements.json` | Individual JD requirements | JD parser | Retrieval, matching |
+| `examples/resume_profile.json` | Education, experience, skills, and resume evidence | Resume extractor | Retrieval, matching |
+| `examples/match_result.json` | Requirement results, evidence references, and recommendations | Matching and recommendation code | Backend, frontend |
 
-## Rules
+- **`models.py`** defines the allowed fields and values.
+- **`validate.py`** checks the four files and their references.
 
-- **Copy, don't infer.** `source_quote`, `source_text` are verbatim. Missing values are `null`.
-- **IDs are the glue.** Requirements are `R1, R2, …`; evidence is `E1.1` (experience 1, bullet 1) or `P1.1` (project 1, bullet 1); education `ED1`. Match results cite these IDs only.
-- **Skills keep both names.** `{"raw": "sklearn", "canonical": "scikit-learn"}`. `canonical` comes from the alias table.
-- **OR groups.** `skills_any_of` and `qualification_any_of`: any one item satisfies. Inside a qualification path, degree AND years both apply.
-- **Status words.** Eligibility uses `met / not_met / unknown`. Skills and capabilities use `supported / partial / insufficient / uncertain`.
-- **Versions.** Every output records the snapshot and the version of the code/prompt/alias table that produced it.
+The examples use the slides' sample job and resume.
 
-## Validate
+## Shared rules
+
+- Copy source text exactly. Use `null` for missing information.
+- Match results cite requirement IDs (`R1`) and resume record or bullet IDs (`ED1`, `E1`, `P1.1`). Requirement IDs belong to a specific job.
+- Keep both `raw` and `canonical` skill names. Use the shared alias table for `canonical`.
+- `any_of` means one option is enough. Within a qualification option, both degree and years must be satisfied.
+- Eligibility results use `met`, `not_met`, or `unknown`. Other requirement results use `supported`, `partial`, `insufficient`, or `uncertain`.
+- Fill in the data and processing version fields.
+
+## Check your files
+
+Run from this folder with Pydantic 2 installed:
 
 ```bash
-pip install pydantic
-python validate.py              # checks examples/
-python validate.py my_outputs/  # checks your own four files
+python validate.py              # Check examples/
+python validate.py my_outputs/  # Check your own four files
 ```
 
-Besides the field formats, it checks that every quote appears in the JD, every cited ID exists in the resume or JD, and every requirement has a result. This is the "code checks structure and source quotes" step from the slides. Use the same models in your stage before writing output.
+Checks formats, JD quotes, evidence references, a result for every requirement, and consistent job IDs. Passing does not prove the matching decisions are correct; resume quotes also need separate checks.
 
-## Changing a format
+## Change a format
 
-Edit `models.py` and the matching example together, run `validate.py`, and tell the team before merging.
+Formats can change. Update `models.py` and affected examples together, run validation, and notify teammates so they can update their code.
