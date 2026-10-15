@@ -51,8 +51,9 @@ when changing normalization policy; a name match alone does not establish abilit
 
 `jd_parser.parse_job(job, client, model=...)` accepts a validated `Job` and an
 existing Google Gen AI client configured for Vertex AI, as in the course examples.
-It makes one request and returns `JDRequirements` using the input job's IDs and
-the parser/alias versions. Model output must contain only `requirements`.
+It returns `JDRequirements` using the input job's IDs and parser/alias versions.
+Supported skill lists use rules; other input makes one model request whose output
+must contain only `requirements`.
 
 The parser checks the shared schema, unique requirement IDs, exact nonblank quotes,
 and skill names within their quotes; skill spellings use the shared alias table.
@@ -81,6 +82,19 @@ the suspect fields are cleared for review. No qualification is inferred from a
 capability without those fields. This guard checks returned quotes, not missing
 requirements or conditions omitted from a quote. The prompt now asks for all
 capabilities and employment conditions; coverage still needs a source review.
+
+Parser v0.4 first accepts complete lists under exact `Required skills:` or
+`Preferred skills:` headings, with `- ` bullets containing shared known names.
+Blank lines and surrounding indentation are ignored. Single skills, simple `and`
+lists (separate requirements) and `or` lists (one alternatives group) need no model.
+The quote retains the full bullet content without its marker; raw names keep case
+and internal whitespace. Results use `parsed_by=rule` and the same validation.
+Unknown skills, narrative, conditions, mixed logic, overlapping/repeated names in
+a combined bullet, other headings/markers, or an empty result trigger one call with
+the entire unchanged JD; no partial rules merge.
+Whole names such as `Weights and Biases` are recognized first, but compound wording
+such as `Weights and Biases and SQL` falls back. This deliberately small grammar
+does not cover ordinary prose JDs. The reviewed live samples still use LLM extraction.
 
 Run from this folder with Pydantic 2 installed:
 

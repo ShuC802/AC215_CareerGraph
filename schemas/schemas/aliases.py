@@ -14,6 +14,10 @@ _normalizer = Normalizer()
 ALIAS_VERSION = _normalizer.version
 
 
+def is_known_skill(raw: str) -> bool:
+    return _normalizer.is_known(raw)
+
+
 def normalize_skill(raw: str) -> Skill:
     """Preserve source text; normalize only spelling, never inferred ability."""
     return Skill(**_normalizer.skill(raw))

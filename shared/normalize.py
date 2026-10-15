@@ -28,6 +28,9 @@ class Normalizer:
                 self._lookup[_key(name)] = canonical
         self.unmapped: set[str] = set()
 
+    def is_known(self, raw: str) -> bool:
+        return _key(raw) in self._lookup
+
     def canonical(self, raw: str) -> str:
         """Normalize spelling and record unknown names without inferring ability."""
         key = _key(raw)
