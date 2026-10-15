@@ -70,6 +70,18 @@ use eligibility priority; preferred ones stay preferred. In both fallbacks,
 the quote is retained and structured fields are cleared. These are
 small guards for observed errors, not a general language parser or accuracy guarantee.
 
+Parser v0.3 additionally checks the entire qualification quote against a narrow
+degree/year format and compares its paths with the model's values. Plain degree,
+years, and degree-plus-years alternatives can resolve. Degree subjects, specialized
+experience, enrollment and other unsupported wording stay unresolved, with both
+structured fields cleared. Required qualifications use eligibility; preferred ones
+stay preferred. A capability carrying qualification fields is reclassified only
+when its quote starts with an explicit degree or numeric year condition; otherwise
+the suspect fields are cleared for review. No qualification is inferred from a
+capability without those fields. This guard checks returned quotes, not missing
+requirements or conditions omitted from a quote. The prompt now asks for all
+capabilities and employment conditions; coverage still needs a source review.
+
 Run from this folder with Pydantic 2 installed:
 
 ```bash
