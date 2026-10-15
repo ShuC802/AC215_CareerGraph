@@ -1,17 +1,19 @@
-"""Shared skill spelling aliases for JD parsing and resume extraction."""
+"""Adapt the shared skill normalizer to the JD parser's Pydantic model."""
+
+import sys
+from pathlib import Path
 
 from models import Skill
 
 
-ALIAS_VERSION = "aliases-v0.1"
-ALIASES = {
-    "sklearn": "scikit-learn",  # Already used in examples/resume_profile.json.
-}
+# Keep direct CLI execution working from the existing nested schema directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from shared.normalize import Normalizer
+
+_normalizer = Normalizer()
+ALIAS_VERSION = _normalizer.version
 
 
 def normalize_skill(raw: str) -> Skill:
     """Preserve source text; normalize only spelling, never inferred ability."""
-    name = raw.strip().lower()
-    if not name:
-        raise ValueError("Skill name must not be blank")
-    return Skill(raw=raw, canonical=ALIASES.get(name, name))
+    return Skill(**_normalizer.skill(raw))

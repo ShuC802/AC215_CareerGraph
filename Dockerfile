@@ -4,5 +4,8 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1
 COPY pyproject.toml ./
 RUN uv pip install --system --no-cache -r pyproject.toml
-COPY schemas/schemas/ ./
+COPY shared/ ./shared/
+COPY data/ ./data/
+COPY schemas/schemas/ ./schemas/schemas/
+WORKDIR /app/schemas/schemas
 ENTRYPOINT ["python", "parse_jobs.py"]

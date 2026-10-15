@@ -13,7 +13,7 @@ Use these JSON examples to build in parallel. Each program should produce the ag
 
 - **`models.py`** defines the allowed fields and values.
 - **`validate.py`** checks the four files and their references.
-- **`aliases.py`** shares skill spelling aliases between JD parsing and resume extraction.
+- **`aliases.py`** adapts the root `shared/normalize.py` helper to the JD's `Skill` model.
 
 The examples use the slides' sample job and resume.
 
@@ -30,12 +30,22 @@ The examples use the slides' sample job and resume.
 
 Use `normalize_skill(text)` from `aliases.py` to produce a `Skill` record and
 `ALIAS_VERSION` for the output's `alias_version`. The original `raw` text stays
-unchanged; lookup ignores case and surrounding whitespace. Blank names are rejected.
+unchanged; lookup ignores case, trims surrounding whitespace, and collapses repeated
+whitespace. Blank names are rejected; meaningful punctuation such as `.NET` stays.
 
-The initial table contains `sklearn` → `scikit-learn`, matching the existing resume
-example. Unlisted names retain their spelling, lowercased and trimmed; there is no
-fuzzy matching or inferred equivalence. For example, `Torch` stays `torch`, and
-`PySpark` stays `pyspark`. Add a test and update the version when adding a new alias.
+The shared table is root `data/aliases.json`, version `aliases-v0.3`, adapted from
+Shu's v0.2 table with its source commit recorded in the file. It normalizes spellings
+such as `sklearn` → `scikit-learn` and `k8s` → `kubernetes`. Related tools stay distinct:
+`Keras` is not rewritten as TensorFlow, nor `PySpark` as Spark. Unlisted names use
+the same case/whitespace cleanup and are recorded in `Normalizer.unmapped`.
+
+`Normalizer.skill(raw)` returns a dictionary for resume extraction;
+`normalize_skill(raw)` returns the equivalent Pydantic `Skill` for JD parsing.
+Both read one table and expose its version. Keep `raw` when storing `canonical`,
+and use one alias version across both inputs when matching. If re-normalizing old
+records, derive names from `raw` and record the new version. Historical examples
+retain their original v0.1 metadata. Add a regression and bump the table version
+when changing normalization policy; a name match alone does not establish ability.
 
 ## Check your files
 
