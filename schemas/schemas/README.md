@@ -39,12 +39,22 @@ fuzzy matching or inferred equivalence. For example, `Torch` stays `torch`, and
 
 ## Check your files
 
+`jd_parser.parse_job(job, client, model=...)` accepts a validated `Job` and an
+existing Google Gen AI client configured for Vertex AI, as in the course examples.
+It makes one request and returns `JDRequirements` using the input job's IDs and
+the parser/alias versions. Model output must contain only `requirements`.
+
+The parser checks the shared schema, unique requirement IDs, exact nonblank quotes,
+and skill names within their quotes; skill spellings use the shared alias table.
+Invalid output raises `ValueError`; model service errors propagate to the caller.
+Tests use controlled responses, so they do not establish live extraction accuracy.
+
 Run from this folder with Pydantic 2 installed:
 
 ```bash
 python validate.py              # Check examples/
 python validate.py my_outputs/  # Check your own four files
-python -m unittest discover -s tests -v  # Check snapshot compatibility and aliases
+python -m unittest discover -s tests -v  # Check snapshot, aliases, and parser
 ```
 
 Checks formats, JD quotes, evidence references, a result for every requirement, and consistent job IDs. Passing does not prove the matching decisions are correct; resume quotes also need separate checks.
