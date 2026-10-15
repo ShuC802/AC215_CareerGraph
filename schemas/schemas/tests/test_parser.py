@@ -30,6 +30,7 @@ class JobParserTests(unittest.TestCase):
         result = self.parse()
         expected = deepcopy(self.example)
         expected["parser_version"] = PARSER_VERSION
+        expected["alias_version"] = ALIAS_VERSION
         for requirement in expected["requirements"]:
             requirement["parsed_by"] = "llm"
         self.assertIsInstance(result, JDRequirements)

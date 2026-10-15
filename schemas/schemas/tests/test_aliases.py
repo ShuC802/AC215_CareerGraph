@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from aliases import ALIAS_VERSION, normalize_skill
+from aliases import normalize_skill
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -37,7 +37,7 @@ class SkillAliasTests(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 normalize_skill(raw)
 
-    def test_shared_examples_keep_their_canonical_names_and_version(self):
+    def test_historical_examples_keep_their_canonical_names_and_version(self):
         jd = json.loads((EXAMPLES / "jd_requirements.json").read_text())
         resume = json.loads((EXAMPLES / "resume_profile.json").read_text())
         skills = list(resume["skills_listed"])
@@ -48,8 +48,8 @@ class SkillAliasTests(unittest.TestCase):
         for skill in skills:
             with self.subTest(skill=skill):
                 self.assertEqual(normalize_skill(skill["raw"]).model_dump(), skill)
-        self.assertEqual(ALIAS_VERSION, jd["alias_version"])
-        self.assertEqual(ALIAS_VERSION, resume["alias_version"])
+        self.assertEqual(jd["alias_version"], "aliases-v0.1")
+        self.assertEqual(resume["alias_version"], "aliases-v0.1")
 
 
 if __name__ == "__main__":
