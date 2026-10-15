@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from aliases import ALIAS_VERSION
-from jd_parser import parse_job
+from jd_parser import PARSER_VERSION, parse_job
 from models import JDRequirements, Job
 
 
@@ -29,6 +29,7 @@ class JobParserTests(unittest.TestCase):
     def test_shared_example_keeps_quotes_and_input_provenance(self):
         result = self.parse()
         expected = deepcopy(self.example)
+        expected["parser_version"] = PARSER_VERSION
         for requirement in expected["requirements"]:
             requirement["parsed_by"] = "llm"
         self.assertIsInstance(result, JDRequirements)
@@ -113,6 +114,86 @@ class JobParserTests(unittest.TestCase):
                 self.payload[key] = value
                 self.parse()
             del self.payload[key]
+
+    def parse_clause(self, quote, **fields):
+        requirement = deepcopy(self.example["requirements"][0])
+        requirement.update(source_quote=quote, **fields)
+        self.job.description_text = quote
+        self.payload = {"requirements": [requirement]}
+        return self.parse().requirements[0]
+
+    def test_conjunction_cannot_become_skill_alternatives(self):
+        cases = [
+            ("Familiar with Lean Six Sigma and Continuous Improvement methodologies",
+             ["Lean Six Sigma", "Continuous Improvement methodologies"]),
+            ("Python and SQL for reporting or analytics.", ["Python", "SQL"]),
+            ("Python and SQL or R.", ["Python", "SQL", "R"]),
+            ("Python or R, SQL.", ["Python", "R", "SQL"]),
+        ]
+        for quote, names in cases:
+            with self.subTest(quote=quote):
+                result = self.parse_clause(
+                    quote, priority="preferred",
+                    skills_any_of=[{"raw": name, "canonical": name} for name in names],
+                )
+                self.assertEqual(result.status, "unresolved")
+                self.assertEqual(result.source_quote, quote)
+                self.assertEqual(result.priority, "preferred")
+                self.assertIsNone(result.skills_any_of)
+                self.assertIsNone(result.qualification_any_of)
+
+    def test_explicit_alternatives_survive_and_inside_a_skill_name(self):
+        cases = [
+            ("Experience with Research and Development or SQL.", ["Research and Development", "SQL"]),
+            ("Experience with Python, R, or SQL.", ["Python", "R", "SQL"]),
+        ]
+        for quote, names in cases:
+            with self.subTest(quote=quote):
+                result = self.parse_clause(
+                    quote, skills_any_of=[{"raw": name, "canonical": name} for name in names],
+                )
+                self.assertEqual(result.status, "resolved")
+                self.assertEqual([skill.raw for skill in result.skills_any_of], names)
+
+    def test_enrollment_and_agreement_gates_stay_unresolved(self):
+        cases = [
+            ("You are pursuing a Master’s degree in Business, Management, Engineering, "
+             "Data, or a related field, with an internship agreement.", "required"),
+            ("Currently enrolled in a master's program.", "eligibility"),
+            ("Master's degree with an internship agreement.", "eligibility"),
+            ("Pursuing a master's degree is preferred.", "preferred"),
+        ]
+        for quote, priority in cases:
+            with self.subTest(quote=quote):
+                result = self.parse_clause(
+                    quote, kind="qualification", priority=priority, skills_any_of=None,
+                    qualification_any_of=[{"degree": "master", "min_years": None}],
+                )
+                self.assertEqual(result.status, "unresolved")
+                self.assertEqual(result.priority, "preferred" if priority == "preferred" else "eligibility")
+                self.assertEqual(result.source_quote, quote)
+                self.assertIsNone(result.qualification_any_of)
+                self.assertIsNone(result.skills_any_of)
+
+    def test_split_alternatives_recombine_but_independent_skills_stay_separate(self):
+        cases = [
+            ("Experience with workflow automation or AI tools", ["workflow automation", "AI tools"], 1),
+            ("Experience with Python, R, or SQL.", ["Python", "R", "SQL"], 1),
+            ("Experience with Python and SQL.", ["Python", "SQL"], 2),
+        ]
+        for quote, names, count in cases:
+            with self.subTest(quote=quote):
+                self.job.description_text = quote
+                self.payload = {"requirements": [
+                    {**deepcopy(self.example["requirements"][0]),
+                     "id": f"R{index}", "source_quote": quote,
+                     "skills_any_of": [{"raw": name, "canonical": name}]}
+                    for index, name in enumerate(names, start=1)
+                ]}
+                results = self.parse().requirements
+                self.assertEqual(len(results), count)
+                self.assertEqual([s.raw for r in results for s in r.skills_any_of], names)
+                self.assertTrue(all(r.status == "resolved" for r in results))
 
 
 if __name__ == "__main__":
