@@ -37,7 +37,7 @@ Level = Literal["intern", "campus", "new_grad"]
 # ---------- 1. job record (data-snapshot output) ----------
 
 class JobSource(Strict):
-    ats: Literal["greenhouse", "lever", "ashby", "workday"]
+    ats: str = Field(description="greenhouse, lever, ashby, workday, icims_jibe, smartrecruiters, ...")
     source_job_id: str
     url: str
 
@@ -51,7 +51,7 @@ class Job(Strict):
     location: Optional[str]
     role_family: RoleFamily
     level: Level
-    first_seen_at: str
+    first_seen_at: Optional[str] = Field(description="null when the tracker has no first-observed time")
     posted_at: Optional[str]
     description_text: str
     content_hash: str

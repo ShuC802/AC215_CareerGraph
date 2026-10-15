@@ -1,0 +1,16 @@
+[project]
+name = "resume-extractor"
+version = "0.1.0"
+description = "CareerGraph: resume text -> resume_profile.json"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.6",
+    "openai>=1.40",
+]
+
+[project.optional-dependencies]
+pdf = ["pdfplumber>=0.11"]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false

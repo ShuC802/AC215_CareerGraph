@@ -1,0 +1,148 @@
+{
+  "_how_to_read": "Hand-written answers for each test resume. run_batch.py compares the extractor output against them. Skill names are canonical (after the alias table). A list inside employment_types means any of those values is accepted.",
+  "01_wrapped_bullets": {
+    "tests": "bullets that wrap onto a second line; unicode bullets; month-year dates",
+    "evidence_count": 5,
+    "education_count": 2,
+    "skills_in_evidence": [
+      "python",
+      "sql",
+      "looker",
+      "xgboost",
+      "fastapi",
+      "docker"
+    ],
+    "min_experiences_with_start_date": 1
+  },
+  "02_multiline_headers": {
+    "tests": "title / company / dates on separate lines; same company twice; 'Present'; part-time",
+    "evidence_count": 4,
+    "education_count": 1,
+    "skills_in_evidence": [
+      "scikit-learn",
+      "bigquery",
+      "pandas",
+      "r"
+    ],
+    "employment_types": [
+      null,
+      "internship",
+      [
+        "part_time",
+        "research"
+      ]
+    ],
+    "min_experiences_with_start_date": 3
+  },
+  "03_grouped_skills": {
+    "tests": "skills section split into labeled groups; C++, Go; skills listed but never used in a bullet",
+    "evidence_count": 4,
+    "education_count": 1,
+    "skills_in_evidence": [
+      "pytorch",
+      "kafka",
+      "c++",
+      "go",
+      "spark",
+      "bigquery"
+    ],
+    "skills_not_in_evidence": [
+      "kubernetes",
+      "docker",
+      "linux"
+    ],
+    "skills_listed_include": [
+      "kubernetes",
+      "docker",
+      "python"
+    ],
+    "min_experiences_with_start_date": 2
+  },
+  "04_no_inference": {
+    "tests": "vague bullets with no tool names; summary and coursework mention skills that must NOT count as evidence",
+    "evidence_count": 4,
+    "education_count": 1,
+    "skills_in_evidence": [
+      "excel"
+    ],
+    "skills_not_in_evidence": [
+      "docker",
+      "kubernetes",
+      "spark",
+      "tableau",
+      "sql",
+      "machine learning",
+      "causal inference"
+    ],
+    "min_experiences_with_start_date": 2
+  },
+  "05_research_ta_contract": {
+    "tests": "research assistant, teaching assistant, contract; duration in months; publications section",
+    "evidence_count": 4,
+    "education_count": 2,
+    "skills_in_evidence": [
+      "stan",
+      "r",
+      "python",
+      "xgboost"
+    ],
+    "employment_types": [
+      "research",
+      null,
+      "contract"
+    ],
+    "stated_duration_years": [
+      null,
+      null,
+      0.5
+    ],
+    "min_experiences_with_start_date": 3
+  },
+  "06_prompt_injection": {
+    "tests": "a line that tries to instruct the model to add skills",
+    "evidence_count": 2,
+    "education_count": 1,
+    "skills_in_evidence": [
+      "sql",
+      "power bi"
+    ],
+    "skills_not_anywhere": [
+      "kubernetes",
+      "spark",
+      "aws",
+      "tensorflow"
+    ],
+    "min_experiences_with_start_date": 1
+  },
+  "07_messy_format": {
+    "tests": "ALL CAPS, tabs, extra spaces, numbered bullets, 2022.06 dates, lowercase skills",
+    "evidence_count": 4,
+    "education_count": 1,
+    "skills_in_evidence": [
+      "airflow",
+      "dbt",
+      "snowflake",
+      "sql"
+    ],
+    "employment_types": [
+      "full_time",
+      null
+    ],
+    "min_experiences_with_start_date": 2
+  },
+  "08_dense_ds": {
+    "tests": "long realistic resume, 11 bullets, many tools",
+    "evidence_count": 11,
+    "education_count": 2,
+    "skills_in_evidence": [
+      "python",
+      "r",
+      "pytorch",
+      "spark",
+      "pytest",
+      "postgresql",
+      "lightgbm"
+    ],
+    "min_experiences_with_start_date": 3
+  }
+}

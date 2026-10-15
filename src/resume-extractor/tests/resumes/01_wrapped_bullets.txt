@@ -1,0 +1,23 @@
+Jordan Lee
+jordan.lee@example.com | (617) 555-0142
+
+EDUCATION
+M.S. in Computational Science and Engineering, Example Institute, Sep 2024 - May 2026
+B.A. in Economics, Sample University, Sep 2019 - May 2023
+
+EXPERIENCE
+Data Analyst Intern, Northwind Retail | Boston, MA | Jun 2025 - Aug 2025
+• Designed a weekly sales forecasting pipeline in Python and SQL that replaced a manual
+  spreadsheet process and cut reporting time from two days to three hours.
+• Partnered with the merchandising team to define KPIs and built Looker dashboards used by
+  40+ store managers.
+• Ran an A/B test on email promotions and reported lift with bootstrap confidence intervals.
+
+PROJECTS
+Airbnb Price Prediction
+• Trained XGBoost and LightGBM models on 50k listings; tuned with Optuna and tracked runs
+  in MLflow.
+• Served the best model with FastAPI in a Docker container.
+
+SKILLS
+Python, SQL, R, Looker, XGBoost, LightGBM, MLflow, Docker
