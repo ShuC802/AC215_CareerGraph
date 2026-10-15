@@ -62,3 +62,49 @@ Checks formats, JD quotes, evidence references, a result for every requirement, 
 ## Change a format
 
 Formats can change. Update `models.py` and affected examples together, run validation, and notify teammates so they can update their code.
+
+## Run the JD batch parser
+
+From the repository root, install the two direct dependencies with uv:
+
+```bash
+uv venv
+uv pip install -r pyproject.toml
+.venv/bin/python schemas/schemas/parse_jobs.py --help
+```
+
+Set `GCP_PROJECT`, `GEMINI_MODEL`, and `GOOGLE_APPLICATION_CREDENTIALS` to your
+course project, an enabled model, and an existing credential JSON file path.
+The default location is `global`; override with `GCP_LOCATION` or `--location`.
+Start with one job; removing `--limit 1` processes the entire snapshot.
+
+```bash
+.venv/bin/python schemas/schemas/parse_jobs.py --input schemas/schemas/job.json \
+  --output outputs/requirements.jsonl --model "$GEMINI_MODEL" --limit 1
+docker build -t careergraph-jd .
+mkdir -p outputs
+docker run --rm -e GCP_PROJECT -e GCP_LOCATION \
+  -e GOOGLE_APPLICATION_CREDENTIALS=/run/credentials.json \
+  -v "$GOOGLE_APPLICATION_CREDENTIALS:/run/credentials.json:ro" \
+  -v "$PWD/outputs:/outputs" careergraph-jd --input job.json \
+  --output /outputs/requirements-docker.jsonl --model "$GEMINI_MODEL" --limit 1
+```
+
+Input may be one job object or an array. Output is one validated `JDRequirements`
+JSON object per line, preserving snapshot IDs and parser/alias versions. All input
+records validate before model calls. Failed parsing creates no output, although
+earlier calls may incur usage. Existing output files are never overwritten.
+Progress logs identify jobs and the chosen model. Credentials are mounted at run
+time, never copied into the image. Direct dependencies are pinned; transitive
+dependencies are not locked in this initial small setup.
+
+After building the image, run the tests and network-disabled container smoke check:
+
+```bash
+cd schemas/schemas
+CAREERGRAPH_TEST_IMAGE=careergraph-jd ../../.venv/bin/python -m unittest discover -s tests -v
+../../.venv/bin/python validate.py
+```
+
+These checks use controlled model responses. Review live extracted requirements
+against their source descriptions before using them for matching.
