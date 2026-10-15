@@ -49,6 +49,17 @@ and skill names within their quotes; skill spellings use the shared alias table.
 Invalid output raises `ValueError`; model service errors propagate to the caller.
 Tests use controlled responses, so they do not establish live extraction accuracy.
 
+Parser v0.2 preserves uncertain conditions for review. Multiple skills resolve as
+alternatives only when their source names form an explicit comma/`or` list; an
+`and` list must be separate requirements or stay unresolved. Split alternatives
+with the same quote, priority, and section are recombined into one record.
+Qualification quotes
+mentioning pursuing/enrollment status or an internship agreement stay unresolved,
+because degree and years alone cannot represent those gates. Required conditions
+use eligibility priority; preferred ones stay preferred. In both fallbacks,
+the quote is retained and structured fields are cleared. These are
+small guards for observed errors, not a general language parser or accuracy guarantee.
+
 Run from this folder with Pydantic 2 installed:
 
 ```bash
