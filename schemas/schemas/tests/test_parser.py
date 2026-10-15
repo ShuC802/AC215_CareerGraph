@@ -176,6 +176,85 @@ class JobParserTests(unittest.TestCase):
                 self.assertIsNone(result.qualification_any_of)
                 self.assertIsNone(result.skills_any_of)
 
+    def test_degree_subject_constraints_cannot_become_any_degree(self):
+        cases = [
+            ("BS degree in Computer Science, Machine Learning, Artificial Intelligence, "
+             "Information Systems, or a related engineering or quantitative field.",
+             "bachelor", "required"),
+            ("Bachelor's degree in Computer Science or a related field.",
+             "bachelor", "eligibility"),
+            ("A master's degree in Statistics is preferred.", "master", "preferred"),
+        ]
+        for quote, degree, priority in cases:
+            with self.subTest(quote=quote):
+                result = self.parse_clause(
+                    quote, kind="qualification", priority=priority, skills_any_of=None,
+                    qualification_any_of=[{"degree": degree, "min_years": None}],
+                )
+                self.assertEqual(result.status, "unresolved")
+                self.assertEqual(result.kind, "qualification")
+                self.assertEqual(result.priority, "preferred" if priority == "preferred" else "eligibility")
+                self.assertEqual(result.source_quote, quote)
+                self.assertIsNone(result.qualification_any_of)
+                self.assertIsNone(result.skills_any_of)
+
+    def test_specialized_experience_cannot_become_generic_years(self):
+        cases = [
+            ("Minimum 2 years of hands-on experience in data science, advanced analytics, "
+             "or statistical modeling", "qualification", "required", 2),
+            ("1+ years building and operating applied ML features in production systems.",
+             "capability", "required", 1),
+            ("2 years of production ML experience is preferred.",
+             "qualification", "preferred", 2),
+        ]
+        for quote, kind, priority, years in cases:
+            with self.subTest(quote=quote):
+                result = self.parse_clause(
+                    quote, kind=kind, priority=priority, skills_any_of=None,
+                    qualification_any_of=[{"degree": "any", "min_years": years}],
+                )
+                self.assertEqual(result.status, "unresolved")
+                self.assertEqual(result.kind, "qualification")
+                self.assertEqual(result.priority, "preferred" if priority == "preferred" else "eligibility")
+                self.assertEqual(result.source_quote, quote)
+                self.assertIsNone(result.qualification_any_of)
+                self.assertIsNone(result.skills_any_of)
+
+    def test_generic_qualification_paths_keep_values_and_correct_priority(self):
+        cases = [
+            ("Bachelor's degree.", "qualification", "required", "bachelor", None),
+            ("Minimum 2 years of experience.", "capability", "required", "any", 2),
+            ("Master's degree is preferred.", "qualification", "preferred", "master", None),
+        ]
+        for quote, kind, priority, degree, years in cases:
+            with self.subTest(quote=quote):
+                result = self.parse_clause(
+                    quote, kind=kind, priority=priority, skills_any_of=None,
+                    qualification_any_of=[{"degree": degree, "min_years": years}],
+                )
+                self.assertEqual(result.status, "resolved")
+                self.assertEqual(result.kind, "qualification")
+                self.assertEqual(result.priority, "preferred" if priority == "preferred" else "eligibility")
+                self.assertEqual(result.source_quote, quote)
+                self.assertEqual(
+                    [path.model_dump() for path in result.qualification_any_of],
+                    [{"degree": degree, "min_years": years}],
+                )
+                self.assertIsNone(result.skills_any_of)
+
+    def test_spurious_years_do_not_promote_a_capability_to_eligibility(self):
+        quote = "Experience designing data pipelines."
+        result = self.parse_clause(
+            quote, kind="capability", priority="required", skills_any_of=None,
+            qualification_any_of=[{"degree": "any", "min_years": 1}],
+        )
+        self.assertEqual(result.status, "unresolved")
+        self.assertEqual(result.kind, "capability")
+        self.assertEqual(result.priority, "required")
+        self.assertEqual(result.source_quote, quote)
+        self.assertIsNone(result.qualification_any_of)
+        self.assertIsNone(result.skills_any_of)
+
     def test_split_alternatives_recombine_but_independent_skills_stay_separate(self):
         cases = [
             ("Experience with workflow automation or AI tools", ["workflow automation", "AI tools"], 1),
