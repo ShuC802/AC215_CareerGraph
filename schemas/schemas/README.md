@@ -13,6 +13,7 @@ Use these JSON examples to build in parallel. Each program should produce the ag
 
 - **`models.py`** defines the allowed fields and values.
 - **`validate.py`** checks the four files and their references.
+- **`aliases.py`** shares skill spelling aliases between JD parsing and resume extraction.
 
 The examples use the slides' sample job and resume.
 
@@ -25,6 +26,17 @@ The examples use the slides' sample job and resume.
 - Eligibility results use `met`, `not_met`, or `unknown`. Other requirement results use `supported`, `partial`, `insufficient`, or `uncertain`.
 - Fill in the data and processing version fields.
 
+## Skill aliases
+
+Use `normalize_skill(text)` from `aliases.py` to produce a `Skill` record and
+`ALIAS_VERSION` for the output's `alias_version`. The original `raw` text stays
+unchanged; lookup ignores case and surrounding whitespace. Blank names are rejected.
+
+The initial table contains `sklearn` → `scikit-learn`, matching the existing resume
+example. Unlisted names retain their spelling, lowercased and trimmed; there is no
+fuzzy matching or inferred equivalence. For example, `Torch` stays `torch`, and
+`PySpark` stays `pyspark`. Add a test and update the version when adding a new alias.
+
 ## Check your files
 
 Run from this folder with Pydantic 2 installed:
@@ -32,6 +44,7 @@ Run from this folder with Pydantic 2 installed:
 ```bash
 python validate.py              # Check examples/
 python validate.py my_outputs/  # Check your own four files
+python -m unittest discover -s tests -v  # Check snapshot compatibility and aliases
 ```
 
 Checks formats, JD quotes, evidence references, a result for every requirement, and consistent job IDs. Passing does not prove the matching decisions are correct; resume quotes also need separate checks.
