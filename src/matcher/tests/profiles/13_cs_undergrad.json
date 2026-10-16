@@ -1,0 +1,135 @@
+{
+  "resume_id": "13_cs_undergrad",
+  "extractor_version": "hand-labeled-v1",
+  "alias_version": "aliases-v0.4",
+  "preferences": {
+    "role_families": [
+      "DE"
+    ],
+    "levels": [
+      "intern"
+    ]
+  },
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "bachelor",
+      "field": "Computer Science",
+      "source_text": "B.S. Computer Science, Example University (Toronto, ON), Sep 2024 - May 2028",
+      "start_date": "Sep 2024",
+      "end_date": "May 2028"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Software Engineering Intern",
+      "organization": "Fabrikam",
+      "employment_type": "internship",
+      "start_date": "Jun 2026",
+      "end_date": "Aug 2026",
+      "stated_duration_years": null,
+      "source_text": "Software Engineering Intern, Fabrikam | Jun 2026 - Aug 2026"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Designed a PostgreSQL schema for an internal ticketing tool and wrote SQL views for weekly reports.",
+      "skills": [
+        {
+          "raw": "PostgreSQL",
+          "canonical": "postgresql"
+        },
+        {
+          "raw": "SQL",
+          "canonical": "sql"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Built REST endpoints in Python with FastAPI and wrote unit tests with pytest.",
+      "skills": [
+        {
+          "raw": "Python",
+          "canonical": "python"
+        },
+        {
+          "raw": "FastAPI",
+          "canonical": "fastapi"
+        },
+        {
+          "raw": "pytest",
+          "canonical": "pytest"
+        }
+      ]
+    },
+    {
+      "id": "P1.1",
+      "section": "project",
+      "parent_id": "P1",
+      "source_ref": "Project 1, bullet 1",
+      "source_text": "Implemented a log-structured key-value store in C++ with a write-ahead log and compaction.",
+      "skills": [
+        {
+          "raw": "C++",
+          "canonical": "c++"
+        }
+      ]
+    },
+    {
+      "id": "P2.1",
+      "section": "project",
+      "parent_id": "P2",
+      "source_ref": "Project 2, bullet 1",
+      "source_text": "Built a ridership dashboard for a local bike-share nonprofit from 3 years of trip data using Python and SQL.",
+      "skills": [
+        {
+          "raw": "Python",
+          "canonical": "python"
+        },
+        {
+          "raw": "SQL",
+          "canonical": "sql"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "Python",
+      "canonical": "python"
+    },
+    {
+      "raw": "Java",
+      "canonical": "java"
+    },
+    {
+      "raw": "C++",
+      "canonical": "c++"
+    },
+    {
+      "raw": "SQL",
+      "canonical": "sql"
+    },
+    {
+      "raw": "PostgreSQL",
+      "canonical": "postgresql"
+    },
+    {
+      "raw": "FastAPI",
+      "canonical": "fastapi"
+    },
+    {
+      "raw": "Git",
+      "canonical": "git"
+    }
+  ]
+}

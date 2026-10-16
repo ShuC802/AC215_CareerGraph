@@ -1,0 +1,121 @@
+{
+  "job_id": "old:43303",
+  "snapshot_id": "snap_2026-10-14",
+  "parser_version": "hand-labeled-v1",
+  "alias_version": "aliases-v0.3",
+  "requirements": [
+    {
+      "id": "R1",
+      "priority": "eligibility",
+      "kind": "qualification",
+      "section": "What we’re looking for:",
+      "source_quote": "Currently pursuing a Master’s degree in statistics, mathematics, economics, applied sciences, computer science or related field.",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "unresolved"
+    },
+    {
+      "id": "R2",
+      "priority": "required",
+      "kind": "capability",
+      "section": "What we’re looking for:",
+      "source_quote": "Ability to manipulate large data sets with high dimensionality and complexity; fluency in SQL and a scripting language (Python or R)",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R3",
+      "priority": "required",
+      "kind": "skill",
+      "section": "What we’re looking for:",
+      "source_quote": "Ability to manipulate large data sets with high dimensionality and complexity; fluency in SQL and a scripting language (Python or R)",
+      "skills_any_of": [
+        {
+          "raw": "SQL",
+          "canonical": "sql"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R4",
+      "priority": "required",
+      "kind": "skill",
+      "section": "What we’re looking for:",
+      "source_quote": "Ability to manipulate large data sets with high dimensionality and complexity; fluency in SQL and a scripting language (Python or R)",
+      "skills_any_of": [
+        {
+          "raw": "Python",
+          "canonical": "python"
+        },
+        {
+          "raw": "R",
+          "canonical": "r"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R5",
+      "priority": "required",
+      "kind": "capability",
+      "section": "What we’re looking for:",
+      "source_quote": "Experience solving analytical problems using quantitative approaches including in the fields of Machine Learning, Statistical Modeling, Forecasting, Econometrics or other related fields",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R6",
+      "priority": "required",
+      "kind": "capability",
+      "section": "What we’re looking for:",
+      "source_quote": "Excellent communication skills and the ability to explain learnings to both technical and non-technical partners",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R7",
+      "priority": "required",
+      "kind": "capability",
+      "section": "What we’re looking for:",
+      "source_quote": "Ability to connect data analysis to real business problems, in order to impact business performance.",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R8",
+      "priority": "required",
+      "kind": "capability",
+      "section": "What we’re looking for:",
+      "source_quote": "Strong critical thinking when working with AI-generated suggestions, with a clear approach to validating correctness, performance, security, and maintainability.",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R9",
+      "priority": "required",
+      "kind": "capability",
+      "section": "What we’re looking for:",
+      "source_quote": "Comfort iterating on prompts, refining workflows, and adapting AI-assisted approaches based on the problem, context, and constraints.",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    }
+  ]
+}

@@ -6,6 +6,8 @@ requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.6",
     "openai>=1.40",
+    "google-auth>=2.30",
+    "requests>=2.31",
 ]
 
 [project.optional-dependencies]

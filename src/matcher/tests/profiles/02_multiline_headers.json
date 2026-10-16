@@ -1,0 +1,151 @@
+{
+  "resume_id": "02_multiline_headers",
+  "extractor_version": "resume-extractor-v0.2",
+  "alias_version": "aliases-v0.2",
+  "preferences": {
+    "role_families": [
+      "DS"
+    ],
+    "levels": [
+      "new_grad"
+    ]
+  },
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "master",
+      "field": "Statistics",
+      "source_text": "Example University Master of Science, Statistics 2023 – 2025",
+      "start_date": "2023",
+      "end_date": "2025"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Data Scientist",
+      "organization": "Contoso Health",
+      "employment_type": null,
+      "start_date": "Jul 2025",
+      "end_date": "Present",
+      "stated_duration_years": null,
+      "source_text": "Contoso Health Data Scientist Jul 2025 – Present"
+    },
+    {
+      "id": "E2",
+      "title": "Data Science Intern",
+      "organization": "Contoso Health",
+      "employment_type": "internship",
+      "start_date": "Jun 2024",
+      "end_date": "Aug 2024",
+      "stated_duration_years": null,
+      "source_text": "Contoso Health Data Science Intern Jun 2024 – Aug 2024"
+    },
+    {
+      "id": "E3",
+      "title": "Research Assistant",
+      "organization": "Fabrikam Labs",
+      "employment_type": "research",
+      "start_date": "Jan 2024",
+      "end_date": "May 2024",
+      "stated_duration_years": null,
+      "source_text": "Fabrikam Labs Research Assistant (part-time, 10 hrs/week) Jan 2024 – May 2024"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Built a readmission risk model with scikit-learn and calibrated it with isotonic regression.",
+      "skills": [
+        {
+          "raw": "scikit-learn",
+          "canonical": "scikit-learn"
+        },
+        {
+          "raw": "isotonic regression",
+          "canonical": "isotonic regression"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Deployed batch scoring jobs on GCP using BigQuery and Cloud Run.",
+      "skills": [
+        {
+          "raw": "GCP",
+          "canonical": "gcp"
+        },
+        {
+          "raw": "BigQuery",
+          "canonical": "bigquery"
+        },
+        {
+          "raw": "Cloud Run",
+          "canonical": "cloud run"
+        }
+      ]
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "Cleaned 3 years of claims data with pandas and documented data quality issues.",
+      "skills": [
+        {
+          "raw": "pandas",
+          "canonical": "pandas"
+        }
+      ]
+    },
+    {
+      "id": "E3.1",
+      "section": "experience",
+      "parent_id": "E3",
+      "source_ref": "Experience 3, bullet 1",
+      "source_text": "Replicated a causal inference study using difference-in-differences in R.",
+      "skills": [
+        {
+          "raw": "R",
+          "canonical": "r"
+        },
+        {
+          "raw": "difference-in-differences",
+          "canonical": "difference-in-differences"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "scikit-learn",
+      "canonical": "scikit-learn"
+    },
+    {
+      "raw": "pandas",
+      "canonical": "pandas"
+    },
+    {
+      "raw": "BigQuery",
+      "canonical": "bigquery"
+    },
+    {
+      "raw": "Cloud Run",
+      "canonical": "cloud run"
+    },
+    {
+      "raw": "R",
+      "canonical": "r"
+    },
+    {
+      "raw": "causal inference",
+      "canonical": "causal inference"
+    }
+  ]
+}

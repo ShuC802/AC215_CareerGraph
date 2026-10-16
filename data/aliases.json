@@ -1,5 +1,5 @@
 {
-  "version": "aliases-v0.2",
+  "version": "aliases-v0.4",
   "note": "Shared by resume-extractor and jd-parser. Key = canonical name (lowercase). Values = other spellings. Add entries as unmapped skills show up in extraction reports.",
   "skills": {
     "python": [
@@ -231,6 +231,21 @@
     "lambda": [
       "aws lambda"
     ],
-    "github actions": []
+    "github actions": [],
+    "fivetran": [],
+    "airtable": [],
+    "posthog": [],
+    "chatgpt": [
+      "openai chatgpt"
+    ],
+    "github copilot": [
+      "copilot"
+    ],
+    "cursor": [
+      "cursor ai"
+    ],
+    "claude": [
+      "anthropic claude"
+    ]
   }
 }

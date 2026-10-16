@@ -1,0 +1,317 @@
+{
+  "resume_id": "08_dense_ds",
+  "extractor_version": "resume-extractor-v0.2",
+  "alias_version": "aliases-v0.2",
+  "preferences": {
+    "role_families": [
+      "DS"
+    ],
+    "levels": [
+      "new_grad"
+    ]
+  },
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "master",
+      "field": "Data Science",
+      "source_text": "M.S. Data Science, Example University, 2024 - 2026",
+      "start_date": "2024",
+      "end_date": "2026"
+    },
+    {
+      "id": "ED2",
+      "degree": "bachelor",
+      "field": "Statistics and Computer Science",
+      "source_text": "B.S. Statistics and Computer Science, Sample University, 2020 - 2024",
+      "start_date": "2020",
+      "end_date": "2024"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Data Scientist Intern",
+      "organization": "Relecloud",
+      "employment_type": "internship",
+      "start_date": "May 2025",
+      "end_date": "Aug 2025",
+      "stated_duration_years": null,
+      "source_text": "Data Scientist Intern, Relecloud | Seattle, WA | May 2025 - Aug 2025"
+    },
+    {
+      "id": "E2",
+      "title": "Machine Learning Intern",
+      "organization": "Graphic Design Institute",
+      "employment_type": "internship",
+      "start_date": "Jun 2024",
+      "end_date": "Aug 2024",
+      "stated_duration_years": null,
+      "source_text": "Machine Learning Intern, Graphic Design Institute | Remote | Jun 2024 - Aug 2024"
+    },
+    {
+      "id": "E3",
+      "title": "Undergraduate Research Assistant",
+      "organization": "Sample University Stats Lab",
+      "employment_type": "research",
+      "start_date": "Sep 2022",
+      "end_date": "May 2024",
+      "stated_duration_years": null,
+      "source_text": "Undergraduate Research Assistant, Sample University Stats Lab | Sep 2022 - May 2024"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Built a demand forecasting model with Prophet and LightGBM, reducing MAPE by 18%.",
+      "skills": [
+        {
+          "raw": "Prophet",
+          "canonical": "prophet"
+        },
+        {
+          "raw": "LightGBM",
+          "canonical": "lightgbm"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Designed and analyzed 4 A/B tests on pricing pages using CUPED variance reduction.",
+      "skills": [
+        {
+          "raw": "CUPED",
+          "canonical": "cuped"
+        }
+      ]
+    },
+    {
+      "id": "E1.3",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 3",
+      "source_text": "Wrote feature pipelines in PySpark on Databricks processing 300M rows per day.",
+      "skills": [
+        {
+          "raw": "PySpark",
+          "canonical": "spark"
+        },
+        {
+          "raw": "Databricks",
+          "canonical": "databricks"
+        }
+      ]
+    },
+    {
+      "id": "E1.4",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 4",
+      "source_text": "Presented results to product leadership and wrote experiment readouts.",
+      "skills": []
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "Fine-tuned a ResNet-50 in PyTorch for image tagging; deployed with TorchServe.",
+      "skills": [
+        {
+          "raw": "ResNet-50",
+          "canonical": "resnet-50"
+        },
+        {
+          "raw": "PyTorch",
+          "canonical": "pytorch"
+        },
+        {
+          "raw": "TorchServe",
+          "canonical": "torchserve"
+        }
+      ]
+    },
+    {
+      "id": "E2.2",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 2",
+      "source_text": "Built an evaluation harness with pytest and tracked experiments in Weights & Biases.",
+      "skills": [
+        {
+          "raw": "pytest",
+          "canonical": "pytest"
+        },
+        {
+          "raw": "Weights & Biases",
+          "canonical": "weights & biases"
+        }
+      ]
+    },
+    {
+      "id": "E3.1",
+      "section": "experience",
+      "parent_id": "E3",
+      "source_ref": "Experience 3, bullet 1",
+      "source_text": "Implemented survival analysis models in R (survival, glmnet) for a clinical dataset.",
+      "skills": [
+        {
+          "raw": "R",
+          "canonical": "r"
+        },
+        {
+          "raw": "survival",
+          "canonical": "survival"
+        },
+        {
+          "raw": "glmnet",
+          "canonical": "glmnet"
+        }
+      ]
+    },
+    {
+      "id": "E3.2",
+      "section": "experience",
+      "parent_id": "E3",
+      "source_ref": "Experience 3, bullet 2",
+      "source_text": "Co-authored a poster on missing-data imputation using MICE.",
+      "skills": [
+        {
+          "raw": "MICE",
+          "canonical": "mice"
+        }
+      ]
+    },
+    {
+      "id": "P1.1",
+      "section": "project",
+      "parent_id": "P1",
+      "source_ref": "Project 1, bullet 1",
+      "source_text": "Scraped 20k job postings with Python requests and BeautifulSoup and stored them in PostgreSQL.",
+      "skills": [
+        {
+          "raw": "Python",
+          "canonical": "python"
+        },
+        {
+          "raw": "requests",
+          "canonical": "requests"
+        },
+        {
+          "raw": "BeautifulSoup",
+          "canonical": "beautifulsoup"
+        },
+        {
+          "raw": "PostgreSQL",
+          "canonical": "postgresql"
+        }
+      ]
+    },
+    {
+      "id": "P1.2",
+      "section": "project",
+      "parent_id": "P1",
+      "source_ref": "Project 1, bullet 2",
+      "source_text": "Extracted skills with spaCy and built a Streamlit dashboard of weekly trends.",
+      "skills": [
+        {
+          "raw": "spaCy",
+          "canonical": "spacy"
+        },
+        {
+          "raw": "Streamlit",
+          "canonical": "streamlit"
+        }
+      ]
+    },
+    {
+      "id": "P2.1",
+      "section": "project",
+      "parent_id": "P2",
+      "source_ref": "Project 2, bullet 1",
+      "source_text": "Built a RAG prototype with LangChain, OpenAI embeddings and FAISS over course notes.",
+      "skills": [
+        {
+          "raw": "LangChain",
+          "canonical": "langchain"
+        },
+        {
+          "raw": "OpenAI",
+          "canonical": "openai"
+        },
+        {
+          "raw": "FAISS",
+          "canonical": "faiss"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "Python",
+      "canonical": "python"
+    },
+    {
+      "raw": "R",
+      "canonical": "r"
+    },
+    {
+      "raw": "SQL",
+      "canonical": "sql"
+    },
+    {
+      "raw": "scikit-learn",
+      "canonical": "scikit-learn"
+    },
+    {
+      "raw": "LightGBM",
+      "canonical": "lightgbm"
+    },
+    {
+      "raw": "Prophet",
+      "canonical": "prophet"
+    },
+    {
+      "raw": "PyTorch",
+      "canonical": "pytorch"
+    },
+    {
+      "raw": "spaCy",
+      "canonical": "spacy"
+    },
+    {
+      "raw": "PySpark",
+      "canonical": "spark"
+    },
+    {
+      "raw": "Databricks",
+      "canonical": "databricks"
+    },
+    {
+      "raw": "PostgreSQL",
+      "canonical": "postgresql"
+    },
+    {
+      "raw": "Git",
+      "canonical": "git"
+    },
+    {
+      "raw": "Docker",
+      "canonical": "docker"
+    },
+    {
+      "raw": "Weights & Biases",
+      "canonical": "weights & biases"
+    },
+    {
+      "raw": "Streamlit",
+      "canonical": "streamlit"
+    }
+  ]
+}

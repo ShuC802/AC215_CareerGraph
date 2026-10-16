@@ -144,5 +144,107 @@
       "lightgbm"
     ],
     "min_experiences_with_start_date": 3
+  },
+  "09_ms_stats_student": {
+    "tests": "current master's student (graduates 2027); AI-assistant tools in a bullet; TA role 'Present'",
+    "evidence_count": 6,
+    "education_count": 2,
+    "skills_in_evidence": [
+      "bigquery",
+      "python",
+      "scikit-learn",
+      "shap",
+      "r",
+      "github copilot",
+      "chatgpt"
+    ],
+    "employment_types": [
+      "internship",
+      [
+        "part_time",
+        "research",
+        null
+      ]
+    ],
+    "min_experiences_with_start_date": 2
+  },
+  "10_senior_data_analyst": {
+    "tests": "7 years full-time; title — company lines with dates on the next line; en dashes; summary section",
+    "evidence_count": 7,
+    "education_count": 1,
+    "skills_in_evidence": [
+      "sql",
+      "snowflake",
+      "dbt",
+      "looker",
+      "python",
+      "airflow"
+    ],
+    "skills_not_in_evidence": [
+      "excel"
+    ],
+    "employment_types": [
+      "full_time",
+      "full_time"
+    ],
+    "min_experiences_with_start_date": 2
+  },
+  "11_data_engineer": {
+    "tests": "pipe-separated header with employment type; '*' bullets; underlined section titles",
+    "evidence_count": 6,
+    "education_count": 1,
+    "skills_in_evidence": [
+      "fivetran",
+      "snowflake",
+      "dbt",
+      "airflow",
+      "great expectations",
+      "python",
+      "sql"
+    ],
+    "skills_not_in_evidence": [
+      "docker"
+    ],
+    "employment_types": [
+      "full_time",
+      "internship"
+    ],
+    "min_experiences_with_start_date": 2
+  },
+  "12_ds_payments": {
+    "tests": "master's + 5 years full-time; long bullets; employment type inside the header line",
+    "evidence_count": 6,
+    "education_count": 2,
+    "skills_in_evidence": [
+      "xgboost",
+      "python",
+      "sql",
+      "spark",
+      "hadoop"
+    ],
+    "employment_types": [
+      "full_time"
+    ],
+    "min_experiences_with_start_date": 1
+  },
+  "13_cs_undergrad": {
+    "tests": "undergraduate graduating 2028; coursework line; volunteer project; skill listed but never used (Java)",
+    "evidence_count": 4,
+    "education_count": 1,
+    "skills_in_evidence": [
+      "postgresql",
+      "sql",
+      "python",
+      "fastapi",
+      "pytest",
+      "c++"
+    ],
+    "skills_not_in_evidence": [
+      "java"
+    ],
+    "employment_types": [
+      "internship"
+    ],
+    "min_experiences_with_start_date": 1
   }
 }

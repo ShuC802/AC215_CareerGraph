@@ -1,0 +1,133 @@
+{
+  "resume_id": "07_messy_format",
+  "extractor_version": "resume-extractor-v0.2",
+  "alias_version": "aliases-v0.2",
+  "preferences": {
+    "role_families": [
+      "DS"
+    ],
+    "levels": [
+      "new_grad"
+    ]
+  },
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "bachelor",
+      "field": "Applied Mathematics",
+      "source_text": "BACHELOR OF SCIENCE, APPLIED MATHEMATICS ... EXAMPLE TECH ... 2016 - 2020",
+      "start_date": "2016",
+      "end_date": "2020"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Data Engineer",
+      "organization": "Fourth Coffee",
+      "employment_type": "full_time",
+      "start_date": "2022.06",
+      "end_date": "2024.08",
+      "stated_duration_years": null,
+      "source_text": "DATA ENGINEER\t|\tFOURTH COFFEE\t|\t2022.06 - 2024.08\t|\tFULL TIME"
+    },
+    {
+      "id": "E2",
+      "title": "junior data analyst",
+      "organization": "fourth coffee",
+      "employment_type": null,
+      "start_date": "2021.01",
+      "end_date": "2022.05",
+      "stated_duration_years": null,
+      "source_text": "junior data analyst  --  fourth coffee  --  2021.01 - 2022.05"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "migrated nightly ETL from cron scripts to Airflow DAGs (40+ DAGs)",
+      "skills": [
+        {
+          "raw": "Airflow",
+          "canonical": "airflow"
+        },
+        {
+          "raw": "DAGs",
+          "canonical": "dags"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "modeled warehouse tables in dbt on Snowflake",
+      "skills": [
+        {
+          "raw": "dbt",
+          "canonical": "dbt"
+        },
+        {
+          "raw": "Snowflake",
+          "canonical": "snowflake"
+        }
+      ]
+    },
+    {
+      "id": "E1.3",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 3",
+      "source_text": "set up data quality checks with Great Expectations",
+      "skills": [
+        {
+          "raw": "Great Expectations",
+          "canonical": "great expectations"
+        }
+      ]
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "wrote ad-hoc SQL for finance",
+      "skills": [
+        {
+          "raw": "SQL",
+          "canonical": "sql"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "airflow",
+      "canonical": "airflow"
+    },
+    {
+      "raw": "dbt",
+      "canonical": "dbt"
+    },
+    {
+      "raw": "snowflake",
+      "canonical": "snowflake"
+    },
+    {
+      "raw": "sql",
+      "canonical": "sql"
+    },
+    {
+      "raw": "python",
+      "canonical": "python"
+    },
+    {
+      "raw": "great expectations",
+      "canonical": "great expectations"
+    }
+  ]
+}

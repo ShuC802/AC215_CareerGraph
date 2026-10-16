@@ -1,0 +1,159 @@
+{
+  "resume_id": "01_wrapped_bullets",
+  "extractor_version": "resume-extractor-v0.2",
+  "alias_version": "aliases-v0.2",
+  "preferences": {
+    "role_families": [
+      "DS"
+    ],
+    "levels": [
+      "new_grad"
+    ]
+  },
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "master",
+      "field": "Computational Science and Engineering",
+      "source_text": "M.S. in Computational Science and Engineering, Example Institute, Sep 2024 - May 2026",
+      "start_date": "Sep 2024",
+      "end_date": "May 2026"
+    },
+    {
+      "id": "ED2",
+      "degree": "bachelor",
+      "field": "Economics",
+      "source_text": "B.A. in Economics, Sample University, Sep 2019 - May 2023",
+      "start_date": "Sep 2019",
+      "end_date": "May 2023"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Data Analyst Intern",
+      "organization": "Northwind Retail",
+      "employment_type": "internship",
+      "start_date": "Jun 2025",
+      "end_date": "Aug 2025",
+      "stated_duration_years": null,
+      "source_text": "Data Analyst Intern, Northwind Retail | Boston, MA | Jun 2025 - Aug 2025"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Designed a weekly sales forecasting pipeline in Python and SQL that replaced a manual spreadsheet process and cut reporting time from two days to three hours.",
+      "skills": [
+        {
+          "raw": "Python",
+          "canonical": "python"
+        },
+        {
+          "raw": "SQL",
+          "canonical": "sql"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Partnered with the merchandising team to define KPIs and built Looker dashboards used by 40+ store managers.",
+      "skills": [
+        {
+          "raw": "Looker",
+          "canonical": "looker"
+        }
+      ]
+    },
+    {
+      "id": "E1.3",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 3",
+      "source_text": "Ran an A/B test on email promotions and reported lift with bootstrap confidence intervals.",
+      "skills": []
+    },
+    {
+      "id": "P1.1",
+      "section": "project",
+      "parent_id": "P1",
+      "source_ref": "Project 1, bullet 1",
+      "source_text": "Trained XGBoost and LightGBM models on 50k listings; tuned with Optuna and tracked runs in MLflow.",
+      "skills": [
+        {
+          "raw": "XGBoost",
+          "canonical": "xgboost"
+        },
+        {
+          "raw": "LightGBM",
+          "canonical": "lightgbm"
+        },
+        {
+          "raw": "Optuna",
+          "canonical": "optuna"
+        },
+        {
+          "raw": "MLflow",
+          "canonical": "mlflow"
+        }
+      ]
+    },
+    {
+      "id": "P1.2",
+      "section": "project",
+      "parent_id": "P1",
+      "source_ref": "Project 1, bullet 2",
+      "source_text": "Served the best model with FastAPI in a Docker container.",
+      "skills": [
+        {
+          "raw": "FastAPI",
+          "canonical": "fastapi"
+        },
+        {
+          "raw": "Docker",
+          "canonical": "docker"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "Python",
+      "canonical": "python"
+    },
+    {
+      "raw": "SQL",
+      "canonical": "sql"
+    },
+    {
+      "raw": "R",
+      "canonical": "r"
+    },
+    {
+      "raw": "Looker",
+      "canonical": "looker"
+    },
+    {
+      "raw": "XGBoost",
+      "canonical": "xgboost"
+    },
+    {
+      "raw": "LightGBM",
+      "canonical": "lightgbm"
+    },
+    {
+      "raw": "MLflow",
+      "canonical": "mlflow"
+    },
+    {
+      "raw": "Docker",
+      "canonical": "docker"
+    }
+  ]
+}

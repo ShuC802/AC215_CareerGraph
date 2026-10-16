@@ -1,0 +1,174 @@
+{
+  "resume_id": "11_data_engineer",
+  "extractor_version": "hand-labeled-v1",
+  "alias_version": "aliases-v0.4",
+  "preferences": {
+    "role_families": [
+      "DE"
+    ],
+    "levels": [
+      "new_grad"
+    ]
+  },
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "bachelor",
+      "field": "Computer Science",
+      "source_text": "B.S. Computer Science, Example Institute of Technology, 2018 - 2022",
+      "start_date": "2018",
+      "end_date": "2022"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Data Engineer",
+      "organization": "Proseware, Inc.",
+      "employment_type": "full_time",
+      "start_date": "Aug 2022",
+      "end_date": "Present",
+      "stated_duration_years": null,
+      "source_text": "Data Engineer | Proseware, Inc. | Full-time | Aug 2022 - Present"
+    },
+    {
+      "id": "E2",
+      "title": "Data Engineering Intern",
+      "organization": "Proseware, Inc.",
+      "employment_type": "internship",
+      "start_date": "Jun 2021",
+      "end_date": "Aug 2021",
+      "stated_duration_years": null,
+      "source_text": "Data Engineering Intern | Proseware, Inc. | Jun 2021 - Aug 2021"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Ingest Salesforce, PostgreSQL and Stripe API data into Snowflake with Fivetran and custom Python connectors (20+ sources).",
+      "skills": [
+        {
+          "raw": "Salesforce",
+          "canonical": "salesforce"
+        },
+        {
+          "raw": "PostgreSQL",
+          "canonical": "postgresql"
+        },
+        {
+          "raw": "Snowflake",
+          "canonical": "snowflake"
+        },
+        {
+          "raw": "Fivetran",
+          "canonical": "fivetran"
+        },
+        {
+          "raw": "Python",
+          "canonical": "python"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Designed star-schema models in dbt for finance and product analytics, with documented naming and testing conventions.",
+      "skills": [
+        {
+          "raw": "dbt",
+          "canonical": "dbt"
+        }
+      ]
+    },
+    {
+      "id": "E1.3",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 3",
+      "source_text": "Orchestrate 150 daily pipelines in Airflow; on-call for failures and backfills.",
+      "skills": [
+        {
+          "raw": "Airflow",
+          "canonical": "airflow"
+        }
+      ]
+    },
+    {
+      "id": "E1.4",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 4",
+      "source_text": "Added data quality monitoring with Great Expectations and set up column-level access rules and a data catalog for PII.",
+      "skills": [
+        {
+          "raw": "Great Expectations",
+          "canonical": "great expectations"
+        }
+      ]
+    },
+    {
+      "id": "E1.5",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 5",
+      "source_text": "Worked with product, ML and operations teams to deliver feature tables used by the fraud model.",
+      "skills": []
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "Wrote SQL checks that compare row counts between source systems and the warehouse.",
+      "skills": [
+        {
+          "raw": "SQL",
+          "canonical": "sql"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "SQL",
+      "canonical": "sql"
+    },
+    {
+      "raw": "Python",
+      "canonical": "python"
+    },
+    {
+      "raw": "Snowflake",
+      "canonical": "snowflake"
+    },
+    {
+      "raw": "dbt",
+      "canonical": "dbt"
+    },
+    {
+      "raw": "Fivetran",
+      "canonical": "fivetran"
+    },
+    {
+      "raw": "Airflow",
+      "canonical": "airflow"
+    },
+    {
+      "raw": "Great Expectations",
+      "canonical": "great expectations"
+    },
+    {
+      "raw": "PostgreSQL",
+      "canonical": "postgresql"
+    },
+    {
+      "raw": "Docker",
+      "canonical": "docker"
+    }
+  ]
+}

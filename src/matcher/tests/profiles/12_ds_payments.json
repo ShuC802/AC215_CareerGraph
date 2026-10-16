@@ -1,0 +1,164 @@
+{
+  "resume_id": "12_ds_payments",
+  "extractor_version": "hand-labeled-v1",
+  "alias_version": "aliases-v0.4",
+  "preferences": {
+    "role_families": [
+      "DS"
+    ],
+    "levels": [
+      "new_grad"
+    ]
+  },
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "master",
+      "field": "Applied Statistics",
+      "source_text": "M.S. Applied Statistics, Example University, 2019 - 2021",
+      "start_date": "2019",
+      "end_date": "2021"
+    },
+    {
+      "id": "ED2",
+      "degree": "bachelor",
+      "field": "Mathematics",
+      "source_text": "B.S. Mathematics, Sample University, 2015 - 2019",
+      "start_date": "2015",
+      "end_date": "2019"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Data Scientist",
+      "organization": "Wide World Importers",
+      "employment_type": "full_time",
+      "start_date": "Aug 2021",
+      "end_date": "Present",
+      "stated_duration_years": null,
+      "source_text": "Data Scientist, Wide World Importers (payments risk team), Full-time, Aug 2021 - Present"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Built an XGBoost fraud classifier in Python, deployed it to production, and tuned decision thresholds to cut false positives by 12% at the same fraud catch rate.",
+      "skills": [
+        {
+          "raw": "XGBoost",
+          "canonical": "xgboost"
+        },
+        {
+          "raw": "Python",
+          "canonical": "python"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Designed and analyzed 10+ checkout experiments; used synthetic control for launches that could not be randomized.",
+      "skills": [
+        {
+          "raw": "synthetic control",
+          "canonical": "synthetic control"
+        }
+      ]
+    },
+    {
+      "id": "E1.3",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 3",
+      "source_text": "Wrote SQL and Spark jobs on a Hadoop cluster to build training data from 1B payment events.",
+      "skills": [
+        {
+          "raw": "SQL",
+          "canonical": "sql"
+        },
+        {
+          "raw": "Spark",
+          "canonical": "spark"
+        },
+        {
+          "raw": "Hadoop",
+          "canonical": "hadoop"
+        }
+      ]
+    },
+    {
+      "id": "E1.4",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 4",
+      "source_text": "Partnered with risk operations and engineering to turn model findings into rule changes, and presented recommendations to the payments leadership team.",
+      "skills": []
+    },
+    {
+      "id": "E1.5",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 5",
+      "source_text": "Use Cursor and ChatGPT to speed up feature engineering code and experiment write-ups.",
+      "skills": [
+        {
+          "raw": "Cursor",
+          "canonical": "cursor"
+        },
+        {
+          "raw": "ChatGPT",
+          "canonical": "chatgpt"
+        }
+      ]
+    },
+    {
+      "id": "P1.1",
+      "section": "project",
+      "parent_id": "P1",
+      "source_ref": "Project 1, bullet 1",
+      "source_text": "Added a sequential testing module to an open-source experimentation library in Python.",
+      "skills": [
+        {
+          "raw": "Python",
+          "canonical": "python"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "Python",
+      "canonical": "python"
+    },
+    {
+      "raw": "SQL",
+      "canonical": "sql"
+    },
+    {
+      "raw": "R",
+      "canonical": "r"
+    },
+    {
+      "raw": "Spark",
+      "canonical": "spark"
+    },
+    {
+      "raw": "Hadoop",
+      "canonical": "hadoop"
+    },
+    {
+      "raw": "XGBoost",
+      "canonical": "xgboost"
+    },
+    {
+      "raw": "scikit-learn",
+      "canonical": "scikit-learn"
+    }
+  ]
+}

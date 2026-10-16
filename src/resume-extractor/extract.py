@@ -57,6 +57,8 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("out"))
     args = ap.parse_args()
 
+    if not args.layout:
+        import llm  # noqa: F401  (loads the repo .env, if any)
     model = os.environ.get("OPENAI_MODEL", "")
     if not args.layout and not model:
         sys.exit("Set OPENAI_MODEL (and OPENAI_API_KEY), or pass --layout for an offline run.")

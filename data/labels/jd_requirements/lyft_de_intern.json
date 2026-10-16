@@ -1,0 +1,112 @@
+{
+  "job_id": "old:16873",
+  "snapshot_id": "snap_2026-10-14",
+  "parser_version": "hand-labeled-v1",
+  "alias_version": "aliases-v0.3",
+  "requirements": [
+    {
+      "id": "R1",
+      "priority": "eligibility",
+      "kind": "qualification",
+      "section": "Experience",
+      "source_quote": "Currently pursuing a Bachelor's or Master's degree in Computer Science, Data Science or related major from a university in Canada (required), with a graduation date between December 2027 and Summer 2028 (required). For any candidates who are master's students who worked between their bachelor's and master's programs: candidates should also have less than 2 years of relevant full-time work experience",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "unresolved"
+    },
+    {
+      "id": "R2",
+      "priority": "eligibility",
+      "kind": "qualification",
+      "section": "Experience",
+      "source_quote": "Available during Summer 2027 for an internship in Toronto",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "unresolved"
+    },
+    {
+      "id": "R3",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Experience",
+      "source_quote": "Strong knowledge of CS fundamentals",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R4",
+      "priority": "required",
+      "kind": "skill",
+      "section": "Experience",
+      "source_quote": "Knowledge of SQL and data modeling fundamentals",
+      "skills_any_of": [
+        {
+          "raw": "SQL",
+          "canonical": "sql"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R5",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Experience",
+      "source_quote": "Knowledge of SQL and data modeling fundamentals",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R6",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Experience",
+      "source_quote": "Experience working with databases",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R7",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Experience",
+      "source_quote": "Excellent communication skills",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R8",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Experience",
+      "source_quote": "Interest in solving large scale data problems in a real world scenario",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R9",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Experience",
+      "source_quote": "Passion for community, sustainability, and/or transportation",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    }
+  ]
+}
