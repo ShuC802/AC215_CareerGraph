@@ -1,4 +1,4 @@
-# Matcher (MS2)
+# Matcher
 
 Compare a resume with job requirements and recommend **apply**, **reframe**, **build**, or **needs_review**.
 
