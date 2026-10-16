@@ -73,8 +73,12 @@ class SkillIndex:
         return hits
 
 
-def match_skill(req: dict, idx: SkillIndex, experience_years_for) -> Result:
-    """Skill requirement with skills_any_of: any one alternative is enough."""
+def match_skill(req: dict, idx: SkillIndex, experience_years_for, depth_evidence=None) -> Result:
+    """Skill requirement with skills_any_of: any one alternative is enough.
+
+    Depth words ("proficiency", "strong", ...) need more than a mention: a work bullet (job or
+    internship) with numbers (scale or result), or 2+ years of full-time work with the skill
+    (decision 1B; replaces 1A "always partial"). depth_evidence(bullets) -> (ids, why)."""
     quote = req["source_quote"]
     wants_depth = bool(PROFICIENCY.search(quote))
     years_needed = YEARS_OF.search(quote)
@@ -96,9 +100,15 @@ def match_skill(req: dict, idx: SkillIndex, experience_years_for) -> Result:
                     r.status, r.reason = "partial", (f"{name} is used in {', '.join(bullets[:3])}, but the job asks for "
                                                      f"{need}+ years; full-time years with it: {shown}.")
             elif wants_depth:
-                r.status = "partial"
-                r.reason = (f"{name} is used in {', '.join(bullets[:3])}, but the job asks for proficiency "
-                            f"('{PROFICIENCY.search(quote).group(0)}'); a resume bullet shows use, not depth.")
+                word = PROFICIENCY.search(quote).group(0)
+                ids, why = depth_evidence(bullets) if depth_evidence else ([], None)
+                if ids:
+                    r.evidence_ids = ids[:3]
+                    r.reason = f"{name} is used in {', '.join(ids[:3])} {why}, which shows the depth the job asks for ('{word}')."
+                else:
+                    r.status = "partial"
+                    r.reason = (f"{name} is used in {', '.join(bullets[:3])}, but the job asks for '{word}' and no work "
+                                f"bullet with it shows scale or results, nor 2+ years of full-time use.")
         elif canonical in idx.listed:
             r = Result(req["id"], req["priority"], "alias", "partial", [], "listed_only",
                        f"{name} appears only in the skills section; no bullet shows it being used.")
@@ -217,64 +227,80 @@ def education_status(ed: dict, as_of: date) -> str:
 
 # "3 years of data science experience" / "in Data Analyst roles": which job titles count.
 ROLE_HINTS = [
-    (r"data scien\w*|quantitative model\w*|machine learning", r"scien|machine learning|\bML\b|quant|statistic|research|model"),
-    (r"data analyst|business analyst|business intelligence|analytics", r"analyst|analytics|business intelligence|\bBI\b"),
-    (r"data engineer\w*", r"engineer"),
+    (r"data scien\w*|quantitative model\w*|machine learning", r"scien|machine learning|\bML\b|quant|statistic|research|model",
+     "data science / quantitative"),
+    (r"data analyst|business analyst|business intelligence|analytics", r"analyst|analytics|business intelligence|\bBI\b",
+     "analyst / BI"),
+    (r"data engineer\w*", r"engineer", "data engineering"),
 ]
+DEGREE_NAME = {"bachelor": "bachelor's", "master": "master's", "phd": "PhD", "any": "any", "other": "other"}
 
 
 def relevant_roles(quote: str):
-    """Regex for job titles that count, or None if the requirement names no kind of role."""
-    pats = [titles for words, titles in ROLE_HINTS if re.search(words, quote, re.I)]
-    return re.compile("|".join(pats), re.I) if pats else None
+    """(regex for job titles that count, human label) or (None, '') if the requirement names no kind of role."""
+    hits = [(titles, label) for words, titles, label in ROLE_HINTS if re.search(words, quote, re.I)]
+    if not hits:
+        return None, ""
+    return re.compile("|".join(t for t, _ in hits), re.I), " or ".join(lbl for _, lbl in hits) + " "
 
 
 def match_degree_years(req: dict, resume: dict, as_of: date) -> Result:
-    # A degree still in progress does not count; one ending "2026" (this year, no month) might.
-    done = [DEGREE_RANK.get(e["degree"], 0) for e in resume["education"] if education_status(e, as_of) == "completed"]
-    maybe_done = [DEGREE_RANK.get(e["degree"], 0) for e in resume["education"] if education_status(e, as_of) == "unknown"]
-    best_degree = max(done, default=0)
-    best_possible = max(done + maybe_done, default=0)
+    """Eligibility like "MS + 2 years or BS + 3 years". The reason explains the path closest to being met."""
+    eds = resume["education"]
+    status_of = {e["id"]: education_status(e, as_of) for e in eds}
+    done = [DEGREE_RANK.get(e["degree"], 0) for e in eds if status_of[e["id"]] == "completed"]
+    maybe_done = [DEGREE_RANK.get(e["degree"], 0) for e in eds if status_of[e["id"]] == "unknown"]
+    best_degree, best_possible = max(done, default=0), max(done + maybe_done, default=0)
     confirmed, maybe, used, unknown = work_years(resume, as_of)
-    maybe_ids = [e["id"] for e in resume["experience"] if e["id"] in used and classify_experience(e) == "maybe"]
-    # Years only count in full if the role is the kind the job names (a Data Engineer's years are
+    exp_by_id = {e["id"]: e for e in resume["experience"]}
+    maybe_ids = [i for i in used if classify_experience(exp_by_id[i]) == "maybe"]
+    # Years count in full only if the role is the kind the job names (a Data Engineer's years are
     # not clearly "data science experience"). Other roles can only make the result "unknown".
-    roles = relevant_roles(req["source_quote"])
+    roles, kind = relevant_roles(req["source_quote"])
     if roles:
         rel_ids = {e["id"] for e in resume["experience"] if roles.search(e.get("title") or e["source_text"])}
         rel_confirmed = work_years(resume, as_of, only_ids=rel_ids)[0]
-        other = [e["id"] for e in resume["experience"] if e["id"] in used and e["id"] not in rel_ids]
+        other = [i for i in used if i not in rel_ids and classify_experience(exp_by_id[i]) == "counts"]
     else:
         rel_confirmed, other = confirmed, []
-    statuses, reasons = [], []
+
+    def title(i):
+        return f'{i} "{exp_by_id[i].get("title") or "role"}"'
+
+    found = []          # (status, closeness, sentence); closeness: smaller = closer to being met
     for path in req["qualification_any_of"]:
         need_rank, need_years = DEGREE_RANK[path["degree"]], path["min_years"] or 0
-        label = f"{path['degree']}" + (f" + {path['min_years']:g} yrs" if path["min_years"] else "")
+        deg = DEGREE_NAME[path["degree"]]
+        need = f"a {deg} degree" + (f" plus {need_years:g} years of full-time {kind}experience (internships do not count)"
+                                    if need_years else "")
         if best_possible < need_rank:
-            statuses.append("not_met"); reasons.append(f"{label}: no completed {path['degree']} degree")
+            found.append(("not_met", 100 + need_rank, f"Needs {need}; you have no completed {deg} degree."))
         elif best_degree < need_rank:
-            if confirmed + maybe >= need_years or unknown:
-                statuses.append("unknown"); reasons.append(f"{label}: degree ends this year, cannot tell if finished")
-            else:
-                statuses.append("not_met"); reasons.append(f"{label}: only {confirmed + maybe:.1f} work yrs (internships excluded)")
+            ok_years = confirmed + maybe >= need_years or unknown
+            found.append(("unknown" if ok_years else "not_met", 50,
+                          f"Needs {need}; your {deg} degree ends this year, so it may not be finished yet"
+                          + ("." if ok_years else f", and you have {confirmed + maybe:.1f} years of full-time work.")))
         elif rel_confirmed >= need_years:
-            statuses.append("met"); reasons.append(f"{label}: met ({rel_confirmed:.1f} full-time yrs)")
+            found.append(("met", 0, f"Meets: {deg} degree" + (f" and {rel_confirmed:.1f} years of full-time {kind}experience."
+                                                               if need_years else ".")))
         elif confirmed + maybe >= need_years or unknown:
-            statuses.append("unknown")
             why = []
             if other and confirmed >= need_years:
-                why.append(f"{confirmed:.1f} counting {', '.join(other)}, which may not be the kind of role the job asks for")
+                why.append(f"you have {confirmed:.1f} full-time years, but {', '.join(title(i) for i in other)} may not "
+                           f"count as {kind}experience")
             if maybe_ids:
-                why.append(f"{confirmed + maybe:.1f} if {', '.join(maybe_ids)} (no job type stated) was full-time")
+                why.append(f"{rel_confirmed:.1f} years are confirmed; {', '.join(title(i) for i in maybe_ids)} has no job "
+                           f"type stated, and if it was full-time you have {confirmed + maybe:.1f}")
             if unknown:
                 why.append("some roles have no dates")
-            reasons.append(f"{label}: {rel_confirmed:.1f} yrs confirmed in matching full-time roles; " + "; ".join(why))
+            found.append(("unknown", 10, f"Needs {need}: " + "; ".join(why) + "."))
         else:
-            statuses.append("not_met"); reasons.append(f"{label}: only {confirmed + maybe:.1f} work yrs (internships excluded)")
-    status = "met" if "met" in statuses else ("unknown" if "unknown" in statuses else "not_met")
-    eds = [e["id"] for e in resume["education"]]
-    ev = (eds + used) if status != "not_met" else []
-    return Result(req["id"], req["priority"], "rule", status, ev, "record" if ev else "none", "; ".join(reasons) + ".")
+            found.append(("not_met", 20 + need_years - (confirmed + maybe),
+                          f"Needs {need}; you have {confirmed + maybe:.1f} years of full-time work."))
+    order = {"met": 0, "unknown": 1, "not_met": 2}
+    status, _, reason = min(found, key=lambda f: (order[f[0]], f[1]))
+    ev = ([e["id"] for e in eds] + used) if status != "not_met" else []
+    return Result(req["id"], req["priority"], "rule", status, ev, "record" if ev else "none", reason)
 
 
 # ---------------------------------------------------------------- unresolved eligibility
@@ -301,13 +327,27 @@ def field_listed(quote: str, field: str | None) -> bool:
     return any(w in q and w in f for w in FIELDS)
 
 
+FRIENDLY = [(r"graduat", "graduation date"), (r"university in", "where your university is"),
+            (r"related|^in ", "field of study"), (r"availab", "availability dates"),
+            (r"locat|relocat", "location"), (r"authoriz|sponsor|citizen|visa", "work authorization")]
+
+
+def friendly(extra: list[str]) -> str:
+    names = []
+    for x in extra:
+        name = next((n for pat, n in FRIENDLY if re.search(pat, x)), x)
+        if name not in names:
+            names.append(name)
+    return ", ".join(names)
+
+
 def match_unresolved_eligibility(req: dict, resume: dict, as_of: date) -> Result:
     quote = req["source_quote"]
     base = dict(requirement_id=req["id"], priority=req["priority"], method="rule")
     extra = sorted({m.group(0).lower() for m in UNCHECKABLE.finditer(quote)})
     if not ENROLLED.search(quote):
-        return Result(**base, status="unknown",
-                      reason="Cannot be checked from a resume; please confirm this yourself.")
+        what = friendly(extra) or "this condition"
+        return Result(**base, status="unknown", reason=f"A resume cannot show {what}.")
 
     levels = [lvl for lvl, pat in DEGREE_WORDS if re.search(pat, quote, re.I)]
     current = [(e, education_status(e, as_of)) for e in resume["education"]]
@@ -318,6 +358,7 @@ def match_unresolved_eligibility(req: dict, resume: dict, as_of: date) -> Result
         unclear_ok = [e for e in unclear if e["degree"] in levels]
     else:
         in_progress_ok, unclear_ok = in_progress, unclear
+    need = " or ".join(DEGREE_NAME[x] for x in levels) if levels else "degree"
 
     if in_progress_ok:
         ids = [e["id"] for e in in_progress_ok]
@@ -325,14 +366,16 @@ def match_unresolved_eligibility(req: dict, resume: dict, as_of: date) -> Result
             extra = [x for x in extra if not FIELD_TERMS.match(x)]      # field condition is met
         if extra:
             return Result(**base, status="unknown", evidence_ids=ids, evidence_type="record",
-                          reason=f"Currently enrolled ({', '.join(ids)}), but the requirement also mentions "
-                                 f"{', '.join(extra)}; please confirm.")
+                          reason=f"You are enrolled ({', '.join(ids)}); a resume cannot show the other conditions: {friendly(extra)}.")
         return Result(**base, status="met", evidence_ids=ids, evidence_type="record",
-                      reason=f"Currently enrolled ({', '.join(ids)}).")
+                      reason=f"You are enrolled ({', '.join(ids)}).")
     if unclear_ok:
         ids = [e["id"] for e in unclear_ok]
         return Result(**base, status="unknown", evidence_ids=ids, evidence_type="record",
-                      reason=f"End year of {', '.join(ids)} is this year; cannot tell if still enrolled.")
-    need = " or ".join(levels) if levels else "any"
+                      reason=f"Your degree {', '.join(ids)} ends this year, so you may no longer be enrolled when the job starts.")
+    if in_progress:
+        e = in_progress[0]
+        return Result(**base, status="not_met",
+                      reason=f"Requires a current {need} program; you are enrolled in a {DEGREE_NAME[e['degree']]} program.")
     return Result(**base, status="not_met",
-                  reason=f"No {need} degree in progress as of {as_of.isoformat()}.")
+                  reason=f"Requires a current {need} program; your degrees are finished (as of {as_of.isoformat()}).")

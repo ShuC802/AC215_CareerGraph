@@ -213,3 +213,46 @@ class MatchResult(Strict):
         missing = req_ids - {r.requirement_id for r in self.results}
         problems += [f"no result for {m}" for m in sorted(missing)]
         return problems
+
+
+# ---------- 5. recommendation report (recommender output, one per resume) ----------
+
+class JobAdvice(Strict):
+    job_id: str
+    rank: int
+    action: Literal["apply", "reframe", "build", "needs_review"]
+    eligibility: Literal["met", "not_met", "unknown"]
+    required_coverage: float = Field(
+        description="(supported + 0.5 * partial) / required requirements that are not soft skills, 0-1")
+    notes: list[Note] = Field(description="Most important first, at most max_notes")
+    more_notes: int = Field(description="How many lower-priority notes were left out")
+
+
+class GapJob(Strict):
+    job_id: str
+    requirement_id: str
+    priority: Literal["required", "preferred"]
+
+
+class ResumeFix(Strict):
+    """A skill the candidate lists but no bullet shows: fix the resume, nothing to learn."""
+    skill: str = Field(description="Canonical skill name(s) from the alias table; 'a or b' for an OR group")
+    jobs: list[GapJob]
+
+
+class BuildGap(Strict):
+    """Something no resume line shows: learn it or get experience with it."""
+    name: str = Field(description="Canonical skill name, or a short label of the JD requirement")
+    kind: Literal["skill", "capability"] = Field(
+        description="skill: a named tool/language (alias table); capability: a kind of work judged by the LLM")
+    jobs: list[GapJob]
+
+
+class RecommendationReport(Strict):
+    resume_id: str
+    recommender_version: str
+    jobs: list[JobAdvice] = Field(description="Ranked: best action first")
+    jobs_within_reach: list[str] = Field(
+        description="job_ids the two lists below are based on: not ruled out, required coverage >= 50%")
+    show_on_resume: list[ResumeFix] = Field(description="Skills only in the skills section: add a bullet")
+    to_build: list[BuildGap] = Field(description="Missing skills and capabilities, most required first")

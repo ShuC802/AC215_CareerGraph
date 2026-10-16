@@ -8,6 +8,7 @@ Four JSON formats that pass between pipeline stages. Agree on these first so eve
 | `examples/jd_requirements.json` | jd-parser (rules + LLM fallback) | rag-index, matcher |
 | `examples/resume_profile.json` | resume extractor (LLM) | matcher |
 | `examples/match_result.json` | matcher + recommendation | api, frontend |
+| `RecommendationReport` (models.py, one per resume) | recommender | api, frontend |
 
 All examples use the running example from the slides (one JD with R1–R4, one resume with E1.1 and P1.1).
 

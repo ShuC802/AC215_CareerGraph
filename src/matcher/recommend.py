@@ -49,7 +49,7 @@ def recommend(results: list, requirements: list[dict]) -> dict:
         if r.priority == "eligibility" and r.status == "not_met":
             notes.append(("review", f"Not eligible: {r.reason}", [r.requirement_id]))
         elif r.priority == "eligibility" and r.status == "unknown":
-            notes.append(("review", f"Please confirm yourself: \"{short(quote[r.requirement_id])}\" ({r.reason})",
+            notes.append(("review", f"Please confirm: {r.reason}",
                           [r.requirement_id] + r.evidence_ids))
     for r in req:
         if r.status == "insufficient" and not r.soft:

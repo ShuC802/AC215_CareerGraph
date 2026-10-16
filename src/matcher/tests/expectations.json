@@ -128,7 +128,7 @@
     },
     "mercor_de": {
       "R2": "partial",
-      "R4": "partial"
+      "R4": "supported"
     },
     "lyft_de_intern": {
       "R1": "not_met"
@@ -166,7 +166,12 @@
           "ED1"
         ]
       },
-      "R3": "partial",
+      "R3": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      },
       "R4": "partial"
     },
     "lyft_de_intern": {
@@ -197,7 +202,13 @@
           "E2"
         ]
       },
-      "R2": "partial",
+      "R2": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1",
+          "E1.4"
+        ]
+      },
       "R9": "insufficient",
       "R12": {
         "status": "supported",
@@ -219,9 +230,14 @@
   "11_data_engineer": {
     "mercor_de": {
       "R2": "partial",
-      "R3": "partial",
+      "R3": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      },
       "R4": {
-        "status": "partial",
+        "status": "supported",
         "evidence_ids": [
           "E1.1"
         ]
@@ -238,6 +254,12 @@
     "stripe_ds_payments": {
       "R1": "met",
       "R13": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.3"
+        ]
+      },
+      "R2": {
         "status": "supported",
         "evidence_ids": [
           "E1.3"

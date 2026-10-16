@@ -36,7 +36,7 @@ from recommend import recommend, score, summarize  # noqa: E402
 from rules import (Result, SkillIndex, classify_experience, duration_years, match_degree_years,  # noqa: E402
                    match_skill, match_unresolved_eligibility)
 
-MATCHER_VERSION = "matcher-v0.2"
+MATCHER_VERSION = "matcher-v0.3"
 QUAL_TO_SKILL_STATUS = {"met": "supported", "not_met": "insufficient", "unknown": "uncertain"}
 
 
@@ -69,6 +69,21 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
                 total += y
         return total
 
+    text_of = {ev["id"]: ev["source_text"] for ev in resume["evidence"]}
+
+    def depth_evidence(bullet_ids: list[str]):
+        """Bullets that show depth: a work bullet (job or internship, not a project) with numbers
+        (scale or result), or 2+ full-time years with the skill."""
+        work = [b for b in bullet_ids if parent.get(b) in exp_by_id]
+        full_time = [b for b in work if classify_experience(exp_by_id[parent[b]]) == "counts"]
+        numeric = [b for b in work if re.search(r"\d", text_of[b])]
+        if numeric:
+            return numeric, "with numbers (scale or results) at work"
+        years = years_with(full_time) if full_time else None
+        if years is not None and years >= 2:
+            return full_time, f"across {years:.1f} years of full-time work"
+        return [], None
+
     results: dict[str, Result] = {}
     to_llm = []
     for req in jd["requirements"]:
@@ -78,7 +93,7 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
         elif how == "eligibility_text":
             results[req["id"]] = match_unresolved_eligibility(req, resume, as_of)
         elif how == "skill":
-            results[req["id"]] = match_skill(req, idx, years_with)
+            results[req["id"]] = match_skill(req, idx, years_with, depth_evidence)
         elif how == "degree_years_soft":
             r = match_degree_years(req, resume, as_of)
             r.status = QUAL_TO_SKILL_STATUS[r.status]

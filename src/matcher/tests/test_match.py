@@ -130,6 +130,24 @@ def test_proficiency_caps_at_partial():
     assert out.status == "partial" and out.evidence_ids == ["E1.1"]
 
 
+def test_depth_shown_by_work_numbers_or_two_full_time_years():
+    q = req(quote="Proficiency in SQL", skills=["SQL"])
+    def run(experience, bullets):
+        r = resume(experience=experience, evidence=bullets)
+        jd = {"job_id": "j", "snapshot_id": "s", "requirements": [q]}
+        m, _ = M.match_one(r, jd, normalizer=NORM, as_of=AS_OF, judge_call=M.offline_judge, model="m")
+        return m["results"][0]
+    numbers = [bullet("E1.1", "E1", "Wrote SQL over 2B rows.", ["SQL"])]
+    plain = [bullet("E1.1", "E1", "Wrote SQL for finance.", ["SQL"])]
+    assert run([exp("E1", "full_time", "Jan 2025", "Jun 2025")], numbers)["status"] == "supported"
+    assert run([exp("E1", "internship", "Jan 2025", "Jun 2025")], numbers)["status"] == "supported"
+    proj = [{**numbers[0], "id": "P1.1", "section": "project", "parent_id": "P1"}]
+    assert run([], proj)["status"] == "partial"                                                     # projects do not count
+    assert run([exp("E1", "full_time", "Jan 2025", "Jun 2025")], plain)["status"] == "partial"
+    assert run([exp("E1", "full_time", "Jan 2022", "Jun 2025")], plain)["status"] == "supported"   # 3.5 years
+    assert run([exp("E1", None, "Jan 2022", "Jun 2025", title="Analyst")], plain)["status"] == "partial"  # type unknown
+
+
 def test_years_of_skill():
     r = resume(evidence=[bullet("E1.1", "E1", "Wrote SQL queries.", ["SQL"])])
     q = req(quote="3+ years of SQL", skills=["SQL"])
