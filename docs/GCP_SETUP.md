@@ -49,6 +49,7 @@ Copy `.env.example` to `.env` at the repository root, then replace
 ```text
 OPENAI_BASE_URL=https://aiplatform.googleapis.com/v1/projects/YOUR_PROJECT_ID/locations/global/endpoints/openapi
 OPENAI_MODEL=openai/gpt-oss-120b-maas
+RESUME_MODEL=openai/gpt-oss-120b-maas
 ```
 
 For Gemma 4 26B, use the `global` URL and copy the exact OpenAI-compatible

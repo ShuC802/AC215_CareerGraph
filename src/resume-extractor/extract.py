@@ -1,6 +1,6 @@
 """Resume extractor: resume text -> resume_profile.json
 
-    # with the LLM (needs OPENAI_API_KEY and OPENAI_MODEL)
+    # with the LLM (uses RESUME_MODEL; falls back to OPENAI_MODEL)
     python extract.py tests/example_resume.txt
 
     # offline: reuse a saved LLM layout instead of calling the API
@@ -56,9 +56,9 @@ def main() -> int:
 
     if not args.layout:
         import llm  # noqa: F401  (loads the repo .env, if any)
-    model = os.environ.get("OPENAI_MODEL", "")
+    model = os.environ.get("RESUME_MODEL") or os.environ.get("OPENAI_MODEL", "")
     if not args.layout and not model:
-        sys.exit("Set OPENAI_MODEL (and OPENAI_API_KEY), or pass --layout for an offline run.")
+        sys.exit("Set RESUME_MODEL or OPENAI_MODEL, or pass --layout for an offline run.")
 
     text, reading_methods = read_text_with_methods(args.resume)
     lines = number_lines(text)

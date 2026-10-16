@@ -3,8 +3,9 @@
     python run_batch.py                 # all resumes in tests/resumes/
     python run_batch.py 01 06           # only resumes whose name starts with 01 or 06
 
-Each resume costs one LLM call the first time (about $0.0005 with gpt-oss-20b); re-runs with the
-same prompt use the cache and are free. Change PROMPT_VERSION in prompt.py after editing the prompt.
+Each resume normally costs one LLM call the first time; re-runs with the same
+model and prompt use the cache. Set RESUME_MODEL to select the extractor model.
+Change PROMPT_VERSION in prompt.py after editing the prompt.
 
 Outputs: out/batch/<name>/resume_profile.json, extraction_report.json, and out/batch/summary.json
 """
