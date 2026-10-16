@@ -5,6 +5,11 @@ It is not rewritten during ingestion or parsing. `out/careergraph.sqlite` is a
 local, rebuildable store for querying jobs and retaining completed JD parses;
 `out/` is excluded from Git.
 
+For this branch's handoff, `data/processed/careergraph.sqlite` is a fixed copy
+containing 239 jobs and only the 239 final `jd-parser-v0.7.9-heading-coverage`
+parses. It is separate from the local working store in `out/`. New processing
+runs should use a new local database rather than modify the committed snapshot.
+
 From the project root, import a snapshot with:
 
 ```bash

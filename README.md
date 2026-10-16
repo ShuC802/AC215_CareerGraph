@@ -17,6 +17,7 @@ ResumeProfile + selected parsed JDs -> src/matcher -> src/recommender
 
 - `data/jobs/job.json`: 239 original job records, snapshot `snap_2026-10-14`.
 - `data/processed/jd_requirements.jsonl`: one parsed `JDRequirements` object per job, in the same source order. Parser version: `jd-parser-v0.7.9-heading-coverage`; model: `openai/gpt-oss-120b-maas` on Vertex AI.
+- `data/processed/careergraph.sqlite`: a portable SQLite snapshot containing the same 239 jobs and only the 239 final `v0.7.9` parses. No intermediate parser versions or trace tables are included.
 - `data/processed/README.md`: provenance, validation scope, and downstream cautions.
 
 Join the files on `job_id` and require equal `snapshot_id`. Keep raw `description_text` and each `source_quote` available for retrieval and review. A future candidate-retrieval stage can run after preference filtering and before detailed matching; it should return job IDs rather than replacing requirement-level judgments.
