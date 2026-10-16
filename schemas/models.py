@@ -27,7 +27,6 @@ class Strict(BaseModel):
 
 class Skill(Strict):
     raw: str = Field(description="Skill name exactly as written in the source text")
-    canonical: str = Field(description="Normalized name from the alias table, lowercase")
 
 
 RoleFamily = Literal["DA", "DS", "MLE", "DE"]
@@ -37,21 +36,24 @@ Level = Literal["intern", "campus", "new_grad"]
 # ---------- 1. job record (data-snapshot output) ----------
 
 class JobSource(Strict):
-    ats: Literal["greenhouse", "lever", "ashby", "workday"]
+    ats: Literal[
+        "greenhouse", "lever", "ashby", "workday",
+        "oracle_hcm", "icims_jibe", "smartrecruiters", "phenom_html", "html",
+    ]
     source_job_id: str
     url: str
 
 
 class Job(Strict):
     job_id: str
-    snapshot_id: str = Field(pattern=r"^snap_\d{4}-\d{2}-\d{2}$")
+    snapshot_id: str = Field(pattern=r"^snap_\d{4}-\d{2}-\d{2}(?:_[A-Za-z0-9-]+)?$")
     source: JobSource
     company: str
     title: str
     location: Optional[str]
     role_family: RoleFamily
     level: Level
-    first_seen_at: str
+    first_seen_at: Optional[str] = Field(description="null when the tracker has no first-observed time")
     posted_at: Optional[str]
     description_text: str
     content_hash: str
@@ -92,7 +94,6 @@ class JDRequirements(Strict):
     job_id: str
     snapshot_id: str
     parser_version: str
-    alias_version: str
     requirements: list[Requirement]
 
     def check_quotes(self, description_text: str) -> list[str]:
@@ -132,15 +133,21 @@ class Evidence(Strict):
 
 
 class Preferences(Strict):
-    role_families: list[RoleFamily]
-    levels: list[Level]
+    role_families: list[RoleFamily] = Field(min_length=1)
+    levels: list[Level] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def no_duplicate_selections(self) -> "Preferences":
+        if len(set(self.role_families)) != len(self.role_families):
+            raise ValueError("role_families must not contain duplicates")
+        if len(set(self.levels)) != len(self.levels):
+            raise ValueError("levels must not contain duplicates")
+        return self
 
 
 class ResumeProfile(Strict):
     resume_id: str
     extractor_version: str
-    alias_version: str
-    preferences: Preferences
     education: list[Education]
     experience: list[Experience]
     evidence: list[Evidence]
@@ -213,3 +220,46 @@ class MatchResult(Strict):
         missing = req_ids - {r.requirement_id for r in self.results}
         problems += [f"no result for {m}" for m in sorted(missing)]
         return problems
+
+
+# ---------- 5. recommendation report (recommender output, one per resume) ----------
+
+class JobAdvice(Strict):
+    job_id: str
+    rank: int
+    action: Literal["apply", "reframe", "build", "needs_review"]
+    eligibility: Literal["met", "not_met", "unknown"]
+    required_coverage: float = Field(
+        description="(supported + 0.5 * partial) / required requirements that are not soft skills, 0-1")
+    notes: list[Note] = Field(description="Most important first, at most max_notes")
+    more_notes: int = Field(description="How many lower-priority notes were left out")
+
+
+class GapJob(Strict):
+    job_id: str
+    requirement_id: str
+    priority: Literal["required", "preferred"]
+
+
+class ResumeFix(Strict):
+    """A skill the candidate lists but no bullet shows: fix the resume, nothing to learn."""
+    skill: str = Field(description="Canonical skill name(s) from the alias table; 'a or b' for an OR group")
+    jobs: list[GapJob]
+
+
+class BuildGap(Strict):
+    """Something no resume line shows: learn it or get experience with it."""
+    name: str = Field(description="Canonical skill name, or a short label of the JD requirement")
+    kind: Literal["skill", "capability"] = Field(
+        description="skill: a named tool/language (alias table); capability: a kind of work judged by the LLM")
+    jobs: list[GapJob]
+
+
+class RecommendationReport(Strict):
+    resume_id: str
+    recommender_version: str
+    jobs: list[JobAdvice] = Field(description="Ranked: best action first")
+    jobs_within_reach: list[str] = Field(
+        description="job_ids the two lists below are based on: not ruled out, required coverage >= 50%")
+    show_on_resume: list[ResumeFix] = Field(description="Skills only in the skills section: add a bullet")
+    to_build: list[BuildGap] = Field(description="Missing skills and capabilities, most required first")

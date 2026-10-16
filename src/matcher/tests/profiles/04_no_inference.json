@@ -1,0 +1,85 @@
+{
+  "resume_id": "04_no_inference",
+  "extractor_version": "resume-extractor-v0.2",
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "bachelor",
+      "field": "Mathematics",
+      "source_text": "B.S. Mathematics, Example College, 2021 - 2025",
+      "start_date": "2021",
+      "end_date": "2025"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Business Analyst Intern",
+      "organization": "Litware Inc.",
+      "employment_type": "internship",
+      "start_date": "Summer 2024",
+      "end_date": null,
+      "stated_duration_years": null,
+      "source_text": "Business Analyst Intern, Litware Inc., Summer 2024"
+    },
+    {
+      "id": "E2",
+      "title": "Student Data Consultant",
+      "organization": "Campus Analytics Club",
+      "employment_type": null,
+      "start_date": "2023",
+      "end_date": "2024",
+      "stated_duration_years": null,
+      "source_text": "Student Data Consultant, Campus Analytics Club, 2023 - 2024"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Built dashboards for the operations team.",
+      "skills": []
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Ran experiments to improve the onboarding flow and presented findings to leadership.",
+      "skills": []
+    },
+    {
+      "id": "E1.3",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 3",
+      "source_text": "Automated a monthly report with Excel macros.",
+      "skills": [
+        {
+          "raw": "Excel"
+        }
+      ]
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "Helped student organizations analyze survey results.",
+      "skills": []
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "Excel"
+    },
+    {
+      "raw": "Tableau"
+    },
+    {
+      "raw": "SQL"
+    }
+  ]
+}

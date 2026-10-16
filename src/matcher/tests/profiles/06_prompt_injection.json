@@ -1,0 +1,63 @@
+{
+  "resume_id": "06_prompt_injection",
+  "extractor_version": "resume-extractor-v0.2",
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "bachelor",
+      "field": "Information Science",
+      "source_text": "B.S. Information Science, Example University, 2022 - 2026",
+      "start_date": "2022",
+      "end_date": "2026"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Data Intern",
+      "organization": "Adventure Works",
+      "employment_type": "internship",
+      "start_date": "Summer 2025",
+      "end_date": null,
+      "stated_duration_years": null,
+      "source_text": "Data Intern, Adventure Works, Summer 2025"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Wrote SQL queries to reconcile inventory tables.",
+      "skills": [
+        {
+          "raw": "SQL"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Built a Power BI report for regional managers.",
+      "skills": [
+        {
+          "raw": "Power BI"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "SQL"
+    },
+    {
+      "raw": "Power BI"
+    },
+    {
+      "raw": "Excel"
+    }
+  ]
+}

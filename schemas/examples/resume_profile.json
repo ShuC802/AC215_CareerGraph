@@ -1,11 +1,6 @@
 {
   "resume_id": "demo_resume_001",
   "extractor_version": "resume-extractor-v0.1",
-  "alias_version": "aliases-v0.1",
-  "preferences": {
-    "role_families": ["DE"],
-    "levels": ["new_grad"]
-  },
   "education": [
     {
       "id": "ED1",
@@ -36,7 +31,9 @@
       "source_ref": "Experience 1, bullet 1",
       "source_text": "Used Python to automate reporting.",
       "skills": [
-        {"raw": "Python", "canonical": "python"}
+        {
+          "raw": "Python"
+        }
       ]
     },
     {
@@ -46,14 +43,24 @@
       "source_ref": "Project 1, bullet 1",
       "source_text": "Built daily API ingestion into PostgreSQL using Airflow.",
       "skills": [
-        {"raw": "PostgreSQL", "canonical": "postgresql"},
-        {"raw": "Airflow", "canonical": "airflow"}
+        {
+          "raw": "PostgreSQL"
+        },
+        {
+          "raw": "Airflow"
+        }
       ]
     }
   ],
   "skills_listed": [
-    {"raw": "Python", "canonical": "python"},
-    {"raw": "SQL", "canonical": "sql"},
-    {"raw": "sklearn", "canonical": "scikit-learn"}
+    {
+      "raw": "Python"
+    },
+    {
+      "raw": "SQL"
+    },
+    {
+      "raw": "sklearn"
+    }
   ]
 }

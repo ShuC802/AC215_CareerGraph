@@ -1,0 +1,24 @@
+Alex Kim
+alex.kim@example.com
+
+EDUCATION
+Ph.D. Candidate, Biostatistics, Example University, 2021 - present
+M.A. Statistics, Sample University, 2019 - 2021
+
+RESEARCH & TEACHING
+Graduate Research Assistant, Example University Lab for Health Data | 2021 - present
+- Developed Bayesian hierarchical models in Stan to estimate hospital-level outcomes.
+- Wrote a reproducible analysis pipeline with R and targets.
+
+Teaching Assistant, Intro to Machine Learning | Fall 2023
+- Led weekly sections on regression and classification for 60 students.
+
+INDUSTRY
+Data Science Contractor, Proseware Analytics | Contract, 6 months (2023)
+- Built a churn model in Python with XGBoost and explained it with SHAP.
+
+PUBLICATIONS
+Kim A., et al. "Hierarchical models for hospital comparisons." Journal of Example Statistics, 2024.
+
+SKILLS
+R, Stan, Python, XGBoost, SHAP, LaTeX

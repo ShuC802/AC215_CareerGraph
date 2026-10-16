@@ -1,0 +1,51 @@
+# Job data snapshots and SQLite working store
+
+The immutable input is `data/jobs/job.json`: 239 jobs from `snap_2026-10-14`.
+It is not rewritten during ingestion or parsing. `out/careergraph.sqlite` is a
+local, rebuildable store for querying jobs and retaining completed JD parses;
+`out/` is excluded from Git.
+
+From the project root, import a snapshot with:
+
+```bash
+python shared/job_store.py --input data/jobs/job.json --db out/careergraph.sqlite
+```
+
+The import validates the shared `Job` schema, unique job IDs, one snapshot ID
+per file, and each `content_hash` against SHA-256 of the exact UTF-8
+`description_text`. It records the snapshot ID, source-file SHA-256, job count,
+and import time. Re-importing identical bytes is safe; attempting to reuse the
+same snapshot ID for different bytes fails. To ingest a new batch, preserve its
+source file separately and give it a new snapshot ID. The shared schema permits
+an optional suffix such as `snap_2026-10-16_2` for a second batch on one date.
+
+SQLite stores every imported job record, including metadata and original JD.
+Its `jd_parses` table stores validated raw requirements and source quotes with
+the job ID, snapshot ID, description hash, parser version, model, and parse time.
+Changing any of description hash, parser version, or model causes a new parse.
+An unchanged JD from an earlier snapshot can reuse its parse under the new
+snapshot ID; changed role or level metadata is still stored as part of the new
+job record. No alias normalization occurs during ingestion or extraction.
+
+Run the JD parser with `--db out/careergraph.sqlite`. Successful jobs are
+committed one at a time, so a failed batch can be rerun without paying for
+already completed jobs. The JSONL output is generated in input order after
+the selected batch completes. Remove or choose a new JSONL output path before
+rerunning a fully completed batch: existing output files are never overwritten.
+
+For the current MS2 data-version statement:
+
+| Component | Job data version used |
+| --- | --- |
+| JD parser | `data/jobs/job.json`, `snap_2026-10-14` |
+| Matcher | same job snapshot and matching `JDRequirements.snapshot_id` |
+| Recommender | matching results and requirements from that snapshot |
+| Resume extractor | no job data; a user-provided resume is its input |
+
+When a new batch is introduced, update this table or record the new snapshot
+ID in the run instructions. Resume files and request preferences are separate
+user inputs, not job-data snapshots.
+
+This does not yet create a retrieval index or wire SQLite into the matcher.
+The matcher still reads the snapshot JSON and parser JSONL, so those artifacts
+remain the explicit hand-off for now.

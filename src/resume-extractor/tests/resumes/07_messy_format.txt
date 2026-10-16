@@ -1,0 +1,20 @@
+CHRIS     NGUYEN
+chris.n@example.com   |   +1 (212) 555-0199
+
+
+
+WORK HISTORY
+DATA ENGINEER	|	FOURTH COFFEE	|	2022.06 - 2024.08	|	FULL TIME
+1) migrated nightly ETL from cron scripts to Airflow DAGs (40+ DAGs)
+2) modeled warehouse tables in dbt on Snowflake
+3)    set up data quality checks with Great Expectations
+
+junior data analyst  --  fourth coffee  --  2021.01 - 2022.05
+1) wrote ad-hoc SQL for finance
+
+
+EDUCATION
+BACHELOR OF SCIENCE, APPLIED MATHEMATICS ... EXAMPLE TECH ... 2016 - 2020
+
+SKILLS
+airflow; dbt; snowflake; sql; python; great expectations

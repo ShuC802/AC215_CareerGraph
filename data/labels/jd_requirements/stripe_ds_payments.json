@@ -1,0 +1,192 @@
+{
+  "job_id": "old:9746",
+  "snapshot_id": "snap_2026-10-14",
+  "parser_version": "hand-labeled-v1",
+  "requirements": [
+    {
+      "id": "R1",
+      "priority": "eligibility",
+      "kind": "qualification",
+      "section": "Minimum requirements",
+      "source_quote": "PhD, MSc or MA with 2 years, or BS or BA with 3 years of data science or quantitative modeling experience",
+      "skills_any_of": null,
+      "qualification_any_of": [
+        {
+          "degree": "phd",
+          "min_years": 2.0
+        },
+        {
+          "degree": "master",
+          "min_years": 2.0
+        },
+        {
+          "degree": "bachelor",
+          "min_years": 3.0
+        }
+      ],
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R2",
+      "priority": "required",
+      "kind": "skill",
+      "section": "Minimum requirements",
+      "source_quote": "Proficiency in SQL and a computing language such as Python or R",
+      "skills_any_of": [
+        {
+          "raw": "SQL"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R3",
+      "priority": "required",
+      "kind": "skill",
+      "section": "Minimum requirements",
+      "source_quote": "Proficiency in SQL and a computing language such as Python or R",
+      "skills_any_of": [
+        {
+          "raw": "Python"
+        },
+        {
+          "raw": "R"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R4",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Experience in working with cross-functional teams to deliver results",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R5",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Ability to communicate results clearly and a focus on driving impact",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R6",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "A demonstrated ability to manage and deliver on multiple projects with a high attention to detail",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R7",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Strong business acumen and experience in synthesizing complex analyses into actionable recommendations",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R8",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Proficiency with AI tools to accelerate model development, analysis, and coding",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R9",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "Strong knowledge and hands-on experience in several of the following areas: machine learning, statistics, optimization, product analytics, causal inference, and experimentation",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R10",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "Experience deploying models in production and adjusting model thresholds to improve performance",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R11",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "Experience designing, running, and analyzing complex experiments or leveraging causal inference designs",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R12",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "A builder's mindset with a willingness to question assumptions and conventional wisdom",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R13",
+      "priority": "preferred",
+      "kind": "skill",
+      "section": "Preferred qualifications",
+      "source_quote": "Experience with distributed tools such as Spark, Hadoop, etc.",
+      "skills_any_of": [
+        {
+          "raw": "Spark"
+        },
+        {
+          "raw": "Hadoop"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R14",
+      "priority": "preferred",
+      "kind": "qualification",
+      "section": "Preferred qualifications",
+      "source_quote": "A PhD or MSc in a quantitative field (e.g., Statistics, Engineering, Mathematics, Economics, Quantitative Finance, Sciences, Operations Research)",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "unresolved"
+    }
+  ]
+}

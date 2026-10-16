@@ -1,0 +1,22 @@
+Alex Doe
+alex.doe@example.com | (555) 123-4567 | linkedin.com/in/alexdoe
+
+EDUCATION
+M.S. Data Science, Example University, 2024-2026
+B.S. Statistics, Sample College, 2019-2023
+
+EXPERIENCE
+Data Engineer, Acme Analytics | Full-time, 1 year (2023-2024)
+- Used Python to automate reporting.
+- Maintained SQL queries for weekly dashboards in Tableau.
+
+Data Science Intern, Beta Corp | Summer 2022
+- Trained sklearn models to predict customer churn.
+
+PROJECTS
+Job Feed Pipeline
+- Built daily API ingestion into PostgreSQL using Airflow.
+- Wrote unit tests for the ingestion jobs with pytest.
+
+SKILLS
+Python, SQL, sklearn, Spark, Git

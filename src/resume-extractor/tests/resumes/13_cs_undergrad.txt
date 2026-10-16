@@ -1,0 +1,20 @@
+Taylor Nguyen
+taylor.nguyen@example.com | github.com/taylor-example
+
+Education
+B.S. Computer Science, Example University (Toronto, ON), Sep 2024 - May 2028
+Relevant coursework: Data Structures, Algorithms, Databases, Operating Systems
+
+Experience
+Software Engineering Intern, Fabrikam | Jun 2026 - Aug 2026
+- Designed a PostgreSQL schema for an internal ticketing tool and wrote SQL views for weekly reports.
+- Built REST endpoints in Python with FastAPI and wrote unit tests with pytest.
+
+Projects
+Key-Value Store
+- Implemented a log-structured key-value store in C++ with a write-ahead log and compaction.
+Bike-Share Ridership Dashboard (volunteer)
+- Built a ridership dashboard for a local bike-share nonprofit from 3 years of trip data using Python and SQL.
+
+Skills
+Python, Java, C++, SQL, PostgreSQL, FastAPI, Git

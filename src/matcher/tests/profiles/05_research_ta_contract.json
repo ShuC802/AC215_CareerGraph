@@ -1,0 +1,136 @@
+{
+  "resume_id": "05_research_ta_contract",
+  "extractor_version": "resume-extractor-v0.2",
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "phd",
+      "field": "Biostatistics",
+      "source_text": "Ph.D. Candidate, Biostatistics, Example University, 2021 - present",
+      "start_date": "2021",
+      "end_date": "present"
+    },
+    {
+      "id": "ED2",
+      "degree": "master",
+      "field": "Statistics",
+      "source_text": "M.A. Statistics, Sample University, 2019 - 2021",
+      "start_date": "2019",
+      "end_date": "2021"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Graduate Research Assistant",
+      "organization": "Example University Lab for Health Data",
+      "employment_type": "research",
+      "start_date": "2021",
+      "end_date": "present",
+      "stated_duration_years": null,
+      "source_text": "Graduate Research Assistant, Example University Lab for Health Data | 2021 - present"
+    },
+    {
+      "id": "E2",
+      "title": "Teaching Assistant",
+      "organization": "Intro to Machine Learning",
+      "employment_type": null,
+      "start_date": "Fall 2023",
+      "end_date": null,
+      "stated_duration_years": null,
+      "source_text": "Teaching Assistant, Intro to Machine Learning | Fall 2023"
+    },
+    {
+      "id": "E3",
+      "title": "Data Science Contractor",
+      "organization": "Proseware Analytics",
+      "employment_type": "contract",
+      "start_date": "2023",
+      "end_date": null,
+      "stated_duration_years": 0.5,
+      "source_text": "Data Science Contractor, Proseware Analytics | Contract, 6 months (2023)"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Developed Bayesian hierarchical models in Stan to estimate hospital-level outcomes.",
+      "skills": [
+        {
+          "raw": "Stan"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Wrote a reproducible analysis pipeline with R and targets.",
+      "skills": [
+        {
+          "raw": "R"
+        },
+        {
+          "raw": "targets"
+        }
+      ]
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "Led weekly sections on regression and classification for 60 students.",
+      "skills": [
+        {
+          "raw": "regression"
+        },
+        {
+          "raw": "classification"
+        }
+      ]
+    },
+    {
+      "id": "E3.1",
+      "section": "experience",
+      "parent_id": "E3",
+      "source_ref": "Experience 3, bullet 1",
+      "source_text": "Built a churn model in Python with XGBoost and explained it with SHAP.",
+      "skills": [
+        {
+          "raw": "Python"
+        },
+        {
+          "raw": "XGBoost"
+        },
+        {
+          "raw": "SHAP"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "R"
+    },
+    {
+      "raw": "Stan"
+    },
+    {
+      "raw": "Python"
+    },
+    {
+      "raw": "XGBoost"
+    },
+    {
+      "raw": "SHAP"
+    },
+    {
+      "raw": "LaTeX"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+# Recommender (MS2, v0.4)
+
+The matcher's results for one resume (one `match_result.json` per job), the `jd_requirements`, and the `resume_profile` become one **recommendation report** (`schemas/models.py::RecommendationReport`). The report has:
+
+- **jobs:** ranked. Each job has the matcher's action (apply / reframe / build / needs_review), the required-coverage score, and up to 6 notes. Each note quotes the resume line it is about.
+- **show_on_resume:** skills you list but no bullet uses (fix the resume).
+- **to_build:** skills and capabilities no resume line shows (learn or get experience).
+- Both lists are counted over `jobs_within_reach` (see below).
+
+All code, no LLM. The action itself is decided once, by the matcher (`src/matcher/recommend.py`). The recommender explains that action and turns it into concrete next steps.
+
+## Notes
+
+| Type | When | Example |
+|---|---|---|
+| `reframe` | `partial`: the skill is only in the skills list, it is used but the JD asks for depth, or the LLM saw part of a capability | Proven experience in data engineering, with strong… — SQL is used in E2.1 "wrote ad-hoc SQL for finance" → add scale or results (the job asks for depth); Python is only in your skills list → add a bullet that uses it; dbt ✓ (E1.2). |
+| `build` | `insufficient`: no resume line shows it | Distributed data frameworks like Spark (nice to have) — Spark: missing. |
+| `review` | eligibility `not_met` or `unknown`, `uncertain` results, soft skills | Please confirm: You are enrolled (ED1). Also required, check yourself: graduation date, where your university is. |
+
+- **One note per JD line.** The parser may cut one sentence into several requirements (skills plus the rest of the sentence). Their results become a single note, so the same sentence is never shown twice. Parts that are fine are marked ✓.
+- **Action first.** The note starts with a short label for the requirement (the full text is in the cited requirement), then says what to do, and quotes the resume line.
+- **Order:**
+  1. eligibility
+  2. required build, then required reframe, then required review
+  3. preferred build, then preferred reframe, then preferred review
+  4. soft skills
+- **Limit.** Only the first `max_notes` (6) notes are shown; `more_notes` counts the rest.
+
+## Ranking and the two cross-job lists
+
+- **Ranking:**
+  1. Jobs the candidate is not eligible for always go last.
+  2. Then by action (apply, reframe, needs_review, build).
+  3. Then eligibility met before unknown.
+  4. Then required coverage, then the share of preferred requirements supported.
+- **Required coverage** = (supported + 0.5 × partial) / required requirements. Soft skills are left out, because they never block.
+- **`show_on_resume`: you have it, show it.** Named skills that are only in the skills section and no bullet uses them. The fix is one bullet, nothing to learn.
+- **`to_build`: you don't have it, learn it or get experience.**
+  - Named skills that appear nowhere in the resume.
+  - Capabilities the LLM found no evidence for. Soft skills and degree requirements are excluded.
+  - When a capability shares its JD line with named skills, its name says so, e.g. "Knowledge of SQL and data modeling fundamentals (besides SQL)", so a covered skill is not presented as missing.
+- **Which jobs count:** both lists use only the jobs **within reach**: not ruled out (eligibility is not `not_met`) and at least 50% required coverage. They are listed in `jobs_within_reach`. A Data Engineer posting that a DS student covers 30% of should not fill her "to build" list with ETL tools. Each entry lists its jobs and whether the item is required or preferred there, most required first. The printout says "required in 1 of 2 jobs within reach".
+- **Merging:** capabilities merge across jobs only when the JD text is identical (e.g. Stripe's "Proficiency with AI tools…" in two postings). An OR group ("Spark or Hadoop") is merged into a single skill it contains ("spark").
+
+## Checks (`validate_report`, run on every report)
+
+- **Inputs belong together:** the same `resume_id` and `job_id`, and every id cited by the matcher exists.
+- **Schema:** the report validates against `RecommendationReport`.
+- **Cross-job lists:** each entry points at a real result of the right kind (listed-only skill / insufficient) in a job within reach.
+- **Every note cites a requirement**, and at least one cited requirement fits the note type:
+  - build → insufficient
+  - reframe → partial
+  - review → not_met / unknown / uncertain
+- **Every resume id a note cites exists.**
+
+## Run
+
+```bash
+cd src/recommender
+uv run --extra dev pytest -q              # 15 offline tests
+uv run run_fixtures.py --offline          # 13 test resumes x 5 labeled jobs, matcher without LLM
+uv run run_fixtures.py                    # uses the matcher's live results in ../matcher/out/fixtures
+
+# one resume, from match.py outputs
+uv run report.py --resume path/to/resume_profile.json --matches path/to/match_out/ \
+                 --jd ../../data/labels/jd_requirements/ --out out/report.json
+```
+
+## Not in v0.1 (planned)
+
+- **LLM wording for reframe notes.** The LLM rewrites only an existing bullet; code then rejects any new skill, number or employer that is not in the original.
+- **RAG retrieval of jobs for a resume (pgvector / embeddings).** This replaces "match against every job".
+- **A `strength` note type** for well-supported requirements to highlight. This would change the schema.

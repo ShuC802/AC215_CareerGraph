@@ -1,0 +1,21 @@
+Sam Okafor
+sam.okafor@example.com | linkedin.com/in/sam-example
+
+EDUCATION
+M.S. Applied Statistics, Example University, 2019 - 2021
+B.S. Mathematics, Sample University, 2015 - 2019
+
+EXPERIENCE
+Data Scientist, Wide World Importers (payments risk team), Full-time, Aug 2021 - Present
+- Built an XGBoost fraud classifier in Python, deployed it to production, and tuned decision thresholds to cut false positives by 12% at the same fraud catch rate.
+- Designed and analyzed 10+ checkout experiments; used synthetic control for launches that could not be randomized.
+- Wrote SQL and Spark jobs on a Hadoop cluster to build training data from 1B payment events.
+- Partnered with risk operations and engineering to turn model findings into rule changes, and presented recommendations to the payments leadership team.
+- Use Cursor and ChatGPT to speed up feature engineering code and experiment write-ups.
+
+PROJECTS
+Open-source contribution
+- Added a sequential testing module to an open-source experimentation library in Python.
+
+SKILLS
+Python, SQL, R, Spark, Hadoop, XGBoost, scikit-learn
