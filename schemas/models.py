@@ -229,8 +229,8 @@ class JobAdvice(Strict):
     rank: int
     action: Literal["apply", "reframe", "build", "needs_review"]
     eligibility: Literal["met", "not_met", "unknown"]
-    required_coverage: float = Field(
-        description="(supported + 0.5 * partial) / required requirements that are not soft skills, 0-1")
+    required_coverage: float | None = Field(
+        description="(supported + 0.5 * partial) / assessable required requirements; null if none were extracted")
     notes: list[Note] = Field(description="Most important first, at most max_notes")
     more_notes: int = Field(description="How many lower-priority notes were left out")
 

@@ -1,0 +1,191 @@
+const { useEffect, useState } = React;
+const h = React.createElement;
+const API = window.CAREERGRAPH_API_URL ||
+  (window.location.port === '5173' ? 'http://127.0.0.1:8000' : '/api');
+const roles = [['DA','Data Analyst'],['DS','Data Scientist'],['MLE','Machine Learning Engineer'],['DE','Data Engineer']];
+const levels = [['intern','Internship'],['campus','Campus hire'],['new_grad','New grad (0–2 years)']];
+const stages = { queued:'Waiting to start', resume_parsing:'Reading your resume', retrieval:'Finding relevant jobs',
+  matching:'Checking job requirements', recommendation:'Preparing recommendations' };
+const actions = { apply:'Apply', reframe:'Reframe', build:'Build', needs_review:'Needs review', preliminary:'Candidate' };
+
+function ResumeStep({ resume, onChange, onNext }) {
+  const [error, setError] = useState('');
+  function selectFile(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024) {
+      setError('Choose a PDF or DOCX file, up to 10 MB.');
+      event.target.value = '';
+      return;
+    }
+    setError(''); onChange(file);
+  }
+  return h('section', null,
+    h('p', { className:'step' }, 'Step 1 of 2'),
+    h('h1', null, 'Upload your resume'),
+    h('label', { className:'upload' },
+      h('span', null, 'Choose a file'),
+      h('small', null, 'PDF or DOCX · Up to 10 MB'),
+      h('input', { type:'file', accept:'.pdf,.docx', onChange:selectFile })
+    ),
+    resume && h('p', { className:'filename' }, resume.name),
+    error && h('p', { role:'alert', className:'error' }, error),
+    h('button', { className:'text-button', onClick:() => {
+      setError(''); onChange({ name:'Sample resume', sample:true });
+    } }, 'Use a sample resume'),
+    h('div', { className:'actions' },
+      h('button', { className:'primary', disabled:!resume, onClick:onNext }, 'Continue')
+    )
+  );
+}
+
+function Choices({ title, options, value, onChange }) {
+  return h('fieldset', null,
+    h('legend', null, title),
+    h('p', { className:'note' }, 'Select one or more.'),
+    options.map(([id,label]) => h('label', { className:'choice', key:id },
+      h('input', { type:'checkbox', checked:value.includes(id), onChange:() =>
+        onChange(value.includes(id) ? value.filter(x => x !== id) : [...value,id])
+      }), label
+    ))
+  );
+}
+
+function PreferencesStep({ preferences, onChange, onBack, onMatch }) {
+  return h('section', null,
+    h('p', { className:'step' }, 'Step 2 of 2'),
+    h('h1', null, 'Choose your preferences'),
+    h(Choices, { title:'Job roles', options:roles, value:preferences.roles,
+      onChange:roles => onChange({ ...preferences, roles }) }),
+    h(Choices, { title:'Experience level', options:levels, value:preferences.levels,
+      onChange:levels => onChange({ ...preferences, levels }) }),
+    h('div', { className:'actions' },
+      h('button', { onClick:onBack }, 'Back'),
+      h('button', { className:'primary', disabled:!preferences.roles.length || !preferences.levels.length,
+        onClick:onMatch }, 'View matches')
+    )
+  );
+}
+
+function JobCard({ job }) {
+  const isPreliminary = job.action === 'preliminary';
+  return h('article', { className:'job-card' },
+    h('div', { className:'card-top' },
+      h('div', null, h('h2', null, job.title),
+        h('p', { className:'job-meta' }, [job.company, job.location].filter(Boolean).join(' · '))),
+      h('span', { className:'badge badge-' + job.action }, actions[job.action] || job.action)
+    ),
+    isPreliminary ? h('p', { className:'job-stats' }, 'Relevant candidate · Eligibility and requirements are still being checked.') :
+      h('p', { className:'job-stats' }, 'Eligibility: ', h('strong', null, (job.eligibility || 'unknown').replace('_', ' ')),
+        ' · Required coverage: ', h('strong', null,
+          job.required_coverage == null ? 'Unable to assess' : Math.round(job.required_coverage * 100) + '%')),
+    !isPreliminary && job.eligibility === 'unknown' &&
+      h('p', { className:'warning' }, 'Confirm the eligibility conditions before applying.'),
+    job.quality_warning && h('p', { className:'warning' }, job.quality_warning),
+    job.notes.length > 0 && h('div', { className:'job-notes' },
+      h('h3', null, 'Why this recommendation'),
+      h('ul', null, job.notes.slice(0, 3).map((note, i) =>
+        h('li', { key:i }, h('strong', null, note.type === 'review' ? 'Check: ' :
+          note.type === 'reframe' ? 'Show more: ' : 'Missing: '), note.text))),
+      (job.notes.length > 3 || job.more_notes > 0) && h('details', null,
+        h('summary', null, 'See more details'),
+        h('ul', null, job.notes.slice(3).map((note, i) => h('li', { key:i }, note.text))),
+        job.more_notes > 0 && h('p', { className:'note' }, `${job.more_notes} additional notes are omitted from this preview.`))
+    ),
+    h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗')
+  );
+}
+
+function MatchesPage({ onBack, onFresh, reused, run, result, error }) {
+  const isPreliminary = result?.phase === 'preliminary';
+  const isPartial = result?.phase === 'partial';
+  return h('section', { className:'results-page' },
+    h('button', { className:'text-button', onClick:onBack }, '← Back to preferences'),
+    h('h1', null, 'Matches'),
+    error && h('p', { role:'alert', className:'error' }, error),
+    !error && !result && h('div', { className:'loading', role:'status' },
+      h('p', null, stages[run?.stage] || 'Starting your match'),
+      h('p', { className:'note' }, 'Candidates will appear after your resume is read.')),
+    result && h(React.Fragment, null,
+      reused && h('p', { className:'warning' },
+        'Showing a saved result for this exact resume and preferences. ',
+        h('button', { className:'text-button', onClick:onFresh }, 'Run fresh matching')),
+      isPreliminary ? h('div', { className:'loading', role:'status' },
+        h('strong', null, 'Preliminary candidates'),
+        h('p', { className:'note' }, `${result.candidate_count} candidates found · Showing ${result.showing}. Detailed matching is running in the background; these are not recommendations yet.`),
+        error && h('p', { className:'error' }, 'Detailed matching stopped. These candidates remain unverified.')) :
+        h('p', { className:'note result-count' }, isPartial ?
+          `${result.total_matched} of ${result.candidate_count} jobs checked · Showing ${result.showing}. Recommendations may change as more jobs finish.` :
+          `${result.total_matched} jobs checked · Showing ${result.showing}`),
+      result.jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
+        result.jobs.map(job => h(JobCard, { key:job.job_id, job }))
+    )
+  );
+}
+
+function App() {
+  const [page,setPage] = useState('resume');
+  const [resume,setResume] = useState(null);
+  const [preferences,setPreferences] = useState({ roles:[], levels:[] });
+  const [run,setRun] = useState(null);
+  const [result,setResult] = useState(null);
+  const [reused,setReused] = useState(false);
+  const [error,setError] = useState('');
+
+  async function readResponse(response) {
+    const body = await response.json();
+    if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'The request failed.');
+    return body;
+  }
+
+  async function startMatching(fresh = false) {
+    setPage('matches'); setRun(null); setResult(null); setError(''); setReused(false);
+    const form = new FormData();
+    if (fresh) form.append('fresh', 'true');
+    if (resume.sample) form.append('sample_resume', 'true');
+    else form.append('resume_file', resume);
+    preferences.roles.forEach(value => form.append('role_families', value));
+    preferences.levels.forEach(value => form.append('levels', value));
+    try {
+      const created = await readResponse(await fetch(`${API}/runs`, { method:'POST', body:form }));
+      setReused(Boolean(created.reused));
+      setRun(created);
+    } catch (err) { setError(err.message || 'Could not start matching.'); }
+  }
+
+  useEffect(() => {
+    if (!run?.run_id || (run.status === 'complete' && result?.phase === 'complete') ||
+        run.status === 'failed' || error || page !== 'matches') return;
+    let active = true;
+    async function poll() {
+      try {
+        const state = await readResponse(await fetch(`${API}/runs/${run.run_id}`));
+        if (!active) return;
+        setRun(state);
+        if (state.status === 'failed') setError(state.message || 'Matching could not be completed.');
+        if (state.status === 'complete' || state.stage === 'matching' || state.stage === 'recommendation') {
+          const response = await fetch(`${API}/runs/${run.run_id}/result`);
+          if (response.status !== 409) {
+            const data = await readResponse(response);
+            if (active) setResult(data);
+          }
+        }
+      } catch (err) { if (active) setError(err.message || 'Could not load the result.'); }
+    }
+    poll();
+    const timer = setInterval(poll, 3000);
+    return () => { active = false; clearInterval(timer); };
+  }, [run?.run_id, run?.status, result?.phase, error, page]);
+
+  return h(React.Fragment, null,
+    h('header', null, 'CareerGraph', h('span', null, 'Demo')),
+    h('main', { className:page === 'matches' ? 'wide' : '' },
+      page === 'resume' && h(ResumeStep, { resume, onChange:setResume, onNext:() => setPage('preferences') }),
+      page === 'preferences' && h(PreferencesStep, { preferences, onChange:setPreferences,
+        onBack:() => setPage('resume'), onMatch:() => startMatching(false) }),
+      page === 'matches' && h(MatchesPage, { onBack:() => setPage('preferences'),
+        onFresh:() => startMatching(true), reused, run, result, error })
+    )
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));

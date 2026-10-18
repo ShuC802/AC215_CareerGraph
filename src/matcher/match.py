@@ -163,7 +163,7 @@ def validate_match(match: dict, jd: dict, resume: dict) -> list[str]:
     return problems
 
 
-def run_parallel(fn, items: list, workers: int) -> list:
+def run_parallel(fn, items: list, workers: int, on_result=None) -> list:
     """pool.map that still stops on Ctrl+C (on Windows a blocked pool.map ignores it).
     Results keep the order of items."""
     import concurrent.futures as cf
@@ -174,7 +174,9 @@ def run_parallel(fn, items: list, workers: int) -> list:
         while pending:
             done, pending = cf.wait(pending, timeout=0.5)     # short waits so Ctrl+C gets through
             for f in done:
-                f.result()                                    # re-raise a worker's error right away
+                result = f.result()                           # re-raise a worker's error right away
+                if on_result is not None:
+                    on_result(result)
         pool.shutdown()
         return [f.result() for f in futures]
     except KeyboardInterrupt:
@@ -260,11 +262,17 @@ def main() -> int:
         return jd, match, notes, validate_match(match, jd, resume)
 
     args.out.mkdir(parents=True, exist_ok=True)
-    outputs = run_parallel(run, jds, args.workers)
+    def save_completed(output):
+        jd, match, _, _ = output
+        target = args.out / f"{safe_name(jd['job_id'])}.json"
+        temporary = target.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(match, indent=2, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(target)
+
+    outputs = run_parallel(run, jds, args.workers, on_result=save_completed)
 
     failed = 0
     for jd, match, notes, problems in outputs:
-        (args.out / f"{safe_name(jd['job_id'])}.json").write_text(json.dumps(match, indent=2, ensure_ascii=False), encoding="utf-8")
         if problems:
             failed += 1
             print(f"[{jd['job_id']}] VALIDATION FAILED: {problems}")

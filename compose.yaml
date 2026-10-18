@@ -1,0 +1,41 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/api-service/Dockerfile
+    environment:
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:?Set GCP_PROJECT_ID in the local .env file}
+      OPENAI_BASE_URL: https://aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID}/locations/global/endpoints/openapi
+      OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-oss-120b-maas}
+      RESUME_MODEL: ${RESUME_MODEL:-openai/gpt-oss-120b-maas}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-180}
+    volumes:
+      - runtime-data:/app/runtime
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: src/frontend-app/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    restart: unless-stopped
+
+volumes:
+  runtime-data:

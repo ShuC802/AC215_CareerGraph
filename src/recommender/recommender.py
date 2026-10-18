@@ -154,14 +154,14 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
     return notes
 
 
-def required_coverage(match: dict, jd: dict) -> float:
+def required_coverage(match: dict, jd: dict) -> float | None:
     """Share of required, non-soft requirements met: supported = 1, partial = 0.5.
     Soft skills are left out because they never block a recommendation."""
     quote = {q["id"]: q["source_quote"] for q in jd["requirements"]}
     req = [r for r in match["results"] if r["priority"] == "required"
            and not (r["method"] == "llm" and is_soft(quote[r["requirement_id"]]))]
     if not req:
-        return 1.0
+        return None
     got = sum(1.0 if r["status"] == "supported" else 0.5 if r["status"] == "partial" else 0 for r in req)
     return round(got / len(req), 2)
 
@@ -190,7 +190,8 @@ MIN_REACH = 0.5     # a job counts for the cross-job lists only if at least half
 def within_reach(match: dict, jd: dict) -> bool:
     """Jobs worth closing gaps for: not ruled out, and required coverage >= MIN_REACH.
     A Data Engineer posting a DS student covers 30% of should not fill her "to build" list."""
-    return match["summary"]["eligibility"] != "not_met" and required_coverage(match, jd) >= MIN_REACH
+    coverage = required_coverage(match, jd)
+    return match["summary"]["eligibility"] != "not_met" and coverage is not None and coverage >= MIN_REACH
 
 
 def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer) -> tuple[list[dict], list[dict]]:
@@ -252,17 +253,20 @@ def build_report(resume: dict, pairs: list[tuple[dict, dict]], *, max_notes: int
     def rank_key(p):
         m, jd = p
         s = m["summary"]
-        return (s["eligibility"] == "not_met", ACTION_ORDER[m["recommendation"]["action"]],
-                elig_order[s["eligibility"]], -required_coverage(m, jd),
+        coverage = required_coverage(m, jd)
+        action = "needs_review" if coverage is None else m["recommendation"]["action"]
+        return (s["eligibility"] == "not_met", ACTION_ORDER[action],
+                elig_order[s["eligibility"]], -(coverage or 0),
                 -s["preferred_supported"] / max(1, s["preferred_assessed"]))
     ranked = sorted(pairs, key=rank_key)
     for rank, (match, jd) in enumerate(ranked, 1):
         notes = job_notes(match, jd, resume, normalizer)
+        coverage = required_coverage(match, jd)
         jobs.append({
             "job_id": match["job_id"], "rank": rank,
-            "action": match["recommendation"]["action"],
+            "action": "needs_review" if coverage is None else match["recommendation"]["action"],
             "eligibility": match["summary"]["eligibility"],
-            "required_coverage": required_coverage(match, jd),
+            "required_coverage": coverage,
             "notes": [{k: v for k, v in n.items() if k != "_key"} for n in notes[:max_notes]],
             "more_notes": max(0, len(notes) - max_notes),
         })

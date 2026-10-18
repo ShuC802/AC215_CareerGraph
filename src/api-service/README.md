@@ -1,0 +1,13 @@
+# API service
+
+Local FastAPI gateway for the React demo. It accepts one PDF/DOCX plus independent, repeated `role_families` and `levels` fields; `sample_resume=true` selects one checked-in synthetic TXT fixture instead of an upload.
+
+`POST /runs` returns a run ID immediately. The single background worker executes resume extraction, embedding/BM25 retrieval, detailed matching on only shortlisted jobs, and the existing deterministic recommendation report. `GET /runs/{id}` exposes stage and status; `GET /runs/{id}/result` exposes the first eight report jobs as display cards. Internal source files, reports, matches, and stage logs are saved under ignored `runtime/runs/{id}/`.
+
+Run locally from the repository root:
+
+```powershell
+uv run --project src/api-service uvicorn app:app --app-dir src/api-service --host 127.0.0.1 --port 8000
+```
+
+Vertex calls use the repository `.env` and Google Application Default Credentials. `GCP_PROJECT_ID` is used for the embedding endpoint; if absent, it is taken from the project in `OPENAI_BASE_URL`. PDF OCR also needs the local Tesseract executable. The current service is a single-process demo, not a multi-worker production queue. Do not commit real uploaded resumes from `runtime/`.

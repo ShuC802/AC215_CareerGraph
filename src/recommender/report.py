@@ -30,8 +30,9 @@ def load_many(path: Path) -> list[dict]:
 def print_report(report: dict, top: int = 5) -> None:
     print(f"\n=== {report['resume_id']} ===")
     for job in report["jobs"][:top]:
+        coverage = "unable to assess" if job["required_coverage"] is None else f"{job['required_coverage']:.0%}"
         print(f"{job['rank']:>2}. {job['job_id']:<28} {job['action']:<13} eligibility={job['eligibility']:<8}"
-              f" required coverage={job['required_coverage']:.0%}")
+              f" required coverage={coverage}")
         for n in job["notes"][:3]:
             print(f"      [{n['type']}] {n['text'][:150]}")
         if job["more_notes"] or len(job["notes"]) > 3:
