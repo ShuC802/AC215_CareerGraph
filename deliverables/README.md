@@ -27,18 +27,6 @@ The 89-job pool matches the saved job snapshot: 8 DS campus-hire jobs plus 81 DS
 
 The [one-page run example](run-example.md) connects the input choices, retrieval context, detailed matching, and final display output. The original stage logs and full `result.json` were reviewed locally and remain outside Git because they contain resume-derived quotations. The files in this folder are selected/redacted evidence, not byte-for-byte copies of those private source files.
 
-## Local experiments and tests
-
-The team also ran local JD-parsing and retrieval/matching experiments. The 239-job parsed JD snapshot and prepared vectors are in `data/processed/`. Three synthetic-resume retrieval comparisons were run locally against full matching baselines; their detailed traces and reports stay local and are not part of this folder. Their top-10 overlap counts are preliminary diagnostics, **not measured retrieval correctness or recall**, because the baseline rankings were not independently labeled for relevance.
-
-The API/retrieval offline pytest suite has seven passing tests covering request validation, run status and stage order, preference filtering, ranking, and stale-vector rejection. Run it from the repository root with:
-
-```sh
-uv run --project src/api-service --group dev pytest -q src/api-service/tests
-```
-
-The tests mock model calls and do not use Jasper's resume or GCP credentials. This suite and the local Docker run establish different kinds of evidence; neither should be presented as a replacement for the other.
-
 ## Where the remaining deliverable code lives
 
 | MS2 item | Repository location |
