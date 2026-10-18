@@ -1,0 +1,149 @@
+{
+  "evidence_version": "ms2-sanitized-v1",
+  "run_id": "bcf651c501754b418ceb4cdc61027604",
+  "input": {
+    "resume": "Jasper resume; original file omitted",
+    "role_families": [
+      "DS"
+    ],
+    "levels": [
+      "campus",
+      "new_grad"
+    ]
+  },
+  "retrieval": {
+    "hard_filtered_pool": 89,
+    "reranked_jobs": 40,
+    "selected_job_ids": [
+      "src:e3fb328a8999f0259d54",
+      "old:22570",
+      "src:2bfaaba37e6ecfdc4989",
+      "src:d6635c3c3c99b55f60e1",
+      "old:39866",
+      "old:36978",
+      "old:36064",
+      "old:35374",
+      "old:11409",
+      "old:34466",
+      "old:22657",
+      "old:5328",
+      "old:31589",
+      "old:39791",
+      "old:37899",
+      "old:27684",
+      "old:22741",
+      "old:10446",
+      "old:18152",
+      "old:36979"
+    ]
+  },
+  "execution": {
+    "status": "complete",
+    "matched_jobs": 20
+  },
+  "output": {
+    "phase": "complete",
+    "recommender_version": "recommender-v0.4+aliases-v0.5-conservative",
+    "total_matched": 20,
+    "showing": 8,
+    "jobs": [
+      {
+        "rank": 1,
+        "job_id": "old:10446",
+        "company": "AppLovin",
+        "title": "Data Scientist – Analytics ",
+        "location": "Palo Alto, CA",
+        "role_family": "DS",
+        "level": "new_grad",
+        "action": "apply",
+        "eligibility": "unknown",
+        "required_coverage": 1.0
+      },
+      {
+        "rank": 2,
+        "job_id": "old:22657",
+        "company": "GE Vernova",
+        "title": "Data Scientist",
+        "location": "Greenville",
+        "role_family": "DS",
+        "level": "new_grad",
+        "action": "reframe",
+        "eligibility": "unknown",
+        "required_coverage": 0.88
+      },
+      {
+        "rank": 8,
+        "job_id": "old:11409",
+        "company": "Braze",
+        "title": "Data Scientist II (AI Deployment)",
+        "location": "São Paulo",
+        "role_family": "DS",
+        "level": "new_grad",
+        "action": "build",
+        "eligibility": "met",
+        "required_coverage": 0.44
+      },
+      {
+        "rank": 9,
+        "job_id": "old:36064",
+        "company": "Shift Technology",
+        "title": "Data Scientist/ Engineer (Hybrid -Boston) ",
+        "location": "US - Boston",
+        "role_family": "DS",
+        "level": "new_grad",
+        "action": "build",
+        "eligibility": "met",
+        "required_coverage": 0.29
+      },
+      {
+        "rank": 10,
+        "job_id": "old:34466",
+        "company": "Mastercard",
+        "title": "Data Scientist II-3",
+        "location": "Gurgaon, India",
+        "role_family": "DS",
+        "level": "new_grad",
+        "action": "build",
+        "eligibility": "met",
+        "required_coverage": 0.25
+      },
+      {
+        "rank": 11,
+        "job_id": "old:27684",
+        "company": "Higgsfield AI",
+        "title": "Data Scientist, Product",
+        "location": "Almaty, Kazakhstan",
+        "role_family": "DS",
+        "level": "new_grad",
+        "action": "build",
+        "eligibility": "met",
+        "required_coverage": 0.19
+      },
+      {
+        "rank": 12,
+        "job_id": "old:36979",
+        "company": "Bank of America",
+        "title": "Data Scientist I",
+        "location": "2 Locations",
+        "role_family": "DS",
+        "level": "new_grad",
+        "action": "build",
+        "eligibility": "unknown",
+        "required_coverage": 0.64
+      },
+      {
+        "rank": 13,
+        "job_id": "old:35374",
+        "company": "Citigroup",
+        "title": "Generative AI Data Scientist — Wealth Analytics",
+        "location": "2 Locations",
+        "role_family": "DS",
+        "level": "new_grad",
+        "action": "build",
+        "eligibility": "unknown",
+        "required_coverage": 0.62
+      }
+    ]
+  },
+  "redaction": "Raw resume, parsed profile, notes, per-job judgments, credentials, and private paths omitted."
+}

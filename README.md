@@ -158,3 +158,6 @@ matching. User role and level selections are an independent request input.
 The API uses one queued background worker. A first-time run can still take
 minutes, and the demo has no application-level user accounts. The VM/Cloud Run
 deployment and a vector database are not part of this local Compose setup.
+
+Milestone 2 screenshots, a completed-run status, retrieval output, and a brief
+account of local experiments are in [deliverables](deliverables/README.md).

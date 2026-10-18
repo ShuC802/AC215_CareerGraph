@@ -1,0 +1,185 @@
+{
+  "job_ids": [
+    "src:e3fb328a8999f0259d54",
+    "old:22570",
+    "src:2bfaaba37e6ecfdc4989",
+    "src:d6635c3c3c99b55f60e1",
+    "old:39866",
+    "old:36978",
+    "old:36064",
+    "old:35374",
+    "old:11409",
+    "old:34466",
+    "old:22657",
+    "old:5328",
+    "old:31589",
+    "old:39791",
+    "old:37899",
+    "old:27684",
+    "old:22741",
+    "old:10446",
+    "old:18152",
+    "old:36979"
+  ],
+  "pool_count": 89,
+  "groups": [
+    {
+      "role_family": "DS",
+      "pool_count": 89,
+      "rerank_count": 40,
+      "candidate_count": 20,
+      "candidates": [
+        {
+          "job_id": "src:e3fb328a8999f0259d54",
+          "similarity": 0.6953923731047289,
+          "embedding_rank": 2,
+          "bm25_rank": 2,
+          "rrf_score": 0.03225806451612903
+        },
+        {
+          "job_id": "old:22570",
+          "similarity": 0.6972635816305973,
+          "embedding_rank": 1,
+          "bm25_rank": 4,
+          "rrf_score": 0.032018442622950824
+        },
+        {
+          "job_id": "src:2bfaaba37e6ecfdc4989",
+          "similarity": 0.6842119346662785,
+          "embedding_rank": 5,
+          "bm25_rank": 7,
+          "rrf_score": 0.030309988518943745
+        },
+        {
+          "job_id": "src:d6635c3c3c99b55f60e1",
+          "similarity": 0.6837408005588247,
+          "embedding_rank": 6,
+          "bm25_rank": 8,
+          "rrf_score": 0.029857397504456328
+        },
+        {
+          "job_id": "old:39866",
+          "similarity": 0.6751970711009475,
+          "embedding_rank": 15,
+          "bm25_rank": 3,
+          "rrf_score": 0.029206349206349208
+        },
+        {
+          "job_id": "old:36978",
+          "similarity": 0.6821947467610375,
+          "embedding_rank": 7,
+          "bm25_rank": 12,
+          "rrf_score": 0.028814262023217248
+        },
+        {
+          "job_id": "old:36064",
+          "similarity": 0.6754022546970859,
+          "embedding_rank": 14,
+          "bm25_rank": 9,
+          "rrf_score": 0.028006267136701922
+        },
+        {
+          "job_id": "old:35374",
+          "similarity": 0.6766604297945086,
+          "embedding_rank": 12,
+          "bm25_rank": 11,
+          "rrf_score": 0.02797339593114241
+        },
+        {
+          "job_id": "old:11409",
+          "similarity": 0.6844935921950241,
+          "embedding_rank": 4,
+          "bm25_rank": 22,
+          "rrf_score": 0.027820121951219513
+        },
+        {
+          "job_id": "old:34466",
+          "similarity": 0.6806395038559148,
+          "embedding_rank": 9,
+          "bm25_rank": 19,
+          "rrf_score": 0.02715098147128967
+        },
+        {
+          "job_id": "old:22657",
+          "similarity": 0.6710426159812153,
+          "embedding_rank": 24,
+          "bm25_rank": 6,
+          "rrf_score": 0.027056277056277056
+        },
+        {
+          "job_id": "old:5328",
+          "similarity": 0.6609338393337472,
+          "embedding_rank": 36,
+          "bm25_rank": 1,
+          "rrf_score": 0.02681010928961749
+        },
+        {
+          "job_id": "old:31589",
+          "similarity": 0.665922355475208,
+          "embedding_rank": 28,
+          "bm25_rank": 5,
+          "rrf_score": 0.02674825174825175
+        },
+        {
+          "job_id": "old:39791",
+          "similarity": 0.6860150767547974,
+          "embedding_rank": 3,
+          "bm25_rank": 33,
+          "rrf_score": 0.026625704045058884
+        },
+        {
+          "job_id": "old:37899",
+          "similarity": 0.6768046212515052,
+          "embedding_rank": 11,
+          "bm25_rank": 21,
+          "rrf_score": 0.0264301860545992
+        },
+        {
+          "job_id": "old:27684",
+          "similarity": 0.6735718267141231,
+          "embedding_rank": 16,
+          "bm25_rank": 16,
+          "rrf_score": 0.02631578947368421
+        },
+        {
+          "job_id": "old:22741",
+          "similarity": 0.6781690225973488,
+          "embedding_rank": 10,
+          "bm25_rank": 24,
+          "rrf_score": 0.026190476190476188
+        },
+        {
+          "job_id": "old:10446",
+          "similarity": 0.670680788873421,
+          "embedding_rank": 25,
+          "bm25_rank": 10,
+          "rrf_score": 0.026050420168067225
+        },
+        {
+          "job_id": "old:18152",
+          "similarity": 0.6713731494864118,
+          "embedding_rank": 22,
+          "bm25_rank": 13,
+          "rrf_score": 0.025893752088205813
+        },
+        {
+          "job_id": "old:36979",
+          "similarity": 0.6715266801650147,
+          "embedding_rank": 21,
+          "bm25_rank": 14,
+          "rrf_score": 0.025859192525859193
+        }
+      ]
+    }
+  ],
+  "embedding": {
+    "model": "gemini-embedding-001",
+    "region": "us-central1",
+    "dimensions": 768,
+    "text_version": "raw-requirement-text-v1",
+    "query_sha256": "04761ec0e13d3a52b7da8e2a16b9d3adb81311ee28357e8426c0947750681b26",
+    "seconds": 0.581,
+    "token_count": 958,
+    "retries": 0
+  }
+}
