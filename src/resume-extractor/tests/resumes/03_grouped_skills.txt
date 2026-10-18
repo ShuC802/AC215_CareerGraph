@@ -1,0 +1,23 @@
+Wei Zhang
+wei.zhang@example.com | github.com/weizhang-example
+
+EDUCATION
+B.S. Computer Science, Example State University, 2022 - 2026
+
+TECHNICAL SKILLS
+Languages: Python, C++, Go, SQL
+ML / DL: PyTorch, Hugging Face Transformers, scikit-learn
+Data & Cloud: Spark, Kafka, GCP (BigQuery, Vertex AI), AWS S3
+Tools: Git, Docker, Kubernetes, Linux
+
+EXPERIENCE
+Machine Learning Engineer Intern - Tailspin Toys - Summer 2025
+- Fine-tuned a BERT model with PyTorch and Hugging Face Transformers for support-ticket routing (F1 0.71 -> 0.83).
+- Wrote a Kafka consumer in Go that streams predictions to the ticketing system.
+
+Software Engineering Intern - Woodgrove Bank - Summer 2024
+- Implemented a C++ pricing library module and unit tests with GoogleTest.
+
+PROJECTS
+Distributed Log Analytics
+- Processed 2 TB of logs with Spark on a 6-node cluster and stored aggregates in BigQuery.

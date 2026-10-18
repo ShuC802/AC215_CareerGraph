@@ -1,0 +1,151 @@
+{
+  "resume_id": "03_grouped_skills",
+  "extractor_version": "resume-extractor-v0.2",
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "bachelor",
+      "field": "Computer Science",
+      "source_text": "B.S. Computer Science, Example State University, 2022 - 2026",
+      "start_date": "2022",
+      "end_date": "2026"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Machine Learning Engineer Intern",
+      "organization": "Tailspin Toys",
+      "employment_type": "internship",
+      "start_date": "Summer 2025",
+      "end_date": null,
+      "stated_duration_years": null,
+      "source_text": "Machine Learning Engineer Intern - Tailspin Toys - Summer 2025"
+    },
+    {
+      "id": "E2",
+      "title": "Software Engineering Intern",
+      "organization": "Woodgrove Bank",
+      "employment_type": "internship",
+      "start_date": "Summer 2024",
+      "end_date": null,
+      "stated_duration_years": null,
+      "source_text": "Software Engineering Intern - Woodgrove Bank - Summer 2024"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Fine-tuned a BERT model with PyTorch and Hugging Face Transformers for support-ticket routing (F1 0.71 -> 0.83).",
+      "skills": [
+        {
+          "raw": "PyTorch"
+        },
+        {
+          "raw": "Hugging Face Transformers"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Wrote a Kafka consumer in Go that streams predictions to the ticketing system.",
+      "skills": [
+        {
+          "raw": "Go"
+        },
+        {
+          "raw": "Kafka"
+        }
+      ]
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "Implemented a C++ pricing library module and unit tests with GoogleTest.",
+      "skills": [
+        {
+          "raw": "C++"
+        },
+        {
+          "raw": "GoogleTest"
+        }
+      ]
+    },
+    {
+      "id": "P1.1",
+      "section": "project",
+      "parent_id": "P1",
+      "source_ref": "Project 1, bullet 1",
+      "source_text": "Processed 2 TB of logs with Spark on a 6-node cluster and stored aggregates in BigQuery.",
+      "skills": [
+        {
+          "raw": "Spark"
+        },
+        {
+          "raw": "BigQuery"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "Python"
+    },
+    {
+      "raw": "C++"
+    },
+    {
+      "raw": "Go"
+    },
+    {
+      "raw": "SQL"
+    },
+    {
+      "raw": "PyTorch"
+    },
+    {
+      "raw": "Hugging Face Transformers"
+    },
+    {
+      "raw": "scikit-learn"
+    },
+    {
+      "raw": "Spark"
+    },
+    {
+      "raw": "Kafka"
+    },
+    {
+      "raw": "GCP"
+    },
+    {
+      "raw": "BigQuery"
+    },
+    {
+      "raw": "Vertex AI"
+    },
+    {
+      "raw": "AWS S3"
+    },
+    {
+      "raw": "Git"
+    },
+    {
+      "raw": "Docker"
+    },
+    {
+      "raw": "Kubernetes"
+    },
+    {
+      "raw": "Linux"
+    }
+  ]
+}

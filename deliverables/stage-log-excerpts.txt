@@ -1,0 +1,42 @@
+Selected, privacy-reviewed excerpts from one completed Docker run.
+Run ID: bcf651c501754b418ceb4cdc61027604
+Resume quotations, recommendation explanations, and container paths omitted.
+
+[resume_parsing.log]
+LLM answered in 26 s, 2408 prompt + 4932 output tokens
+LLM answered in 174 s, 3435 prompt + 2041 output tokens
+59 lines -> 9 evidence bullets, 2 dropped claims, 0 warnings
+
+[matching.log]
+Preference filter selected 20 parsed jobs
+LLM answered in 55 s, 2067 prompt + 3091 output tokens
+LLM answered in 55 s, 2150 prompt + 3136 output tokens
+LLM answered in 63 s, 3028 prompt + 2304 output tokens
+LLM answered in 36 s, 2025 prompt + 4618 output tokens
+LLM answered in 16 s, 1910 prompt + 2141 output tokens
+LLM answered in 350 s, 2022 prompt + 3972 output tokens
+LLM answered in 256 s, 1932 prompt + 2829 output tokens
+LLM answered in 50 s, 1736 prompt + 2079 output tokens
+LLM answered in 13 s, 1965 prompt + 2516 output tokens
+LLM answered in 102 s, 1790 prompt + 1849 output tokens
+LLM answered in 54 s, 1875 prompt + 1115 output tokens
+LLM answered in 12 s, 1882 prompt + 1835 output tokens
+LLM answered in 13 s, 2321 prompt + 2750 output tokens
+LLM answered in 9 s, 3243 prompt + 1183 output tokens
+LLM answered in 123 s, 1833 prompt + 1595 output tokens
+LLM answered in 68 s, 1971 prompt + 1733 output tokens
+LLM answered in 99 s, 1838 prompt + 1080 output tokens
+LLM answered in 28 s, 2469 prompt + 585 output tokens
+LLM answered in 35 s, 1833 prompt + 1841 output tokens
+LLM answered in 34 s, 1937 prompt + 2610 output tokens
+LLM answered in 161 s, 1855 prompt + 1935 output tokens
+LLM answered in 156 s, 1997 prompt + 2994 output tokens
+20/20 match results passed validation
+
+[recommendation.log]
+ 1. old:10446                    apply         eligibility=unknown  required coverage=100%
+ 2. old:22657                    reframe       eligibility=unknown  required coverage=88%
+ 3. old:22570                    needs_review  eligibility=met      required coverage=unable to assess
+ 4. old:31589                    needs_review  eligibility=met      required coverage=unable to assess
+ 5. old:5328                     needs_review  eligibility=met      required coverage=0%
+Report: [private container path omitted]

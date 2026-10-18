@@ -1,0 +1,374 @@
+{
+  "_about": "Hand labels for LLM-routed requirements (the FINAL status after code checks; soft skills can never be 'insufficient', they become 'uncertain'). gold = the best answer; also_ok = answers a careful reviewer could also defend. Drafted by Claude from the judge rubric, to be reviewed by the team: set reviewed_by and fix any label you disagree with. Used by eval_judge.py.",
+  "_rubric": "supported = a bullet directly shows this kind of work; partial = related / smaller scale / only part of it, or depth words (strong, proficiency) without clear depth; insufficient = nothing shows it; uncertain = too vague to check, or about facts a resume does not state (company stage), or a soft skill with no evidence.",
+  "reviewed_by": "Shu (first pass, Oct 2026; to refine later)",
+  "07_messy_format": {
+    "mercor_de": {
+      "R1": {
+        "gold": "supported",
+        "also_ok": [],
+        "why": "E1 is a full-time Data Engineer role (2+ yrs) with ETL migration and warehouse modeling; the tools are checked separately."
+      },
+      "R5": {
+        "gold": "partial",
+        "also_ok": [],
+        "why": "E1.1 shows building/maintaining ETL at some scale (40+ DAGs), but nothing about heterogeneous sources."
+      },
+      "R6": {
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "E1.2 shows warehouse modeling in dbt; 'strong understanding' and schema design depth are not shown."
+      },
+      "R7": {
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "E1.3 covers quality assurance; governance and monitoring are not shown."
+      },
+      "R8": {
+        "gold": "uncertain",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft skill; only 'SQL for finance' (E2.1) hints at other teams."
+      },
+      "R9": {
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "Warehouse modeling (E1.2) supports analytics, but no analytics-platform or ML workflow is named."
+      }
+    },
+    "stripe_data_analyst": {
+      "R3": {
+        "gold": "partial",
+        "also_ok": [
+          "supported",
+          "uncertain"
+        ],
+        "why": "Soft; several pieces of work (E1.1-E1.3) but no explicit multi-project delivery."
+      },
+      "R4": {
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Soft; nothing about communicating results."
+      },
+      "R5": {
+        "gold": "partial",
+        "also_ok": [],
+        "why": "Pipelines yes (E1.1); dashboards and stakeholder requirements no."
+      },
+      "R6": {
+        "gold": "uncertain",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; E2.1 'SQL for finance' is thin."
+      },
+      "R7": {
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No self-service tooling or training."
+      },
+      "R8": {
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Company stage is not stated in the resume."
+      },
+      "R10": {
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "Quality checks (E1.3) and moving cron to Airflow (E1.1) touch engineering standards; no code review."
+      },
+      "R11": {
+        "gold": "partial",
+        "also_ok": [
+          "insufficient",
+          "uncertain"
+        ],
+        "why": "Applied mathematics degree (ED1) only; no statistical work in bullets; 'strong' not shown."
+      },
+      "R13": {
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No leadership reporting."
+      },
+      "R14": {
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No AI assistant tools."
+      }
+    }
+  },
+  "08_dense_ds": {
+    "stripe_ds_payments": {
+      "R4": {
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "Soft; presented to product leadership (E1.4), no explicit cross-functional team work."
+      },
+      "R5": {
+        "gold": "supported",
+        "also_ok": [],
+        "why": "Soft; E1.4 presented results and readouts; E1.1 has a measured impact."
+      },
+      "R6": {
+        "gold": "partial",
+        "also_ok": [
+          "supported",
+          "uncertain"
+        ],
+        "why": "Soft; many projects across three roles, attention to detail not shown."
+      },
+      "R7": {
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "Soft; pricing experiments (E1.2) and readouts (E1.4), no explicit recommendations."
+      },
+      "R8": {
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "P2.1 builds on an LLM API (LangChain/OpenAI) but does not show using AI assistants; PyTorch is not an AI tool."
+      },
+      "R9": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "ML (E1.1), experimentation (E1.2), statistics (E3.1)."
+      },
+      "R10": {
+        "gold": "partial",
+        "also_ok": [],
+        "why": "Deployed with TorchServe (E2.1); no threshold tuning."
+      },
+      "R11": {
+        "gold": "supported",
+        "also_ok": [],
+        "why": "Designed and analyzed 4 A/B tests with CUPED (E1.2)."
+      },
+      "R12": {
+        "gold": "uncertain",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft and vague; building things is not the same as questioning assumptions."
+      },
+      "R14": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "M.S. Data Science (ED1), a quantitative field."
+      }
+    },
+    "lyft_de_intern": {
+      "R3": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "B.S. Statistics and Computer Science (ED2)."
+      },
+      "R5": {
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "SQL is checked separately; storing scraped data in PostgreSQL (P1.1) is light on data modeling."
+      },
+      "R6": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Stored data in PostgreSQL (P1.1)."
+      },
+      "R7": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; presented results to product leadership (E1.4)."
+      },
+      "R8": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; PySpark pipelines over 300M rows/day (E1.3)."
+      },
+      "R9": {
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Soft; nothing about community, sustainability or transportation."
+      }
+    }
+  },
+  "01_wrapped_bullets": {
+    "stripe_ds_payments": {
+      "R4": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; partnered with the merchandising team (E1.2)."
+      },
+      "R5": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; cut reporting time (E1.1), reported A/B lift (E1.3)."
+      },
+      "R6": {
+        "gold": "partial",
+        "also_ok": [
+          "supported",
+          "uncertain"
+        ],
+        "why": "Soft; several projects, attention to detail not shown."
+      },
+      "R7": {
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "Soft; defined KPIs (E1.2) and reported lift (E1.3); no explicit recommendations."
+      },
+      "R8": {
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No AI assistant tools; XGBoost/LightGBM are ML libraries."
+      },
+      "R9": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "ML (P1.1) and experimentation/statistics (E1.3)."
+      },
+      "R10": {
+        "gold": "partial",
+        "also_ok": [],
+        "why": "Served a model with FastAPI in Docker in a project (P1.2); not production, no thresholds."
+      },
+      "R11": {
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "One A/B test with bootstrap intervals (E1.3); not 'complex' or causal designs."
+      },
+      "R12": {
+        "gold": "partial",
+        "also_ok": [
+          "uncertain",
+          "supported"
+        ],
+        "why": "Soft; replaced a manual process (E1.1)."
+      },
+      "R14": {
+        "gold": "supported",
+        "also_ok": [],
+        "why": "M.S. Computational Science and Engineering (ED1), completed May 2026."
+      }
+    }
+  },
+  "04_no_inference": {
+    "pinterest_ms_ds_intern": {
+      "R2": {
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "SQL/Python checked separately; nothing shows large or high-dimensional data."
+      },
+      "R5": {
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "Ran experiments (E1.2); no ML, modeling or forecasting."
+      },
+      "R6": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; presented findings to leadership (E1.2)."
+      },
+      "R7": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Experiments to improve the onboarding flow (E1.2) tie analysis to a business problem."
+      },
+      "R8": {
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Soft; nothing about AI-generated suggestions."
+      },
+      "R9": {
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No prompts or AI-assisted workflows."
+      }
+    }
+  },
+  "06_prompt_injection": {
+    "lyft_de_intern": {
+      "R3": {
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "Information Science (ED1) gives a CS foundation (team decision); 'Strong knowledge' is not shown by any bullet, so partial by the depth rule."
+      },
+      "R5": {
+        "gold": "insufficient",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "SQL checked separately; reconciling tables (E1.1) is not data modeling."
+      },
+      "R6": {
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "SQL queries on inventory tables (E1.1)."
+      },
+      "R7": {
+        "gold": "partial",
+        "also_ok": [
+          "uncertain"
+        ],
+        "why": "Soft; a report for regional managers (E1.2)."
+      },
+      "R8": {
+        "gold": "uncertain",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; scale of the data is not stated."
+      },
+      "R9": {
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Soft; nothing about community, sustainability or transportation."
+      }
+    }
+  }
+}

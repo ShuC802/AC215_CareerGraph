@@ -1,0 +1,251 @@
+{
+  "version": "aliases-v0.4",
+  "note": "Shared by resume-extractor and jd-parser. Key = canonical name (lowercase). Values = other spellings. Add entries as unmapped skills show up in extraction reports.",
+  "skills": {
+    "python": [
+      "python3",
+      "py"
+    ],
+    "r": [
+      "r language",
+      "rstudio"
+    ],
+    "sql": [
+      "structured query language"
+    ],
+    "postgresql": [
+      "postgres",
+      "psql"
+    ],
+    "mysql": [],
+    "sqlite": [],
+    "bigquery": [
+      "google bigquery",
+      "gcp bigquery"
+    ],
+    "snowflake": [],
+    "spark": [
+      "apache spark",
+      "pyspark",
+      "spark sql"
+    ],
+    "hadoop": [
+      "apache hadoop"
+    ],
+    "kafka": [
+      "apache kafka"
+    ],
+    "airflow": [
+      "apache airflow"
+    ],
+    "dbt": [
+      "data build tool"
+    ],
+    "pandas": [],
+    "numpy": [],
+    "scikit-learn": [
+      "sklearn",
+      "scikit learn",
+      "scikit"
+    ],
+    "pytorch": [
+      "torch"
+    ],
+    "tensorflow": [
+      "tf",
+      "keras"
+    ],
+    "xgboost": [],
+    "hugging face transformers": [
+      "huggingface",
+      "hugging face",
+      "transformers"
+    ],
+    "llm": [
+      "llms",
+      "large language models",
+      "large language model"
+    ],
+    "docker": [
+      "docker compose",
+      "docker-compose"
+    ],
+    "kubernetes": [
+      "k8s"
+    ],
+    "git": [
+      "github",
+      "gitlab"
+    ],
+    "aws": [
+      "amazon web services"
+    ],
+    "gcp": [
+      "google cloud",
+      "google cloud platform"
+    ],
+    "azure": [
+      "microsoft azure"
+    ],
+    "tableau": [],
+    "power bi": [
+      "powerbi"
+    ],
+    "looker": [],
+    "excel": [
+      "microsoft excel",
+      "ms excel"
+    ],
+    "a/b testing": [
+      "ab testing",
+      "a/b tests",
+      "a/b test",
+      "experimentation",
+      "online experiments"
+    ],
+    "causal inference": [],
+    "statistics": [
+      "statistical analysis",
+      "statistical modeling"
+    ],
+    "machine learning": [
+      "ml"
+    ],
+    "deep learning": [
+      "dl"
+    ],
+    "nlp": [
+      "natural language processing"
+    ],
+    "fastapi": [],
+    "flask": [],
+    "pytest": [],
+    "linux": [
+      "unix",
+      "bash",
+      "shell scripting"
+    ],
+    "java": [],
+    "scala": [],
+    "c++": [
+      "cpp"
+    ],
+    "javascript": [
+      "js"
+    ],
+    "matlab": [],
+    "sas": [],
+    "stata": [],
+    "lightgbm": [],
+    "mlflow": [],
+    "optuna": [],
+    "great expectations": [
+      "great_expectations"
+    ],
+    "databricks": [],
+    "prophet": [
+      "facebook prophet"
+    ],
+    "streamlit": [],
+    "spacy": [],
+    "faiss": [],
+    "langchain": [],
+    "beautifulsoup": [
+      "bs4",
+      "beautiful soup"
+    ],
+    "weights & biases": [
+      "wandb",
+      "w&b",
+      "weights and biases"
+    ],
+    "shap": [],
+    "stan": [],
+    "latex": [],
+    "go": [
+      "golang"
+    ],
+    "vertex ai": [
+      "google vertex ai"
+    ],
+    "cloud run": [
+      "google cloud run"
+    ],
+    "s3": [
+      "aws s3",
+      "amazon s3"
+    ],
+    "torchserve": [],
+    "googletest": [
+      "gtest"
+    ],
+    "glmnet": [],
+    "requests": [],
+    "huggingface hub": [],
+    "openai api": [
+      "openai embeddings"
+    ],
+    "mice": [],
+    "ci/cd": [
+      "cicd"
+    ],
+    "terraform": [],
+    "redis": [],
+    "mongodb": [
+      "mongo"
+    ],
+    "elasticsearch": [],
+    "jupyter": [
+      "jupyter notebook"
+    ],
+    "matplotlib": [],
+    "seaborn": [],
+    "plotly": [],
+    "statsmodels": [],
+    "scipy": [],
+    "opencv": [
+      "cv2"
+    ],
+    "onnx": [],
+    "vllm": [],
+    "polars": [],
+    "duckdb": [],
+    "flink": [
+      "apache flink"
+    ],
+    "hive": [
+      "apache hive"
+    ],
+    "presto": [
+      "trino"
+    ],
+    "redshift": [
+      "amazon redshift"
+    ],
+    "dask": [],
+    "ray": [],
+    "sagemaker": [
+      "aws sagemaker",
+      "amazon sagemaker"
+    ],
+    "lambda": [
+      "aws lambda"
+    ],
+    "github actions": [],
+    "fivetran": [],
+    "airtable": [],
+    "posthog": [],
+    "chatgpt": [
+      "openai chatgpt"
+    ],
+    "github copilot": [
+      "copilot"
+    ],
+    "cursor": [
+      "cursor ai"
+    ],
+    "claude": [
+      "anthropic claude"
+    ]
+  }
+}

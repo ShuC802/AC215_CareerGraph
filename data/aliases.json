@@ -1,0 +1,229 @@
+{
+  "version": "aliases-v0.5-conservative",
+  "note": "Matching-only candidate. Preserve raw extraction. Only spelling or exact acronym equivalence; related products, platforms, libraries and broad capabilities remain distinct. Based on teammate B v0.3 with seven names from A v0.4 and RAG expansion observed in the 239 raw JDs. Review before treating alias matches as final evidence.",
+  "skills": {
+    "a/b testing": [
+      "ab testing",
+      "a/b tests",
+      "a/b test"
+    ],
+    "airflow": [
+      "apache airflow"
+    ],
+    "airtable": [],
+    "aws": [
+      "amazon web services"
+    ],
+    "azure": [
+      "microsoft azure"
+    ],
+    "beautifulsoup": [
+      "bs4",
+      "beautiful soup"
+    ],
+    "bigquery": [
+      "google bigquery",
+      "gcp bigquery"
+    ],
+    "c++": [
+      "cpp"
+    ],
+    "causal inference": [],
+    "chatgpt": [
+      "openai chatgpt"
+    ],
+    "ci/cd": [
+      "cicd"
+    ],
+    "claude": [
+      "anthropic claude"
+    ],
+    "cloud run": [
+      "google cloud run"
+    ],
+    "cursor": [
+      "cursor ai"
+    ],
+    "dask": [],
+    "databricks": [],
+    "dbt": [
+      "data build tool"
+    ],
+    "deep learning": [
+      "dl"
+    ],
+    "docker": [],
+    "docker compose": [
+      "docker-compose"
+    ],
+    "duckdb": [],
+    "elasticsearch": [],
+    "excel": [
+      "microsoft excel",
+      "ms excel"
+    ],
+    "faiss": [],
+    "fastapi": [],
+    "fivetran": [],
+    "flask": [],
+    "flink": [
+      "apache flink"
+    ],
+    "gcp": [
+      "google cloud",
+      "google cloud platform"
+    ],
+    "git": [],
+    "github actions": [],
+    "github copilot": [],
+    "glmnet": [],
+    "go": [
+      "golang"
+    ],
+    "googletest": [
+      "gtest"
+    ],
+    "great expectations": [
+      "great_expectations"
+    ],
+    "hadoop": [
+      "apache hadoop"
+    ],
+    "hive": [
+      "apache hive"
+    ],
+    "hugging face": [
+      "huggingface"
+    ],
+    "hugging face transformers": [
+      "huggingface transformers"
+    ],
+    "huggingface hub": [],
+    "java": [],
+    "javascript": [
+      "js"
+    ],
+    "jupyter": [
+      "jupyter notebook"
+    ],
+    "kafka": [
+      "apache kafka"
+    ],
+    "kubernetes": [
+      "k8s"
+    ],
+    "lambda": [
+      "aws lambda"
+    ],
+    "langchain": [],
+    "latex": [],
+    "lightgbm": [],
+    "linux": [],
+    "llm": [
+      "llms",
+      "large language models",
+      "large language model"
+    ],
+    "looker": [],
+    "machine learning": [
+      "ml"
+    ],
+    "matlab": [],
+    "matplotlib": [],
+    "mice": [],
+    "mlflow": [],
+    "mongodb": [
+      "mongo"
+    ],
+    "mysql": [],
+    "nlp": [
+      "natural language processing"
+    ],
+    "numpy": [],
+    "onnx": [],
+    "openai api": [],
+    "opencv": [
+      "cv2"
+    ],
+    "optuna": [],
+    "pandas": [],
+    "plotly": [],
+    "polars": [],
+    "postgresql": [
+      "postgres"
+    ],
+    "posthog": [],
+    "power bi": [
+      "powerbi"
+    ],
+    "presto": [],
+    "prophet": [
+      "facebook prophet"
+    ],
+    "pytest": [],
+    "python": [
+      "python3",
+      "py"
+    ],
+    "pytorch": [],
+    "r": [
+      "r language"
+    ],
+    "ray": [],
+    "redis": [],
+    "redshift": [
+      "amazon redshift"
+    ],
+    "requests": [],
+    "retrieval augmented generation": [
+      "rag"
+    ],
+    "s3": [
+      "aws s3",
+      "amazon s3"
+    ],
+    "sagemaker": [
+      "aws sagemaker",
+      "amazon sagemaker"
+    ],
+    "sas": [],
+    "scala": [],
+    "scikit-learn": [
+      "sklearn",
+      "scikit learn"
+    ],
+    "scipy": [],
+    "seaborn": [],
+    "shap": [],
+    "snowflake": [],
+    "spacy": [],
+    "spark": [
+      "apache spark"
+    ],
+    "sql": [
+      "structured query language"
+    ],
+    "sqlite": [],
+    "stan": [],
+    "stata": [],
+    "statistics": [],
+    "statsmodels": [],
+    "streamlit": [],
+    "tableau": [],
+    "tensorflow": [
+      "tf"
+    ],
+    "terraform": [],
+    "torchserve": [],
+    "vertex ai": [
+      "google vertex ai"
+    ],
+    "vllm": [],
+    "weights & biases": [
+      "wandb",
+      "w&b",
+      "weights and biases"
+    ],
+    "xgboost": []
+  }
+}

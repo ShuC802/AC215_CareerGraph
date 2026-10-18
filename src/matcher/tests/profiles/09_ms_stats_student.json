@@ -1,0 +1,168 @@
+{
+  "resume_id": "09_ms_stats_student",
+  "extractor_version": "hand-labeled-v1",
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "master",
+      "field": "Statistics",
+      "source_text": "M.S. Statistics, Example University, Sep 2025 - May 2027",
+      "start_date": "Sep 2025",
+      "end_date": "May 2027"
+    },
+    {
+      "id": "ED2",
+      "degree": "bachelor",
+      "field": "Economics",
+      "source_text": "B.A. Economics, Sample College, Sep 2021 - May 2025",
+      "start_date": "Sep 2021",
+      "end_date": "May 2025"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Data Science Intern",
+      "organization": "Woodgrove Bank",
+      "employment_type": "internship",
+      "start_date": "Jun 2026",
+      "end_date": "Aug 2026",
+      "stated_duration_years": null,
+      "source_text": "Data Science Intern, Woodgrove Bank | New York, NY | Jun 2026 - Aug 2026"
+    },
+    {
+      "id": "E2",
+      "title": "Teaching Assistant",
+      "organization": "Example University Department of Statistics",
+      "employment_type": "part_time",
+      "start_date": "Sep 2025",
+      "end_date": "Present",
+      "stated_duration_years": null,
+      "source_text": "Teaching Assistant, Example University Department of Statistics | Sep 2025 - Present"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Queried 2B-row transaction tables in BigQuery SQL to build monthly customer features for 4M accounts.",
+      "skills": [
+        {
+          "raw": "BigQuery"
+        },
+        {
+          "raw": "SQL"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Built a churn model in Python with scikit-learn and explained the top drivers with SHAP to the product team.",
+      "skills": [
+        {
+          "raw": "Python"
+        },
+        {
+          "raw": "scikit-learn"
+        },
+        {
+          "raw": "SHAP"
+        }
+      ]
+    },
+    {
+      "id": "E1.3",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 3",
+      "source_text": "Estimated the lift of a savings-nudge launch with a difference-in-differences model in R.",
+      "skills": [
+        {
+          "raw": "difference-in-differences"
+        },
+        {
+          "raw": "R"
+        }
+      ]
+    },
+    {
+      "id": "E1.4",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 4",
+      "source_text": "Used GitHub Copilot and ChatGPT to draft analysis code, and checked every generated query against hand-computed totals before sharing results.",
+      "skills": [
+        {
+          "raw": "GitHub Copilot"
+        },
+        {
+          "raw": "ChatGPT"
+        }
+      ]
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "Lead weekly sections on regression and causal inference for 80 graduate students.",
+      "skills": [
+        {
+          "raw": "regression"
+        },
+        {
+          "raw": "causal inference"
+        }
+      ]
+    },
+    {
+      "id": "P1.1",
+      "section": "project",
+      "parent_id": "P1",
+      "source_ref": "Project 1, bullet 1",
+      "source_text": "Forecast monthly rents for 50 metro areas with ARIMA in R and gradient boosting in Python; cut error by 15% versus the baseline.",
+      "skills": [
+        {
+          "raw": "ARIMA"
+        },
+        {
+          "raw": "R"
+        },
+        {
+          "raw": "gradient boosting"
+        },
+        {
+          "raw": "Python"
+        }
+      ]
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "Python"
+    },
+    {
+      "raw": "R"
+    },
+    {
+      "raw": "SQL"
+    },
+    {
+      "raw": "BigQuery"
+    },
+    {
+      "raw": "scikit-learn"
+    },
+    {
+      "raw": "SHAP"
+    },
+    {
+      "raw": "Tableau"
+    }
+  ]
+}

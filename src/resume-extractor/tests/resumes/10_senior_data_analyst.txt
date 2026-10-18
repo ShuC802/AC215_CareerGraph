@@ -1,0 +1,26 @@
+JORDAN LEE
+Seattle, WA | jordan.lee@example.com
+
+SUMMARY
+Data analyst with 7 years of full-time experience in revenue and sales analytics.
+
+EXPERIENCE
+
+Senior Data Analyst — Tailspin Toys (Series C software startup)
+Full-time | Jul 2022 – Present
+• Own the revenue data model: write SQL in Snowflake and dbt for daily bookings, churn and pipeline metrics used by finance and sales.
+• Built Looker dashboards and trained 30 sales managers to answer their own questions, cutting ad-hoc requests by 40%.
+• Prepare quarterly business reviews (QBRs) for the VP of Sales and the CFO.
+• Review teammates' SQL in GitHub pull requests and added dbt tests to every core model.
+
+Data Analyst — Northwind Traders
+Full-time | Jul 2019 – Jun 2022
+• Built Python scripts and Airflow jobs that load CRM and billing exports into the warehouse every morning.
+• Analyzed a pricing experiment with t-tests and regression, recommending the plan that raised average order value by 6%.
+• Partnered with marketing and product managers to define campaign KPIs.
+
+EDUCATION
+B.A. Economics, Example State University, 2015 – 2019
+
+SKILLS
+SQL, Snowflake, dbt, Looker, Python, Airflow, Excel

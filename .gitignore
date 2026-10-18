@@ -151,6 +151,12 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
+out/
+runtime/
+*.sqlite
+!data/processed/careergraph.sqlite
 .envrc
 .venv
 env/

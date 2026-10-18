@@ -1,0 +1,303 @@
+{
+  "_about": "Hand-checked results for the CODE-routed requirements (alias + rules), resume x labeled job, as of 2026-10-15. LLM-routed requirements are not listed: they are reviewed by hand after a live run. A value is a status, or {status, evidence_ids}.",
+  "_as_of": "2026-10-15",
+  "_alias_policy": "aliases-v0.5-conservative: PySpark is distinct from Spark; related libraries are not spelling aliases.",
+  "01_wrapped_bullets": {
+    "stripe_data_analyst": {
+      "R1": "not_met",
+      "R2": "partial",
+      "R9": "insufficient",
+      "R12": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      }
+    },
+    "lyft_de_intern": {
+      "R1": "not_met",
+      "R2": "unknown",
+      "R4": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      }
+    },
+    "stripe_ds_payments": {
+      "R1": "not_met",
+      "R2": "partial",
+      "R3": "partial"
+    },
+    "mercor_de": {
+      "R4": "insufficient",
+      "_action": "build"
+    }
+  },
+  "02_multiline_headers": {
+    "stripe_ds_payments": {
+      "R1": "not_met",
+      "R2": "insufficient",
+      "R3": "partial"
+    },
+    "lyft_de_intern": {
+      "R4": "insufficient"
+    },
+    "stripe_data_analyst": {
+      "R12": "insufficient"
+    }
+  },
+  "03_grouped_skills": {
+    "pinterest_ms_ds_intern": {
+      "R1": "not_met",
+      "_action": "needs_review"
+    },
+    "lyft_de_intern": {
+      "R1": "unknown"
+    },
+    "stripe_data_analyst": {
+      "R9": {
+        "status": "supported",
+        "evidence_ids": [
+          "P1.1"
+        ]
+      },
+      "R12": {
+        "status": "partial",
+        "evidence_ids": []
+      }
+    },
+    "stripe_ds_payments": {
+      "R13": "supported"
+    }
+  },
+  "04_no_inference": {
+    "stripe_ds_payments": {
+      "R1": "not_met",
+      "R2": {
+        "status": "partial",
+        "evidence_ids": []
+      },
+      "R3": "insufficient"
+    },
+    "mercor_de": {
+      "R3": "insufficient"
+    }
+  },
+  "05_research_ta_contract": {
+    "pinterest_ms_ds_intern": {
+      "R1": "not_met",
+      "_action": "needs_review"
+    },
+    "stripe_ds_payments": {
+      "R1": "not_met",
+      "R3": "partial"
+    },
+    "stripe_data_analyst": {
+      "R12": {
+        "status": "supported",
+        "evidence_ids": [
+          "E3.1"
+        ]
+      }
+    }
+  },
+  "06_prompt_injection": {
+    "lyft_de_intern": {
+      "R1": "unknown",
+      "R4": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      }
+    },
+    "pinterest_ms_ds_intern": {
+      "R4": "insufficient"
+    }
+  },
+  "07_messy_format": {
+    "stripe_ds_payments": {
+      "R1": "unknown",
+      "R2": "partial",
+      "R3": "partial",
+      "R13": "insufficient"
+    },
+    "stripe_data_analyst": {
+      "R1": "unknown",
+      "R9": "insufficient"
+    },
+    "mercor_de": {
+      "R2": "partial",
+      "R4": "supported"
+    },
+    "lyft_de_intern": {
+      "R1": "not_met"
+    }
+  },
+  "08_dense_ds": {
+    "mercor_de": {
+      "R2": {
+        "status": "partial",
+        "evidence_ids": []
+      },
+      "R3": "partial",
+      "R4": "insufficient",
+      "_action": "build"
+    },
+    "pinterest_ms_ds_intern": {
+      "R1": "unknown"
+    },
+    "stripe_ds_payments": {
+      "R1": "not_met",
+      "R13": {
+        "status": "insufficient",
+        "evidence_ids": []
+      }
+    }
+  },
+  "_profiles_09_13": "Profiles 09-13 are hand-labeled (extractor_version hand-labeled-v1) because Vertex was throttled; re-extract with the LLM later and compare.",
+  "09_ms_stats_student": {
+    "pinterest_ms_ds_intern": {
+      "R1": {
+        "status": "met",
+        "evidence_ids": [
+          "ED1"
+        ]
+      },
+      "R3": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      },
+      "R4": "partial"
+    },
+    "lyft_de_intern": {
+      "R1": "unknown",
+      "R4": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      }
+    },
+    "stripe_data_analyst": {
+      "R1": "not_met",
+      "R12": "supported"
+    },
+    "mercor_de": {
+      "R4": "insufficient",
+      "_action": "build"
+    }
+  },
+  "10_senior_data_analyst": {
+    "stripe_data_analyst": {
+      "R1": {
+        "status": "met",
+        "evidence_ids": [
+          "ED1",
+          "E1",
+          "E2"
+        ]
+      },
+      "R2": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1",
+          "E1.4"
+        ]
+      },
+      "R9": "insufficient",
+      "R12": {
+        "status": "supported",
+        "evidence_ids": [
+          "E2.1"
+        ]
+      }
+    },
+    "stripe_ds_payments": {
+      "R1": "unknown"
+    },
+    "lyft_de_intern": {
+      "R1": "not_met"
+    },
+    "pinterest_ms_ds_intern": {
+      "R1": "not_met"
+    }
+  },
+  "11_data_engineer": {
+    "mercor_de": {
+      "R2": "partial",
+      "R3": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      },
+      "R4": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1"
+        ]
+      }
+    },
+    "stripe_data_analyst": {
+      "R1": "unknown"
+    },
+    "lyft_de_intern": {
+      "R1": "not_met"
+    }
+  },
+  "12_ds_payments": {
+    "stripe_ds_payments": {
+      "R1": "met",
+      "R13": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.3"
+        ]
+      },
+      "R2": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.3"
+        ]
+      }
+    },
+    "stripe_data_analyst": {
+      "R1": "unknown",
+      "R9": "supported"
+    },
+    "mercor_de": {
+      "R4": "insufficient",
+      "_action": "build"
+    }
+  },
+  "13_cs_undergrad": {
+    "lyft_de_intern": {
+      "R1": {
+        "status": "unknown",
+        "evidence_ids": [
+          "ED1"
+        ]
+      },
+      "R4": {
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1",
+          "P2.1"
+        ]
+      }
+    },
+    "pinterest_ms_ds_intern": {
+      "R1": "not_met"
+    },
+    "stripe_ds_payments": {
+      "R1": "not_met"
+    },
+    "mercor_de": {
+      "R4": "insufficient"
+    }
+  }
+}

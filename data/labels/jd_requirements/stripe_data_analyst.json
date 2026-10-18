@@ -1,0 +1,182 @@
+{
+  "job_id": "src:1787486aa4792c7cab27",
+  "snapshot_id": "snap_2026-10-14",
+  "parser_version": "hand-labeled-v1",
+  "requirements": [
+    {
+      "id": "R1",
+      "priority": "eligibility",
+      "kind": "qualification",
+      "section": "Minimum requirements",
+      "source_quote": "MS/MA + 2 years or BS/BA + 3 years of full-time experience exclusive of internships in Business Intelligence Engineering, Data Analyst, and Business Analyst roles",
+      "skills_any_of": null,
+      "qualification_any_of": [
+        {
+          "degree": "master",
+          "min_years": 2.0
+        },
+        {
+          "degree": "bachelor",
+          "min_years": 3.0
+        }
+      ],
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R2",
+      "priority": "required",
+      "kind": "skill",
+      "section": "Minimum requirements",
+      "source_quote": "Proficiency in SQL",
+      "skills_any_of": [
+        {
+          "raw": "SQL"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R3",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Proven ability to manage and deliver on multiple projects with great attention to detail",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R4",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Ability to clearly communicate results and drive impact",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R5",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Ability to design, implement, and maintain data pipelines and dashboards to generate actionable insights based on stakeholder requirements",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R6",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Experience collaborating with cross-functional teams to deliver strategic insights, benchmarks, and analyses that provide recommendations",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R7",
+      "priority": "required",
+      "kind": "capability",
+      "section": "Minimum requirements",
+      "source_quote": "Ability to enable stakeholders and partners by building self-service tooling and providing training to empower stakeholder teams to be data literate and self-sufficient in autonomous reporting capabilities",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R8",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "Prior experience at a growth-stage internet or software company",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R9",
+      "priority": "preferred",
+      "kind": "skill",
+      "section": "Preferred qualifications",
+      "source_quote": "Experience with distributed data frameworks like Spark to write and debug data pipelines",
+      "skills_any_of": [
+        {
+          "raw": "Spark"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R10",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "Good understanding of development processes and best practices like engineering standards, code reviews, and testing",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R11",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "Strong statistical knowledge",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R12",
+      "priority": "preferred",
+      "kind": "skill",
+      "section": "Preferred qualifications",
+      "source_quote": "Working knowledge of Python",
+      "skills_any_of": [
+        {
+          "raw": "Python"
+        }
+      ],
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R13",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "Experience creating leadership-level reporting, such as QBRs, MBRs",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    },
+    {
+      "id": "R14",
+      "priority": "preferred",
+      "kind": "capability",
+      "section": "Preferred qualifications",
+      "source_quote": "Proficiency with AI tools to accelerate model development, analysis, and coding",
+      "skills_any_of": null,
+      "qualification_any_of": null,
+      "parsed_by": "llm",
+      "status": "resolved"
+    }
+  ]
+}

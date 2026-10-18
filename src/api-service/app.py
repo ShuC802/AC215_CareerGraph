@@ -1,0 +1,306 @@
+"""Local FastAPI gateway for one resume + independent preferences request."""
+
+from __future__ import annotations
+
+import json
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import traceback
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "src" / "retrieval"))
+from retrieve import JDS, JOBS, load_catalog, shortlist  # noqa: E402
+sys.path.insert(0, str(REPO / "src" / "recommender"))
+from recommender import build_report  # noqa: E402
+
+RUNS = REPO / "runtime" / "runs"
+SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
+MAX_BYTES = 10 * 1024 * 1024
+ROLES = {"DA", "DS", "MLE", "DE"}
+LEVELS = {"intern", "campus", "new_grad"}
+POOL = ThreadPoolExecutor(max_workers=1)
+
+app = FastAPI(title="CareerGraph demo API")
+app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+                   allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["*"])
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(path.suffix + ".tmp")
+    temp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(path)
+
+
+def state(folder: Path, status: str, stage: str, **extra) -> None:
+    write_json(folder / "status.json", {"run_id": folder.name, "status": status,
+                                        "stage": stage, "updated_at": now(), **extra})
+
+
+def command(folder: Path, stage: str, args: list[str]) -> None:
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    completed = subprocess.run([sys.executable, *args], cwd=REPO, env=env, text=True,
+                               encoding="utf-8", errors="replace", capture_output=True)
+    (folder / f"{stage}.log").write_text(completed.stdout + "\n" + completed.stderr, encoding="utf-8")
+    if completed.returncode:
+        raise RuntimeError(f"{stage} exited with code {completed.returncode}; see {stage}.log")
+
+
+NON_US_LOCATIONS = re.compile(
+    r"\b(?:India|United Arab Emirates|Dubai|Abu Dhabi|Colombia|Bogota|Canada|Toronto|"
+    r"United Kingdom|London|Sweden|Stockholm|Malaysia|Kuala Lumpur|Penang|"
+    r"Kazakhstan|Almaty|France|Paris|Brazil|Sao Paulo|Singapore)\b", re.I)
+NATIONALITY_RESTRICTION = re.compile(
+    r"\b(?:Emirati|Saudi|UAE|U\.S\.|US)\s+(?:National|Citizen)(?:s|ship)?\b", re.I)
+
+
+def posting_warnings(job: dict) -> list[str]:
+    warnings = []
+    location = job.get("location") or ""
+    if NON_US_LOCATIONS.search(location):
+        warnings.append(f"Listed location: {location}. Confirm location and work authorization before applying.")
+    if NATIONALITY_RESTRICTION.search(job["title"]):
+        warnings.append("The title states a nationality or citizenship restriction; confirm eligibility in the original posting.")
+    return warnings
+
+
+def view(report: dict) -> dict:
+    """Join internal report IDs with job metadata and guard uncertain recommendations."""
+    jobs, jds = load_catalog()
+    by_id = {job["job_id"]: job for job in jobs}
+    cards = []
+    for advice in report["jobs"]:
+        job = by_id[advice["job_id"]]
+        jd = jds[advice["job_id"]]
+        has_required = any(req["priority"] == "required" for req in jd["requirements"])
+        assessable = has_required and advice["required_coverage"] is not None
+        warnings = posting_warnings(job)
+        restricted = bool(NATIONALITY_RESTRICTION.search(job["title"]))
+        if not assessable:
+            warnings.append("No assessable required requirements were extracted; coverage and readiness cannot be assessed.")
+        cards.append({"job_id": job["job_id"], "rank": advice["rank"],
+                      "snapshot_id": job["snapshot_id"],
+                      "company": job["company"], "title": job["title"],
+                      "location": job.get("location"), "url": job["source"]["url"],
+                      "role_family": job["role_family"], "level": job["level"],
+                      "action": "needs_review" if not assessable or restricted else advice["action"],
+                      "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
+                      "required_coverage": advice["required_coverage"] if assessable else None,
+                      "notes": advice["notes"], "more_notes": advice["more_notes"],
+                      "quality_warning": " ".join(warnings) or None})
+    cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
+    cards = cards[:8]
+    return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
+            "total_matched": len(report["jobs"]),
+            "showing": len(cards), "phase": "complete", "jobs": cards}
+
+
+def preliminary(retrieval: dict) -> dict:
+    """Retrieval candidates only: no eligibility or match claim before detailed matching."""
+    jobs, _ = load_catalog()
+    by_id = {job["job_id"]: job for job in jobs}
+    cards = []
+    for rank, job_id in enumerate(retrieval["job_ids"], 1):
+        job = by_id[job_id]
+        warnings = posting_warnings(job)
+        cards.append({"job_id": job_id, "rank": rank, "company": job["company"],
+                      "title": job["title"], "location": job.get("location"),
+                      "url": job["source"]["url"], "role_family": job["role_family"],
+                      "level": job["level"], "action": "preliminary",
+                      "eligibility": None, "required_coverage": None,
+                      "notes": [], "more_notes": 0, "quality_warning": " ".join(warnings) or None})
+    return {"phase": "preliminary", "pool_count": retrieval["pool_count"],
+            "candidate_count": len(cards), "showing": min(8, len(cards)), "jobs": cards[:8]}
+
+
+def saved_run(content: bytes, preferences: dict) -> str | None:
+    """Replay an exact completed local request when the job snapshot is still current."""
+    if not RUNS.exists():
+        return None
+    wanted = hashlib.sha256(content).digest()
+    catalog_time = max(JOBS.stat().st_mtime, JDS.stat().st_mtime)
+    for folder in sorted(RUNS.iterdir(), key=lambda path: path.stat().st_mtime, reverse=True):
+        if not folder.is_dir() or not (folder / "report.json").exists():
+            continue
+        try:
+            status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
+            prior = json.loads((folder / "preferences.json").read_text(encoding="utf-8"))
+            if status["status"] != "complete" or prior != preferences \
+                    or (folder / "report.json").stat().st_mtime < catalog_time:
+                continue
+            resume_file = next(folder.glob("resume.*"))
+            if hashlib.sha256(resume_file.read_bytes()).digest() == wanted:
+                return folder.name
+        except (OSError, ValueError, StopIteration, KeyError):
+            continue
+    return None
+
+
+def partial_result(folder: Path) -> dict | None:
+    """Build a provisional report from finished per-job matches only."""
+    matches_dir = folder / "matches"
+    match_files = sorted(path for path in matches_dir.glob("*.json") if path.name != "ranking.json")
+    if not match_files:
+        return None
+    resume = json.loads((folder / "profile" / "resume_profile.json").read_text(encoding="utf-8"))
+    jds = {row["job_id"]: row for line in (folder / "shortlist.jsonl").read_text(encoding="utf-8").splitlines()
+           if line.strip() for row in [json.loads(line)]}
+    matches = [json.loads(path.read_text(encoding="utf-8")) for path in match_files]
+    report, problems = build_report(resume, [(match, jds[match["job_id"]]) for match in matches])
+    if problems:
+        return None
+    result = view(report)
+    result["phase"] = "partial"
+    result["candidate_count"] = json.loads((folder / "preliminary.json").read_text(encoding="utf-8"))["candidate_count"]
+    return result
+
+
+def process(folder: Path, input_name: str, preferences: dict) -> None:
+    try:
+        state(folder, "running", "resume_parsing")
+        resume_path = folder / input_name
+        profile_dir = folder / "profile"
+        command(folder, "resume_parsing", [str(REPO / "src" / "resume-extractor" / "extract.py"),
+                                           str(resume_path), "--resume-id", folder.name,
+                                           "--out", str(profile_dir)])
+        profile = json.loads((profile_dir / "resume_profile.json").read_text(encoding="utf-8"))
+
+        state(folder, "running", "retrieval")
+        retrieval = shortlist(profile, preferences)
+        write_json(folder / "retrieval.json", retrieval)
+        write_json(folder / "preliminary.json", preliminary(retrieval))
+        chosen = set(retrieval["job_ids"])
+        if not chosen:
+            empty = {"resume_id": profile["resume_id"], "recommender_version": "recommender-v0.4",
+                     "jobs": [], "jobs_within_reach": [],
+                     "show_on_resume": [], "to_build": []}
+            write_json(folder / "report.json", empty)
+            write_json(folder / "result.json", view(empty))
+            state(folder, "complete", "complete", pool_count=0, candidate_count=0)
+            return
+        selected_jds = []
+        for line in JDS.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                jd = json.loads(line)
+                if jd["job_id"] in chosen:
+                    selected_jds.append(jd)
+        shortlist_path = folder / "shortlist.jsonl"
+        shortlist_path.write_text("\n".join(json.dumps(j, ensure_ascii=False) for j in selected_jds) + "\n",
+                                  encoding="utf-8")
+
+        state(folder, "running", "matching", pool_count=retrieval["pool_count"],
+              candidate_count=len(chosen))
+        matches = folder / "matches"
+        command(folder, "matching", [str(REPO / "src" / "matcher" / "match.py"),
+                                     "--resume", str(profile_dir / "resume_profile.json"),
+                                     "--preferences", str(folder / "preferences.json"),
+                                     "--jobs", str(JOBS), "--jd", str(shortlist_path),
+                                     "--out", str(matches), "--workers", "2"])
+
+        state(folder, "running", "recommendation", pool_count=retrieval["pool_count"],
+              candidate_count=len(chosen))
+        command(folder, "recommendation", [str(REPO / "src" / "recommender" / "report.py"),
+                                           "--resume", str(profile_dir / "resume_profile.json"),
+                                           "--matches", str(matches), "--jd", str(shortlist_path),
+                                           "--out", str(folder / "report.json")])
+        report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+        write_json(folder / "result.json", view(report))
+        state(folder, "complete", "complete", pool_count=retrieval["pool_count"],
+              candidate_count=len(chosen), matched_count=len(report["jobs"]))
+    except Exception as exc:  # Keep the upload route responsive; details stay in local logs.
+        (folder / "error.log").write_text(traceback.format_exc(), encoding="utf-8")
+        state(folder, "failed", "failed", message=str(exc))
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"ok": True, "api_version": "progressive-v1"}
+
+
+@app.post("/runs", status_code=202)
+async def start(resume_file: UploadFile | None = File(None),
+                sample_resume: bool = Form(False),
+                role_families: list[str] = Form([]), levels: list[str] = Form([]),
+                fresh: bool = Form(False)) -> dict:
+    if bool(resume_file) == sample_resume:
+        raise HTTPException(422, "Choose exactly one resume file or the sample resume")
+    if not role_families or not levels or len(role_families) != len(set(role_families)) \
+            or len(levels) != len(set(levels)) or set(role_families) - ROLES or set(levels) - LEVELS:
+        raise HTTPException(422, "Choose valid, nonduplicate roles and levels")
+    if sample_resume:
+        name, content = "sample_resume.txt", SAMPLE.read_bytes()
+    else:
+        name = Path(resume_file.filename or "").name
+        if Path(name).suffix.lower() not in {".pdf", ".docx"}:
+            raise HTTPException(422, "Upload a PDF or DOCX file")
+        content = await resume_file.read(MAX_BYTES + 1)
+        if name.lower().endswith(".pdf") and not content.startswith(b"%PDF"):
+            raise HTTPException(422, "The PDF file is invalid")
+        if name.lower().endswith(".docx") and not content.startswith(b"PK"):
+            raise HTTPException(422, "The DOCX file is invalid")
+    if not content or len(content) > MAX_BYTES:
+        raise HTTPException(422, "Resume must be nonempty and at most 10 MB")
+    preferences = {"role_families": role_families, "levels": levels}
+    if not fresh:
+        existing = saved_run(content, preferences)
+        if existing:
+            return {"run_id": existing, "status": "complete", "reused": True}
+    run_id = uuid.uuid4().hex
+    folder = RUNS / run_id
+    folder.mkdir(parents=True)
+    suffix = Path(name).suffix.lower()
+    input_name = "resume" + suffix
+    (folder / input_name).write_bytes(content)
+    write_json(folder / "preferences.json", preferences)
+    state(folder, "queued", "queued")
+    POOL.submit(process, folder, input_name, preferences)
+    return {"run_id": run_id, "status": "queued"}
+
+
+def run_folder(run_id: str) -> Path:
+    if not re_full_run_id(run_id):
+        raise HTTPException(404, "Run not found")
+    folder = RUNS / run_id
+    if not (folder / "status.json").exists():
+        raise HTTPException(404, "Run not found")
+    return folder
+
+
+def re_full_run_id(value: str) -> bool:
+    return len(value) == 32 and all(char in "0123456789abcdef" for char in value)
+
+
+@app.get("/runs/{run_id}")
+def get_run(run_id: str) -> dict:
+    return json.loads((run_folder(run_id) / "status.json").read_text(encoding="utf-8"))
+
+
+@app.get("/runs/{run_id}/result")
+def get_result(run_id: str) -> dict:
+    folder = run_folder(run_id)
+    status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
+    if status["status"] == "complete":
+        report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+        return view(report)
+    if status["stage"] in {"matching", "recommendation"}:
+        partial = partial_result(folder)
+        if partial:
+            return partial
+    if (folder / "preliminary.json").exists():
+        return json.loads((folder / "preliminary.json").read_text(encoding="utf-8"))
+    raise HTTPException(409, "Candidates are not ready")

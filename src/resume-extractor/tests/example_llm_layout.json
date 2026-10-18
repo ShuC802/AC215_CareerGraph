@@ -1,0 +1,51 @@
+{
+  "education": [
+    {"line": "L4", "degree": "master", "field": "Data Science", "start_date": "2024", "end_date": "2026"},
+    {"line": "L5", "degree": "bachelor", "field": "Statistics", "start_date": "2019", "end_date": "2023"}
+  ],
+  "experience": [
+    {
+      "header_lines": ["L7"],
+      "title": "Data Engineer",
+      "organization": "Acme Analytics",
+      "employment_type": "full_time",
+      "start_date": "2023",
+      "end_date": "2024",
+      "stated_duration_years": 1,
+      "bullets": [
+        {"line": "L8", "skills": ["Python"]},
+        {"line": "L9", "skills": ["SQL", "Tableau"]}
+      ]
+    },
+    {
+      "header_lines": ["L10"],
+      "title": "Data Science Intern",
+      "organization": "Beta Corp",
+      "employment_type": "internship",
+      "start_date": "Summer 2022",
+      "end_date": null,
+      "stated_duration_years": null,
+      "bullets": [
+        {"line": "L11", "skills": ["sklearn"]}
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "header_lines": ["L13"],
+      "bullets": [
+        {"line": "L14", "skills": ["PostgreSQL", "Airflow"]},
+        {"line": "L15", "skills": ["pytest"]}
+      ]
+    }
+  ],
+  "skills_section": {"lines": ["L17"], "skills": ["Python", "SQL", "sklearn", "Spark", "Git"]},
+  "ignored_lines": [
+    {"line": "L1", "reason": "name"},
+    {"line": "L2", "reason": "contact"},
+    {"line": "L3", "reason": "heading"},
+    {"line": "L6", "reason": "heading"},
+    {"line": "L12", "reason": "heading"},
+    {"line": "L16", "reason": "heading"}
+  ]
+}

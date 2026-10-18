@@ -1,0 +1,27 @@
+Priya Raman
+priya.raman@example.com
+
+Education
+Example University
+Master of Science, Statistics
+2023 – 2025
+
+Professional Experience
+Contoso Health
+Data Scientist
+Jul 2025 – Present
+- Built a readmission risk model with scikit-learn and calibrated it with isotonic regression.
+- Deployed batch scoring jobs on GCP using BigQuery and Cloud Run.
+
+Contoso Health
+Data Science Intern
+Jun 2024 – Aug 2024
+- Cleaned 3 years of claims data with pandas and documented data quality issues.
+
+Fabrikam Labs
+Research Assistant (part-time, 10 hrs/week)
+Jan 2024 – May 2024
+- Replicated a causal inference study using difference-in-differences in R.
+
+Skills
+scikit-learn, pandas, BigQuery, Cloud Run, R, causal inference

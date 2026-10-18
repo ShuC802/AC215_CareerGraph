@@ -1,0 +1,22 @@
+Alex Kim
+alex.kim@example.com
+
+Experience
+----------
+Data Engineer | Proseware, Inc. | Full-time | Aug 2022 - Present
+* Ingest Salesforce, PostgreSQL and Stripe API data into Snowflake with Fivetran and custom Python connectors (20+ sources).
+* Designed star-schema models in dbt for finance and product analytics, with documented naming and testing conventions.
+* Orchestrate 150 daily pipelines in Airflow; on-call for failures and backfills.
+* Added data quality monitoring with Great Expectations and set up column-level access rules and a data catalog for PII.
+* Worked with product, ML and operations teams to deliver feature tables used by the fraud model.
+
+Data Engineering Intern | Proseware, Inc. | Jun 2021 - Aug 2021
+* Wrote SQL checks that compare row counts between source systems and the warehouse.
+
+Education
+---------
+B.S. Computer Science, Example Institute of Technology, 2018 - 2022
+
+Skills
+------
+SQL, Python, Snowflake, dbt, Fivetran, Airflow, Great Expectations, PostgreSQL, Docker

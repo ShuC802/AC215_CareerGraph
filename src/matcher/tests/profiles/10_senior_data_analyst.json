@@ -1,0 +1,155 @@
+{
+  "resume_id": "10_senior_data_analyst",
+  "extractor_version": "hand-labeled-v1",
+  "education": [
+    {
+      "id": "ED1",
+      "degree": "bachelor",
+      "field": "Economics",
+      "source_text": "B.A. Economics, Example State University, 2015 – 2019",
+      "start_date": "2015",
+      "end_date": "2019"
+    }
+  ],
+  "experience": [
+    {
+      "id": "E1",
+      "title": "Senior Data Analyst",
+      "organization": "Tailspin Toys",
+      "employment_type": "full_time",
+      "start_date": "Jul 2022",
+      "end_date": "Present",
+      "stated_duration_years": null,
+      "source_text": "Senior Data Analyst — Tailspin Toys (Series C software startup) Full-time | Jul 2022 – Present"
+    },
+    {
+      "id": "E2",
+      "title": "Data Analyst",
+      "organization": "Northwind Traders",
+      "employment_type": "full_time",
+      "start_date": "Jul 2019",
+      "end_date": "Jun 2022",
+      "stated_duration_years": null,
+      "source_text": "Data Analyst — Northwind Traders Full-time | Jul 2019 – Jun 2022"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1.1",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 1",
+      "source_text": "Own the revenue data model: write SQL in Snowflake and dbt for daily bookings, churn and pipeline metrics used by finance and sales.",
+      "skills": [
+        {
+          "raw": "SQL"
+        },
+        {
+          "raw": "Snowflake"
+        },
+        {
+          "raw": "dbt"
+        }
+      ]
+    },
+    {
+      "id": "E1.2",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 2",
+      "source_text": "Built Looker dashboards and trained 30 sales managers to answer their own questions, cutting ad-hoc requests by 40%.",
+      "skills": [
+        {
+          "raw": "Looker"
+        }
+      ]
+    },
+    {
+      "id": "E1.3",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 3",
+      "source_text": "Prepare quarterly business reviews (QBRs) for the VP of Sales and the CFO.",
+      "skills": []
+    },
+    {
+      "id": "E1.4",
+      "section": "experience",
+      "parent_id": "E1",
+      "source_ref": "Experience 1, bullet 4",
+      "source_text": "Review teammates' SQL in GitHub pull requests and added dbt tests to every core model.",
+      "skills": [
+        {
+          "raw": "SQL"
+        },
+        {
+          "raw": "GitHub"
+        },
+        {
+          "raw": "dbt"
+        }
+      ]
+    },
+    {
+      "id": "E2.1",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 1",
+      "source_text": "Built Python scripts and Airflow jobs that load CRM and billing exports into the warehouse every morning.",
+      "skills": [
+        {
+          "raw": "Python"
+        },
+        {
+          "raw": "Airflow"
+        }
+      ]
+    },
+    {
+      "id": "E2.2",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 2",
+      "source_text": "Analyzed a pricing experiment with t-tests and regression, recommending the plan that raised average order value by 6%.",
+      "skills": [
+        {
+          "raw": "t-tests"
+        },
+        {
+          "raw": "regression"
+        }
+      ]
+    },
+    {
+      "id": "E2.3",
+      "section": "experience",
+      "parent_id": "E2",
+      "source_ref": "Experience 2, bullet 3",
+      "source_text": "Partnered with marketing and product managers to define campaign KPIs.",
+      "skills": []
+    }
+  ],
+  "skills_listed": [
+    {
+      "raw": "SQL"
+    },
+    {
+      "raw": "Snowflake"
+    },
+    {
+      "raw": "dbt"
+    },
+    {
+      "raw": "Looker"
+    },
+    {
+      "raw": "Python"
+    },
+    {
+      "raw": "Airflow"
+    },
+    {
+      "raw": "Excel"
+    }
+  ]
+}

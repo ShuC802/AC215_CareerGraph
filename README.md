@@ -1,1 +1,195 @@
-# careergraph
+# CareerGraph
+
+CareerGraph matches one uploaded resume and selected job preferences against a
+fixed snapshot of 239 early-career DA, DS, MLE, and DE jobs. The demo shows
+retrieved candidates while detailed matching runs, then displays up to eight
+evidence-linked recommendations.
+
+## Requirements
+
+- Windows or macOS with [Docker Desktop](https://docs.docker.com/desktop/) running
+  Linux containers and Docker Compose. Install the version for your processor
+  (Intel/AMD or Apple silicon).
+- Git and the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install).
+- Your **own** GCP project with billing, Vertex AI API, and the selected Model
+  Garden API service enabled. Your account needs permission to invoke the
+  model and embedding APIs. Requests are charged to your project.
+- Internet access for the first Docker build and for Vertex API calls.
+
+The Docker path does **not** require host Python, Node.js, uv, or Tesseract.
+Docker installs the Python dependencies and OCR engine in the API image. Do not
+place an OpenAI API key or a Google service-account key in the repository.
+
+## Run locally with Docker Compose
+
+### 1. Clone and authenticate (Windows and macOS)
+
+Run these commands in PowerShell on Windows or Terminal on macOS:
+
+```sh
+git clone --branch integrated https://github.com/ShuC802/careergraph.git
+cd careergraph
+```
+
+The repository is private, so GitHub may ask you to sign in. Each developer
+uses their own GCP project. Create and configure yours with [GCP setup](docs/GCP_SETUP.md)
+before continuing. Never use another team member's project ID for a local run.
+
+### 2. Configure your local terminal
+
+Replace `YOUR_PROJECT_ID` below with **your own project ID** (not its display
+name). The only required `.env` value for this Compose setup is that project ID.
+The Compose defaults use `openai/gpt-oss-120b-maas` for resume extraction and
+matching, and the code uses `gemini-embedding-001` for resume retrieval. If the
+team changes models, set `RESUME_MODEL` and `OPENAI_MODEL` in `.env` accordingly.
+
+**Windows PowerShell:**
+
+```powershell
+$projectId = 'YOUR_PROJECT_ID'
+gcloud auth login
+gcloud config set project $projectId
+gcloud auth application-default login
+gcloud auth application-default set-quota-project $projectId
+Set-Content -Path .env -Value "GCP_PROJECT_ID=$projectId"
+$env:GOOGLE_APPLICATION_CREDENTIALS_FILE = "$env:APPDATA/gcloud/application_default_credentials.json"
+```
+
+**macOS Terminal (zsh/bash):**
+
+```sh
+PROJECT_ID='YOUR_PROJECT_ID'
+gcloud auth login
+gcloud config set project "$PROJECT_ID"
+gcloud auth application-default login
+gcloud auth application-default set-quota-project "$PROJECT_ID"
+printf 'GCP_PROJECT_ID=%s\n' "$PROJECT_ID" > .env
+export GOOGLE_APPLICATION_CREDENTIALS_FILE="$HOME/.config/gcloud/application_default_credentials.json"
+```
+
+`gcloud auth login` and Application Default Credentials (ADC) login are
+separate. This code uses **your ADC login to obtain short-lived Google access
+tokens** for both Vertex MaaS and embeddings. It does not use a static API key,
+even though the OpenAI-compatible client calls its token argument `api_key`.
+An OpenAI API key cannot replace the Google credential for this pipeline.
+
+The environment variable points Compose to your own ADC file and must be set
+again in a new terminal session. `compose.local.yaml` mounts that file read-only
+inside the API container. `.env`, ADC credentials, and uploaded resumes are
+excluded from Git and Docker build context.
+
+### 3. Start the app (same command on both systems)
+
+Start Docker Desktop first. From the repository root:
+
+```sh
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
+```
+
+Open **http://127.0.0.1:8080**. Upload one PDF/DOCX (up to 10 MiB), or choose
+the synthetic sample resume. Select one or more role families and levels and
+click **View matches**. The first build downloads dependencies. A new detailed
+match may take several minutes; the UI displays preliminary candidates and
+completed job matches as they become available.
+
+Useful commands, from the repository root:
+
+```sh
+docker compose -f compose.yaml -f compose.local.yaml ps
+docker compose -f compose.yaml -f compose.local.yaml logs --tail=100 api
+docker compose -f compose.yaml -f compose.local.yaml down
+```
+
+`down` keeps uploaded resumes, logs, and reports in the `runtime-data` Docker
+volume. Use `down -v` only when you want to delete those saved demo runs.
+If port 8080 is occupied, free that local port before starting Compose. For a
+403 from Vertex, check the active Google account, project permissions, and
+enabled model service in [GCP setup](docs/GCP_SETUP.md).
+
+## Architecture
+
+```text
+Browser (127.0.0.1:8080)
+  -> nginx /api proxy -> FastAPI (Compose-only port 8000)
+      -> resume PDF/DOCX reading, OCR fallback, structured extraction
+      -> role + level hard filter on the fixed job snapshot
+      -> resume embedding, saved JD vectors, BM25 reranking
+      -> requirement-level matching -> recommendation report
+```
+
+`src/frontend-app/` contains the React page and nginx configuration.
+`src/api-service/` accepts uploads, runs the pipeline, and converts reports to
+display cards. `src/resume-extractor/`, `src/retrieval/`, `src/matcher/`, and
+`src/recommender/` implement the steps above. `src/jd-parser/` runs offline when
+the job snapshot changes; it does not parse all JDs on each upload.
+
+`data/jobs/job.json` is the fixed 239-job source snapshot
+(`snap_2026-10-14`). `data/processed/jd_requirements.jsonl` and
+`data/processed/job_embeddings.jsonl` are prepared inputs to the online flow.
+`data/processed/careergraph.sqlite` is a versioned handoff snapshot; the demo
+API currently reads the JSON/JSONL files. New jobs require updated parses and
+vectors before rebuilding the API image. The current code compares against
+saved job vectors in memory; it does not run a vector database.
+
+`schemas/` defines shared data contracts. **`shared/` is required at runtime:**
+it contains the Vertex/LLM client and matching-time alias lookup; its SQLite
+store and connectivity script also support offline data work. `docs/` is **not
+required to run the app**. It holds the [request contract](docs/REQUEST_CONTRACT.md),
+[data versioning](docs/DATA_VERSIONING.md), [GCP setup](docs/GCP_SETUP.md), and
+[optional VM deployment plan](docs/COMPOSE_GCP_VM.md). Keep it in the repository
+for reproducibility and team handoff.
+
+The two original alias candidates remain in `data/alias-candidates/`.
+Extraction keeps raw skills and source quotes; alias lookup occurs during
+matching. User role and level selections are an independent request input.
+
+## What this integrated branch implements
+
+- Connected resume upload, role/level selection, progressive match display,
+  and saved-run replay in a React + FastAPI demo.
+- PDF/DOCX resume reading with OCR fallback; preprocessed JD requirements and
+  vectors for the fixed 239 jobs.
+- Hard filtering, embedding/BM25 candidate retrieval, detailed matching, and
+  evidence-linked Apply/Reframe/Build/Needs review recommendations.
+- A versioned SQLite job/parse snapshot and locked Python dependencies for the
+  API container. Local Compose uses the same repository on Windows and macOS
+  with OS-specific ADC paths.
+
+The API uses one queued background worker. A first-time run can still take
+minutes, and the demo has no application-level user accounts. The VM/Cloud Run
+deployment and a vector database are not part of this local Compose setup.
+
+Milestone 2 screenshots and evidence from a completed request are in
+[deliverables](deliverables/README.md).
+
+## Continuous integration
+
+[GitHub Actions](.github/workflows/ci.yml) runs on pull requests targeting
+`main` or `integrated`, pushes to those branches, and manual runs. It checks
+the four offline test suites with Python 3.12 and locked dependencies, and
+independently builds both Docker images and checks the frontend and API proxy.
+Any failing test fails CI; every suite still runs so its result is visible.
+
+CI does not require GitHub secrets or GCP credentials. It uses a placeholder
+project ID for container startup and does not submit resumes or invoke models.
+Live model access and recommendation quality still need a separate manual test.
+There is no deployment or image publishing step.
+
+Both jobs use standard Linux runners, cancel superseded runs, and have time
+limits. No artifacts or dependency caches are uploaded. Private-repository
+runs use the repository owner's included GitHub Actions allowance; overage
+depends on that account's billing settings.
+
+To run the same offline tests locally from the repository root with `uv`:
+
+```sh
+uv sync --locked --project src/api-service --group dev --python 3.12
+test_status=0
+for suite in api-service resume-extractor matcher recommender; do
+  uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
+done
+(exit "$test_status")
+```
+
+Keep the suites in separate Python processes because some components reuse
+module names.

@@ -1,0 +1,21 @@
+Sam Ortiz
+sam.ortiz@example.com
+
+SUMMARY
+Analytical new graduate passionate about data. Familiar with Docker, Kubernetes and Spark.
+
+EDUCATION
+B.S. Mathematics, Example College, 2021 - 2025
+Relevant Coursework: Machine Learning, Causal Inference, Database Systems, Deep Learning
+
+EXPERIENCE
+Business Analyst Intern, Litware Inc., Summer 2024
+- Built dashboards for the operations team.
+- Ran experiments to improve the onboarding flow and presented findings to leadership.
+- Automated a monthly report with Excel macros.
+
+Student Data Consultant, Campus Analytics Club, 2023 - 2024
+- Helped student organizations analyze survey results.
+
+SKILLS
+Excel, Tableau, SQL
