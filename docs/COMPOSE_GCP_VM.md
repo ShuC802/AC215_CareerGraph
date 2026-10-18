@@ -33,7 +33,7 @@ locally. The override mounts the OS-specific ADC file read-only. Use only
 
 ## Proposed VM deployment sequence (not yet provisioned)
 
-1. Use the dedicated `ms2-run` GCP project. Confirm billing, Agent Platform API,
+1. Choose the GCP project that will own this VM. Confirm billing, Agent Platform API,
    Vertex model availability, and an organization-approved VM zone before
    provisioning. Create a user-managed service account with the minimum Vertex
    prediction permissions; attach it to the VM with the `cloud-platform` OAuth
@@ -49,7 +49,7 @@ locally. The override mounts the OS-specific ADC file read-only. Use only
    `.env`, local ADC, and `runtime/`. Verify the archive contains the 239-job
    files and `data/processed/job_embeddings.jsonl` before transfer. This avoids
    placing a GitHub personal access token or deploy key on the VM.
-4. Create an untracked VM `.env` with `GCP_PROJECT_ID=ms2-run` and optional model
+4. Create an untracked VM `.env` with that project's `GCP_PROJECT_ID` and optional model
    settings. Run `docker compose up -d --build` from the extracted repository.
    Use only `compose.yaml` on the VM; `compose.local.yaml` is for local ADC.
 5. On the presenter's laptop, open an IAP-backed SSH tunnel from local port 8080

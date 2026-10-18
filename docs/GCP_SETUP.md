@@ -1,4 +1,4 @@
-# GCP setup for a team-owned CareerGraph project
+# GCP setup for each developer's own project
 
 The code uses a managed Model Garden API (MaaS), not a self-hosted GPU. JD
 extraction, resume extraction, and matching now all use the shared
@@ -7,9 +7,10 @@ the tasks can be assigned separate models later.
 
 ## Create and enable the project
 
-1. In the Google Cloud console, create a new project owned by the team and
-   connect a billing account. Record its **project ID**, not just its display
-   name. Do not reuse either contributor's project ID.
+1. For a local run, create your own Google Cloud project and connect your own
+   billing account. Record its **project ID**, not just its display name. Do
+   not use another team member's project ID. A later shared deployment can
+   have a separate project owned by the team.
 2. Set a project budget alert in Cloud Billing. A normal alert informs you of
    spending but does not stop billing.
 3. Enable `aiplatform.googleapis.com` in APIs & Services.
@@ -40,9 +41,11 @@ gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 ```
 
 `gcloud init` and ADC login open an account sign-in flow. The `gcloud` CLI
-account and Application Default Credentials (ADC) are separate. The Python
-client obtains short-lived tokens through ADC; no long-lived service-account
-key or OpenAI API key is needed for Google Cloud MaaS.
+account and Application Default Credentials (ADC) are separate. This
+repository uses each developer's ADC credentials to obtain short-lived Google
+access tokens for both MaaS and embeddings. A static API key is not the
+configured authentication method. Set the ADC quota project to your own
+project, as shown above, and never commit the ADC file.
 
 Copy `.env.example` to `.env` at the repository root, then replace
 `YOUR_PROJECT_ID`. For the recommended 120B candidate:

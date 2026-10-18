@@ -11,8 +11,9 @@ evidence-linked recommendations.
   Linux containers and Docker Compose. Install the version for your processor
   (Intel/AMD or Apple silicon).
 - Git and the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install).
-- Access to the `ms2-run` GCP project, the enabled Vertex model service, and
-  permission to invoke the model and embedding APIs. Requests can incur charges.
+- Your **own** GCP project with billing, Vertex AI API, and the selected Model
+  Garden API service enabled. Your account needs permission to invoke the
+  model and embedding APIs. Requests are charged to your project.
 - Internet access for the first Docker build and for Vertex API calls.
 
 The Docker path does **not** require host Python, Node.js, uv, or Tesseract.
@@ -28,20 +29,16 @@ Run these commands in PowerShell on Windows or Terminal on macOS:
 ```sh
 git clone --branch integrated https://github.com/ShuC802/careergraph.git
 cd careergraph
-gcloud auth login
-gcloud config set project ms2-run
-gcloud auth application-default login
-gcloud auth application-default set-quota-project ms2-run
 ```
 
-The repository is private, so GitHub may ask you to sign in. The `gcloud`
-login and Application Default Credentials (ADC) login are separate. The project
-must have Agent Platform API and the selected Model Garden API service enabled;
-see [GCP setup](docs/GCP_SETUP.md) for access details.
+The repository is private, so GitHub may ask you to sign in. Each developer
+uses their own GCP project. Create and configure yours with [GCP setup](docs/GCP_SETUP.md)
+before continuing. Never use another team member's project ID for a local run.
 
 ### 2. Configure your local terminal
 
-The only required `.env` value for this Compose setup is the GCP project ID.
+Replace `YOUR_PROJECT_ID` below with **your own project ID** (not its display
+name). The only required `.env` value for this Compose setup is that project ID.
 The Compose defaults use `openai/gpt-oss-120b-maas` for resume extraction and
 matching, and the code uses `gemini-embedding-001` for resume retrieval. If the
 team changes models, set `RESUME_MODEL` and `OPENAI_MODEL` in `.env` accordingly.
@@ -49,16 +46,32 @@ team changes models, set `RESUME_MODEL` and `OPENAI_MODEL` in `.env` accordingly
 **Windows PowerShell:**
 
 ```powershell
-Set-Content -Path .env -Value 'GCP_PROJECT_ID=ms2-run'
+$projectId = 'YOUR_PROJECT_ID'
+gcloud auth login
+gcloud config set project $projectId
+gcloud auth application-default login
+gcloud auth application-default set-quota-project $projectId
+Set-Content -Path .env -Value "GCP_PROJECT_ID=$projectId"
 $env:GOOGLE_APPLICATION_CREDENTIALS_FILE = "$env:APPDATA/gcloud/application_default_credentials.json"
 ```
 
 **macOS Terminal (zsh/bash):**
 
 ```sh
-printf 'GCP_PROJECT_ID=ms2-run\n' > .env
+PROJECT_ID='YOUR_PROJECT_ID'
+gcloud auth login
+gcloud config set project "$PROJECT_ID"
+gcloud auth application-default login
+gcloud auth application-default set-quota-project "$PROJECT_ID"
+printf 'GCP_PROJECT_ID=%s\n' "$PROJECT_ID" > .env
 export GOOGLE_APPLICATION_CREDENTIALS_FILE="$HOME/.config/gcloud/application_default_credentials.json"
 ```
+
+`gcloud auth login` and Application Default Credentials (ADC) login are
+separate. This code uses **your ADC login to obtain short-lived Google access
+tokens** for both Vertex MaaS and embeddings. It does not use a static API key,
+even though the OpenAI-compatible client calls its token argument `api_key`.
+An OpenAI API key cannot replace the Google credential for this pipeline.
 
 The environment variable points Compose to your own ADC file and must be set
 again in a new terminal session. `compose.local.yaml` mounts that file read-only
