@@ -102,9 +102,19 @@ def test_skill_supported_by_bullet():
 
 
 def test_skill_found_in_text_when_extractor_missed_it():
-    r = resume(evidence=[bullet("E1.1", "E1", "Built pipelines in PySpark on Databricks.")])
-    out = match_skill(req(skills=["Spark"]), SkillIndex(r, NORM), years_none)
-    assert out.status == "supported"          # pyspark -> spark in the alias table
+    r = resume(evidence=[bullet("E1.1", "E1", "Trained models with sklearn.")])
+    out = match_skill(req(skills=["scikit-learn"]), SkillIndex(r, NORM), years_none)
+    assert (out.status, out.evidence_ids, out.evidence_type) == ("supported", ["E1.1"], "bullet")
+
+
+@pytest.mark.parametrize("skills", [[], ["PySpark"]])
+def test_pyspark_matches_itself_but_is_not_a_spark_alias(skills):
+    r = resume(evidence=[bullet("E1.1", "E1", "Built pipelines in PySpark on Databricks.", skills)])
+    idx = SkillIndex(r, NORM)
+    out = match_skill(req(skills=["PySpark"]), idx, years_none)
+    assert (out.status, out.evidence_ids, out.evidence_type) == ("supported", ["E1.1"], "bullet")
+    out = match_skill(req(skills=["Spark"]), idx, years_none)
+    assert (out.status, out.evidence_ids, out.evidence_type) == ("insufficient", [], "none")
 
 
 def test_short_alias_not_searched_in_text():

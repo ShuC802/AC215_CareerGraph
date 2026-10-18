@@ -1,6 +1,7 @@
 {
   "_about": "Hand-checked results for the CODE-routed requirements (alias + rules), resume x labeled job, as of 2026-10-15. LLM-routed requirements are not listed: they are reviewed by hand after a live run. A value is a status, or {status, evidence_ids}.",
   "_as_of": "2026-10-15",
+  "_alias_policy": "aliases-v0.5-conservative: PySpark is distinct from Spark; related libraries are not spelling aliases.",
   "01_wrapped_bullets": {
     "stripe_data_analyst": {
       "R1": "not_met",
@@ -150,10 +151,8 @@
     "stripe_ds_payments": {
       "R1": "not_met",
       "R13": {
-        "status": "supported",
-        "evidence_ids": [
-          "E1.3"
-        ]
+        "status": "insufficient",
+        "evidence_ids": []
       }
     }
   },

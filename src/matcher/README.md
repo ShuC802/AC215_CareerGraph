@@ -21,6 +21,9 @@ Each requirement gets a status, reason, and resume evidence where applicable.
 - Depth (e.g. “expert”) requires quantified job/internship use or 2+ years of full-time use. Otherwise: `partial`. Projects do not prove depth.
 - “N+ years of X” counts only full-time/contract roles with bullets using X.
 - For “Python or R,” the best match wins.
+- Alias matching follows `aliases-v0.5-conservative`: “Apache Spark” matches
+  “Spark”; “PySpark” matches itself but is not treated as a spelling alias for
+  “Spark.” Related-tool inference would require a separate matching policy.
 
 **Eligibility**
 
@@ -50,8 +53,8 @@ Rank by action → eligibility → required coverage → preferred coverage. Cov
 
 ```bash
 cd src/matcher
-uv run --extra dev pytest -q     # legacy checks; review expected alias outcomes for v2
-uv run run_fixtures.py --offline  # 13 resumes × 5 labeled jobs, old expectations
+uv run --extra dev pytest -q
+uv run run_fixtures.py --offline  # 13 resumes × 5 labeled jobs, conservative alias expectations
 
 # Live: configure ../../.env from ../../.env.example
 # or set OPENAI_BASE_URL / OPENAI_MODEL; authenticate with gcloud ADC
