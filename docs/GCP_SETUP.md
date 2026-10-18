@@ -26,11 +26,12 @@ managed alternative is `gpt-oss-120b-maas` (`global`); another low-cost
 alternative is `gemma-4-26b-a4b-it-maas` (`global`). Confirm the enabled model
 and its region in Model Garden before filling the `.env` file.
 
-## Local Windows development
+## Local Windows and macOS development
 
-Install the Google Cloud CLI, then in PowerShell:
+Install the Google Cloud CLI, then run these commands in PowerShell (Windows)
+or Terminal (macOS):
 
-```powershell
+```sh
 gcloud init
 gcloud config set project YOUR_PROJECT_ID
 gcloud services enable aiplatform.googleapis.com --project YOUR_PROJECT_ID

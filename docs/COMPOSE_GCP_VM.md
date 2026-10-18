@@ -26,24 +26,10 @@ copy the local `.env` or local ADC JSON onto the VM.
 
 ## Local Docker Desktop run
 
-From the repository root, create an untracked `.env` containing at least
-`GCP_PROJECT_ID=ms2-run`. The model defaults are `openai/gpt-oss-120b-maas` for
-both resume extraction and matching; override `RESUME_MODEL` or `OPENAI_MODEL`
-in `.env` only when deliberately changing models. The local override mounts the
-existing ADC credential file read-only. In PowerShell:
-
-```powershell
-gcloud auth application-default login
-gcloud auth application-default set-quota-project ms2-run
-$env:GOOGLE_APPLICATION_CREDENTIALS_FILE = "$env:APPDATA/gcloud/application_default_credentials.json"
-docker compose -f compose.yaml -f compose.local.yaml up -d --build
-```
-
-Open `http://127.0.0.1:8080`. To inspect service output, run
-`docker compose -f compose.yaml -f compose.local.yaml logs -f api`. Shut it down
-with `docker compose -f compose.yaml -f compose.local.yaml down`; omit `-v` so
-saved runs are retained. The existing non-Docker VS Code flow on ports 5173 and
-8000 remains available.
+The repository [README](../README.md) has the complete Windows and macOS setup
+and one-command local run. Use both `compose.yaml` and `compose.local.yaml`
+locally. The override mounts the OS-specific ADC file read-only. Use only
+`compose.yaml` on a GCP VM with an attached service account.
 
 ## Proposed VM deployment sequence (not yet provisioned)
 

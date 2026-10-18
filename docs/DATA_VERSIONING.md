@@ -51,6 +51,8 @@ When a new batch is introduced, update this table or record the new snapshot
 ID in the run instructions. Resume files and request preferences are separate
 user inputs, not job-data snapshots.
 
-This does not yet create a retrieval index or wire SQLite into the matcher.
-The matcher still reads the snapshot JSON and parser JSONL, so those artifacts
-remain the explicit hand-off for now.
+The interactive API also reads `data/processed/job_embeddings.jsonl`, a fixed
+index of 239 vectors keyed by job and snapshot ID. Its retrieval step refuses
+stale vectors when the job or parsed-JD inputs change. SQLite is still a
+versioned handoff snapshot rather than the API's live read path: the matcher
+reads `job.json` and `jd_requirements.jsonl` for the selected jobs.
