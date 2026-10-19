@@ -128,8 +128,9 @@ the job snapshot changes; it does not parse all JDs on each upload.
 `data/processed/job_embeddings.jsonl` are prepared inputs to the online flow.
 `data/processed/careergraph.sqlite` is a versioned handoff snapshot; the demo
 API currently reads the JSON/JSONL files. New jobs require updated parses and
-vectors before rebuilding the API image. The current code compares against
-saved job vectors in memory; it does not run a vector database.
+vectors before rebuilding the API image. The default setup compares against
+saved job vectors in memory. The optional [RAG setup](src/retrieval/README.md#chunk-context-with-pgvector)
+preserves that shortlist and adds source-passage retrieval from pgvector before matching.
 
 `schemas/` defines shared data contracts. **`shared/` is required at runtime:**
 it contains the Vertex/LLM client and matching-time alias lookup; its SQLite
@@ -156,8 +157,11 @@ matching. User role and level selections are an independent request input.
   with OS-specific ADC paths.
 
 The API uses one queued background worker. A first-time run can still take
-minutes, and the demo has no application-level user accounts. The VM/Cloud Run
-deployment and a vector database are not part of this local Compose setup.
+minutes, and the demo has no application-level user accounts. VM/Cloud Run
+deployment is not part of this local Compose setup. To enable pgvector on this
+branch, follow the retrieval README's preparation step and add `compose.rag.yaml`
+to the existing Compose commands. Preparation embeds source chunks through your
+own GCP project, then reuses them. Existing job embeddings and ranking are preserved.
 
 Milestone 2 screenshots and evidence from a completed request are in
 [deliverables](deliverables/README.md).

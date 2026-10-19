@@ -19,6 +19,20 @@ jobs:
     name: Offline tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      pgvector:
+        image: pgvector/pgvector:0.8.2-pg17
+        env:
+          POSTGRES_DB: careergraph
+          POSTGRES_USER: careergraph
+          POSTGRES_PASSWORD: careergraph
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U careergraph -d careergraph"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      RETRIEVAL_TEST_DATABASE_URL: postgresql://careergraph:careergraph@127.0.0.1:5432/careergraph
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

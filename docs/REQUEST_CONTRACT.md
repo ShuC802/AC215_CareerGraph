@@ -20,6 +20,14 @@ The API validates file type and size, then calls the resume reader/extractor. Th
 
 ## Backend handoffs
 
+With the optional `compose.rag.yaml` setup, the existing candidate IDs/order are
+unchanged. pgvector uses the same resume query vector to retrieve up to two
+original-JD chunks for each candidate. A separate `context.json` accompanies
+the complete parsed JDs into the matcher; source offsets, hashes, and job IDs
+are validated before the judge sees that context. Retrieved employer text never
+counts as resume evidence. Saved runs are reused only within the same retrieval
+mode, so an earlier job-only result cannot bypass the new context stage.
+
 ```text
 request resume_file ──> ResumeProfile (education, experience, evidence, raw skills)
 request role_families + levels ──> Preferences object ──> job.json hard filter

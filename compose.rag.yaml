@@ -1,0 +1,27 @@
+# Add after compose.yaml and (on Docker Desktop) compose.local.yaml.
+# The existing job shortlist is unchanged; pgvector supplies source context afterward.
+services:
+  api:
+    environment:
+      RETRIEVAL_DATABASE_URL: postgresql://careergraph:careergraph@pgvector:5432/careergraph
+    depends_on:
+      pgvector:
+        condition: service_healthy
+
+  pgvector:
+    image: pgvector/pgvector:0.8.2-pg17
+    environment:
+      POSTGRES_DB: careergraph
+      POSTGRES_USER: careergraph
+      POSTGRES_PASSWORD: careergraph
+    volumes:
+      - rag-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U careergraph -d careergraph"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  rag-data:

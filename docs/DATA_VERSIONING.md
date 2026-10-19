@@ -56,3 +56,11 @@ index of 239 vectors keyed by job and snapshot ID. Its retrieval step refuses
 stale vectors when the job or parsed-JD inputs change. SQLite is still a
 versioned handoff snapshot rather than the API's live read path: the matcher
 reads `job.json` and `jd_requirements.jsonl` for the selected jobs.
+
+With `compose.rag.yaml`, the separate `careergraph_jd_chunks` pgvector table
+stores original-JD chunks for the same snapshot. Rows retain source hash and
+offsets, embedding title, Gemini model/region/dimensions, and chunk version
+`jd-chunks-1500-overlap-200-gemini-v1`. `prepare-rag` reuses exact matching rows
+and replaces a changed job atomically after its new embeddings succeed. The
+named `rag-data` volume preserves the index. Requests reject missing, incomplete,
+or stale chunks. The original `job_embeddings.jsonl` remains unchanged.

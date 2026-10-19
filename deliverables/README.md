@@ -38,4 +38,8 @@ The [one-page run example](run-example.md) connects the input choices, retrieval
 | Retrieval-assisted matching | [Retrieval module](../src/retrieval/retrieve.py), [request contract](../docs/REQUEST_CONTRACT.md), [one completed request](run-example.md) |
 | Working app skeleton | [App-flow screenshot](app-flow.jpg), [frontend](../src/frontend-app/), [FastAPI gateway](../src/api-service/app.py) |
 
-The current code does not implement chunk-level vector-DB integration. JD parsing and job-vector preparation run when the saved job snapshot changes; the interactive Compose app consumes those prepared files. These are scope limitations to explain in the presentation, not completed RAG deliverables.
+The archived October 18 run above predates chunk-level vector-DB integration.
+The `rag` branch adds an optional pgvector source-context stage while preserving
+the original job shortlist; see the [RAG setup](../src/retrieval/README.md#chunk-context-with-pgvector).
+Its real-database tests use deterministic vectors and are not live Gemini
+demonstration evidence. Keep that distinction when presenting these older files.

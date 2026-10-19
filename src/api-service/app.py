@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src" / "retrieval"))
-from retrieve import JDS, JOBS, load_catalog, shortlist  # noqa: E402
+from retrieve import JDS, JOBS, RERANK_VERSION, load_catalog, shortlist  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
 from recommender import build_report  # noqa: E402
 
@@ -128,6 +128,13 @@ def preliminary(retrieval: dict) -> dict:
             "candidate_count": len(cards), "showing": min(8, len(cards)), "jobs": cards[:8]}
 
 
+def retrieval_mode() -> str:
+    if os.environ.get("RETRIEVAL_DATABASE_URL"):
+        from chunk_store import VERSION
+        return f"{RERANK_VERSION}+{VERSION}"
+    return RERANK_VERSION
+
+
 def saved_run(content: bytes, preferences: dict) -> str | None:
     """Replay an exact completed local request when the job snapshot is still current."""
     if not RUNS.exists():
@@ -140,7 +147,10 @@ def saved_run(content: bytes, preferences: dict) -> str | None:
         try:
             status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
             prior = json.loads((folder / "preferences.json").read_text(encoding="utf-8"))
+            mode_file = folder / "retrieval_mode.json"
+            mode = json.loads(mode_file.read_text(encoding="utf-8"))["mode"] if mode_file.exists() else RERANK_VERSION
             if status["status"] != "complete" or prior != preferences \
+                    or mode != retrieval_mode() \
                     or (folder / "report.json").stat().st_mtime < catalog_time:
                 continue
             resume_file = next(folder.glob("resume.*"))
@@ -206,11 +216,16 @@ def process(folder: Path, input_name: str, preferences: dict) -> None:
         state(folder, "running", "matching", pool_count=retrieval["pool_count"],
               candidate_count=len(chosen))
         matches = folder / "matches"
-        command(folder, "matching", [str(REPO / "src" / "matcher" / "match.py"),
-                                     "--resume", str(profile_dir / "resume_profile.json"),
-                                     "--preferences", str(folder / "preferences.json"),
-                                     "--jobs", str(JOBS), "--jd", str(shortlist_path),
-                                     "--out", str(matches), "--workers", "2"])
+        match_args = [str(REPO / "src" / "matcher" / "match.py"),
+                      "--resume", str(profile_dir / "resume_profile.json"),
+                      "--preferences", str(folder / "preferences.json"),
+                      "--jobs", str(JOBS), "--jd", str(shortlist_path),
+                      "--out", str(matches), "--workers", "2"]
+        if "context" in retrieval:
+            context_path = folder / "context.json"
+            write_json(context_path, retrieval["context"])
+            match_args += ["--context", str(context_path)]
+        command(folder, "matching", match_args)
 
         state(folder, "running", "recommendation", pool_count=retrieval["pool_count"],
               candidate_count=len(chosen))
@@ -267,6 +282,7 @@ async def start(resume_file: UploadFile | None = File(None),
     input_name = "resume" + suffix
     (folder / input_name).write_bytes(content)
     write_json(folder / "preferences.json", preferences)
+    write_json(folder / "retrieval_mode.json", {"mode": retrieval_mode()})
     state(folder, "queued", "queued")
     POOL.submit(process, folder, input_name, preferences)
     return {"run_id": run_id, "status": "queued"}

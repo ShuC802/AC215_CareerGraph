@@ -15,6 +15,7 @@ import app as api  # noqa: E402
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
+    monkeypatch.delenv("RETRIEVAL_DATABASE_URL", raising=False)
     monkeypatch.setattr(api, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(api, "POOL", Mock())
     with TestClient(api.app) as test_client:
@@ -63,7 +64,8 @@ def test_result_changes_from_preliminary_to_complete(client, monkeypatch):
     assert client.get("/runs/not-a-run-id").status_code == 404
 
 
-def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_path):
+@pytest.mark.parametrize("rag", [False, True])
+def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_path, rag):
     run_id = "b" * 32
     folder = api.RUNS / run_id
     folder.mkdir(parents=True)
@@ -71,11 +73,14 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
     preferences = {"role_families": ["DS"], "levels": ["new_grad"]}
     api.write_json(folder / "preferences.json", preferences)
     jd_path = tmp_path / "jds.jsonl"
+    requirements = [{"id": "R1", "source_quote": "Python"}, {"id": "R2", "source_quote": "SQL"}]
     jd_path.write_text(json.dumps({"job_id": "job-1", "snapshot_id": "s1",
-                                   "requirements": []}) + "\n", encoding="utf-8")
+                                   "requirements": requirements}) + "\n", encoding="utf-8")
     monkeypatch.setattr(api, "JDS", jd_path)
-    monkeypatch.setattr(api, "shortlist", lambda profile, selected: {
-        "job_ids": ["job-1"], "pool_count": 1, "groups": [], "embedding": {}})
+    retrieval = {"job_ids": ["job-1"], "pool_count": 1, "groups": [], "embedding": {}}
+    if rag:
+        retrieval["context"] = {"chunks": [{"job_id": "job-1", "text": "Python"}]}
+    monkeypatch.setattr(api, "shortlist", lambda profile, selected: retrieval)
     monkeypatch.setattr(api, "preliminary", lambda retrieval: {
         "phase": "preliminary", "candidate_count": 1, "jobs": []})
     monkeypatch.setattr(api, "view", lambda report: {
@@ -87,6 +92,12 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
         if stage == "resume_parsing":
             api.write_json(run_folder / "profile" / "resume_profile.json",
                            {"resume_id": run_id, "evidence": [{"source_text": "Python"}]})
+        elif stage == "matching":
+            assert ("--context" in args) == rag
+            if rag:
+                context_path = Path(args[args.index("--context") + 1])
+                assert json.loads(context_path.read_text()) == retrieval["context"]
+            assert json.loads((run_folder / "shortlist.jsonl").read_text())["requirements"] == requirements
         elif stage == "recommendation":
             api.write_json(run_folder / "report.json", {"jobs": [{"job_id": "job-1"}]})
 
@@ -98,3 +109,20 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
     assert json.loads((folder / "shortlist.jsonl").read_text())["job_id"] == "job-1"
     assert client.get(f"/runs/{run_id}").json()["status"] == "complete"
     assert client.get(f"/runs/{run_id}/result").json()["jobs"] == [{"job_id": "job-1"}]
+
+
+def test_saved_run_does_not_replay_between_baseline_and_rag(client, monkeypatch):
+    preferences = {"role_families": ["DS"], "levels": ["new_grad"]}
+    folder = api.RUNS / ("c" * 32)
+    folder.mkdir(parents=True)
+    (folder / "resume.txt").write_bytes(b"synthetic")
+    api.write_json(folder / "preferences.json", preferences)
+    api.write_json(folder / "report.json", {"jobs": []})
+    api.state(folder, "complete", "complete")
+    assert api.saved_run(b"synthetic", preferences) == folder.name
+    monkeypatch.setenv("RETRIEVAL_DATABASE_URL", "postgresql://test")
+    assert api.saved_run(b"synthetic", preferences) is None
+    api.write_json(folder / "retrieval_mode.json", {"mode": api.retrieval_mode()})
+    assert api.saved_run(b"synthetic", preferences) == folder.name
+    monkeypatch.delenv("RETRIEVAL_DATABASE_URL")
+    assert api.saved_run(b"synthetic", preferences) is None

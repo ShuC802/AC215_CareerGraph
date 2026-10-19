@@ -12,6 +12,7 @@ import retrieve as retrieval  # noqa: E402
 
 @pytest.fixture
 def catalog(monkeypatch):
+    monkeypatch.delenv("RETRIEVAL_DATABASE_URL", raising=False)
     jobs = [
         {"job_id": "ds-python", "snapshot_id": "s1", "title": "Data Scientist Python",
          "role_family": "DS", "level": "new_grad"},
@@ -52,3 +53,41 @@ def test_shortlist_rejects_stale_job_vector(catalog, monkeypatch):
     with pytest.raises(ValueError, match="Missing or stale job vector"):
         retrieval.shortlist({"evidence": [{"source_text": "Python"}]},
                             {"role_families": ["DS"], "levels": ["new_grad"]})
+
+
+def test_chunk_context_preserves_ranking_and_reuses_query_vector(catalog, monkeypatch):
+    import chunk_store
+
+    resume = {"evidence": [{"source_text": "Python"}]}
+    preferences = {"role_families": ["DS", "DA"], "levels": ["new_grad"]}
+    baseline = retrieval.shortlist(resume, preferences)
+    calls = []
+    monkeypatch.setattr(retrieval, "embed", lambda *args: (
+        calls.append(args) or [1.0, 0.0, 0.0], {"seconds": 0}))
+    context = {"version": chunk_store.VERSION, "chunks": []}
+
+    def retrieve_chunks(url, jobs, job_ids, vector):
+        assert url == "postgresql://test"
+        assert job_ids == baseline["job_ids"]
+        assert vector == [1.0, 0.0, 0.0]
+        return context
+
+    monkeypatch.setattr(chunk_store, "retrieve", retrieve_chunks)
+    result = retrieval.shortlist(resume, preferences, database_url="postgresql://test")
+    assert result.pop("context") == context
+    assert result == baseline
+    assert len(calls) == 1
+    assert calls[0][1] == "RETRIEVAL_QUERY"
+
+
+def test_chunk_index_failure_is_visible(catalog, monkeypatch):
+    import chunk_store
+
+    def stale(*args):
+        raise ValueError("Stale chunk index; run prepare-rag")
+
+    monkeypatch.setattr(chunk_store, "retrieve", stale)
+    with pytest.raises(ValueError, match="Stale chunk index"):
+        retrieval.shortlist({"evidence": [{"source_text": "Python"}]},
+                            {"role_families": ["DS"], "levels": ["new_grad"]},
+                            database_url="postgresql://test")
