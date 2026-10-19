@@ -5,6 +5,12 @@ fixed snapshot of 239 early-career DA, DS, MLE, and DE jobs. The demo shows
 retrieved candidates while detailed matching runs, then displays up to eight
 evidence-linked recommendations.
 
+**Milestone 2:** start with the [submission index](deliverables/SUBMISSION.md).
+The [MS2 run guide](docs/RUN_MS2.md) starts the complete pgvector demo with one
+command after GCP authentication: `sh scripts/run_ms2.sh`. Review the
+[synthetic retrieval evidence](deliverables/rag-demo/README.md) without cloud
+access. The instructions below also preserve the original job-only demo.
+
 ## Requirements
 
 - Windows or macOS with [Docker Desktop](https://docs.docker.com/desktop/) running
@@ -20,14 +26,14 @@ The Docker path does **not** require host Python, Node.js, uv, or Tesseract.
 Docker installs the Python dependencies and OCR engine in the API image. Do not
 place an OpenAI API key or a Google service-account key in the repository.
 
-## Run locally with Docker Compose
+## Run the original job-only demo with Docker Compose
 
 ### 1. Clone and authenticate (Windows and macOS)
 
 Run these commands in PowerShell on Windows or Terminal on macOS:
 
 ```sh
-git clone --branch integrated https://github.com/ShuC802/careergraph.git
+git clone --branch milestone2 https://github.com/ShuC802/careergraph.git
 cd careergraph
 ```
 
@@ -144,7 +150,7 @@ The two original alias candidates remain in `data/alias-candidates/`.
 Extraction keeps raw skills and source quotes; alias lookup occurs during
 matching. User role and level selections are an independent request input.
 
-## What this integrated branch implements
+## What this submission implements
 
 - Connected resume upload, role/level selection, progressive match display,
   and saved-run replay in a React + FastAPI demo.
@@ -159,8 +165,8 @@ matching. User role and level selections are an independent request input.
 The API uses one queued background worker. A first-time run can still take
 minutes, and the demo has no application-level user accounts. VM/Cloud Run
 deployment is not part of this local Compose setup. To enable pgvector on this
-branch, follow the retrieval README's preparation step and add `compose.rag.yaml`
-to the existing Compose commands. Preparation embeds source chunks through your
+branch, use the [one-command MS2 run guide](docs/RUN_MS2.md).
+Preparation embeds source chunks through your
 own GCP project, then reuses them. Existing job embeddings and ranking are preserved.
 
 Milestone 2 screenshots and evidence from a completed request are in
@@ -169,8 +175,8 @@ Milestone 2 screenshots and evidence from a completed request are in
 ## Continuous integration
 
 [GitHub Actions](.github/workflows/ci.yml) runs on pull requests targeting
-`main` or `integrated`, pushes to those branches, and manual runs. It checks
-the four offline test suites with Python 3.12 and locked dependencies, and
+`main`, `integrated`, `rag`, or `milestone2`, pushes to those branches, and manual runs. It checks
+the five offline test suites with Python 3.12 and locked dependencies, and
 independently builds both Docker images and checks the frontend and API proxy.
 Any failing test fails CI; every suite still runs so its result is visible.
 
@@ -189,7 +195,7 @@ To run the same offline tests locally from the repository root with `uv`:
 ```sh
 uv sync --locked --project src/api-service --group dev --python 3.12
 test_status=0
-for suite in api-service resume-extractor matcher recommender; do
+for suite in api-service resume-extractor jd-parser matcher recommender; do
   uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
 done
 (exit "$test_status")

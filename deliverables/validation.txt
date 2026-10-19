@@ -1,0 +1,33 @@
+Submission validation, 2026-10-19 UTC
+
+[api-service]
+...............................................                          [100%]
+47 passed in 1.64s
+
+[resume-extractor]
+.....................                                                    [100%]
+21 passed in 0.05s
+
+[jd-parser]
+.......                                                                  [100%]
+7 passed in 0.08s
+
+[matcher]
+........................................................................ [ 79%]
+...................                                                      [100%]
+91 passed in 0.09s
+
+[recommender]
+...............                                                          [100%]
+15 passed in 0.08s
+
+
+jd_requirements.jsonl: SHA-256 matches refresh manifest
+job_embeddings.jsonl: SHA-256 matches refresh manifest
+careergraph.sqlite: SHA-256 matches refresh manifest
+raw source: SHA-256 matches refresh manifest
+startup shell syntax: valid
+git diff whitespace check: passed
+startup regression rerun after proxy fix: 2 passed
+
+181 tests passed; none skipped. Real pgvector tests used an isolated schema per test on local PostgreSQL17 + pgvector0.8.2.

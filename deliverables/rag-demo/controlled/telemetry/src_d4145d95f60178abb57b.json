@@ -1,0 +1,14 @@
+[
+  {
+    "call_index": 1,
+    "prompt_sha256": "e12146feef92d68e676b3678f39d63878439b5fb7e7813f5f650ec797b5f4ac5",
+    "wall_seconds": 156.413,
+    "retries": 0,
+    "empty_response_retries": 0,
+    "cache_hit": false,
+    "request_seconds": 155.898,
+    "prompt_tokens": 2196,
+    "completion_tokens": 2342,
+    "finish_reason": "stop"
+  }
+]

@@ -1,0 +1,161 @@
+{
+  "resume_id": "f9d1057bcb4d4225a626c675d33ca202",
+  "job_id": "src:3fb2cfad126157906f7d",
+  "snapshot_id": "snap_2026-10-14",
+  "matcher_version": "matcher-v0.3+judge-prompt-v0.2+aliases-v0.5-conservative+judge-context-v1",
+  "results": [
+    {
+      "requirement_id": "R1",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Built a novel RAG prototype with LangChain, showing initiative on unprecedented solutions."
+    },
+    {
+      "requirement_id": "R2",
+      "priority": "required",
+      "method": "llm",
+      "status": "uncertain",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Resume does not explicitly demonstrate a rigorous thinking mindset."
+    },
+    {
+      "requirement_id": "R3",
+      "priority": "required",
+      "method": "llm",
+      "status": "uncertain",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Adaptability and bold action are not directly evidenced in the resume."
+    },
+    {
+      "requirement_id": "R4",
+      "priority": "eligibility",
+      "method": "rule",
+      "status": "unknown",
+      "evidence_ids": [
+        "ED1"
+      ],
+      "evidence_type": "record",
+      "reason": "Your degree ED1 ends this year, so you may no longer be enrolled when the job starts."
+    },
+    {
+      "requirement_id": "R5",
+      "priority": "required",
+      "method": "alias",
+      "status": "partial",
+      "evidence_ids": [],
+      "evidence_type": "listed_only",
+      "reason": "SQL appears only in the skills section; no bullet shows it being used."
+    },
+    {
+      "requirement_id": "R6",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Used AI tools (LangChain, OpenAI embeddings) to accelerate development."
+    },
+    {
+      "requirement_id": "R7",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.4"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Presented results to product leadership and wrote experiment readouts, showing cross‑team communication."
+    },
+    {
+      "requirement_id": "R8",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.3"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Wrote feature pipelines in PySpark on Databricks, indicating pipeline development experience."
+    },
+    {
+      "requirement_id": "R9",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "No resume item mentions receiving or acting on feedback from mentors or peers."
+    },
+    {
+      "requirement_id": "R10",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Learned and applied new systems (LangChain, FAISS) independently for a RAG prototype."
+    }
+  ],
+  "summary": {
+    "eligibility": "unknown",
+    "required_supported": 3,
+    "required_assessed": 6,
+    "preferred_supported": 2,
+    "preferred_assessed": 3,
+    "unresolved_requirements": [
+      "R4"
+    ]
+  },
+  "recommendation": {
+    "action": "needs_review",
+    "notes": [
+      {
+        "type": "review",
+        "text": "Please confirm: Your degree ED1 ends this year, so you may no longer be enrolled when the job starts.",
+        "cites": [
+          "R4",
+          "ED1"
+        ]
+      },
+      {
+        "type": "review",
+        "text": "Could not decide: \"Rigorous thinker: You appreciate that things worth doing are rarely simple. You enjoy wor…\". Resume does not explicitly demonstrate a rigorous thinking mindset.",
+        "cites": [
+          "R2"
+        ]
+      },
+      {
+        "type": "review",
+        "text": "Could not decide: \"Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At Stri…\". Adaptability and bold action are not directly evidenced in the resume.",
+        "cites": [
+          "R3"
+        ]
+      },
+      {
+        "type": "reframe",
+        "text": "SQL appears only in the skills section; no bullet shows it being used. Add a bullet showing how you used it (\"Experience with SQL\").",
+        "cites": [
+          "R5"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Nice to have: \"Demonstrated ability to evaluate and receive feedback from mentors, peers, and stakeholde…\"",
+        "cites": [
+          "R9"
+        ]
+      }
+    ]
+  }
+}

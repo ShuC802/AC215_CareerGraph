@@ -84,6 +84,29 @@ Validation checks the schema, requirement coverage, citations, priorities, and e
 | 5 hand-labeled jobs; also JD-parser gold data | `data/labels/jd_requirements/` |
 | 78 checked code statuses, as of 2026-10-15 | `tests/expectations.json` |
 
+### Compare matching with and without retrieved context
+
+`eval_rag.py` runs the seven labeled resume/job pairs in both modes against the
+same 54 reference judgments. It keeps the original hand-labeled requirements,
+model, and date fixed, retrieves real source chunks from the prepared pgvector
+index, and alternates which mode runs first. These historical requirement IDs
+differ from the current parser output: this measures context's effect on the
+judge, not production-parser accuracy or shortlist recall.
+
+From the repository root, after completing the [RAG setup](../retrieval/README.md#chunk-context-with-pgvector):
+
+```sh
+docker compose -f compose.yaml -f compose.local.yaml -f compose.rag.yaml run --build --rm -v ./data/labels:/app/data/labels:ro api python src/matcher/eval_rag.py --out /app/runtime/rag-eval --workers 2
+```
+
+Use a new output directory for each run. The evaluator saves its input hashes,
+execution order, retrieved chunks, both sets of matches, call/cache telemetry,
+and `report.json`. Uncached runs make five query-embedding calls and normally
+14 matcher calls; retries can add calls. The report separates exact/acceptable
+agreement, overclaims, other disagreements, and paired changes. The small,
+correlated sample and first-pass labels do not establish general accuracy or
+statistical improvement; one sample per mode also includes model variability.
+
 ## Limits
 
 - No implied skills: “scikit-learn” does not imply “Python.”

@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, integrated]
+    branches: [main, integrated, rag, milestone2]
   push:
-    branches: [main, integrated]
+    branches: [main, integrated, rag, milestone2]
   workflow_dispatch:
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
         run: |
           test_status=0
           # Separate processes avoid collisions between component module names.
-          for suite in api-service resume-extractor matcher recommender; do
+          for suite in api-service resume-extractor jd-parser matcher recommender; do
             uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
           done
           exit "$test_status"

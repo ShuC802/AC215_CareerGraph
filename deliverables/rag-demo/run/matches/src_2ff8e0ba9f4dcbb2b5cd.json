@@ -1,0 +1,167 @@
+{
+  "resume_id": "f9d1057bcb4d4225a626c675d33ca202",
+  "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+  "snapshot_id": "snap_2026-10-14",
+  "matcher_version": "matcher-v0.3+judge-prompt-v0.2+aliases-v0.5-conservative+judge-context-v1",
+  "results": [
+    {
+      "requirement_id": "R1",
+      "priority": "required",
+      "method": "llm",
+      "status": "partial",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Built a novel RAG prototype, but impact and far‑reaching consequences not shown."
+    },
+    {
+      "requirement_id": "R2",
+      "priority": "required",
+      "method": "llm",
+      "status": "partial",
+      "evidence_ids": [
+        "E1.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Developed a forecasting model, yet no explicit claim of tackling never‑done‑before problems."
+    },
+    {
+      "requirement_id": "R3",
+      "priority": "required",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Resume lacks any mention of adaptability or handling obstacles."
+    },
+    {
+      "requirement_id": "R4",
+      "priority": "eligibility",
+      "method": "rule",
+      "status": "unknown",
+      "evidence_ids": [
+        "ED1"
+      ],
+      "evidence_type": "record",
+      "reason": "Your degree ED1 ends this year, so you may no longer be enrolled when the job starts."
+    },
+    {
+      "requirement_id": "R5",
+      "priority": "required",
+      "method": "alias",
+      "status": "partial",
+      "evidence_ids": [],
+      "evidence_type": "listed_only",
+      "reason": "SQL appears only in the skills section; no bullet shows it being used."
+    },
+    {
+      "requirement_id": "R6",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Used AI tool LangChain and OpenAI embeddings to accelerate development."
+    },
+    {
+      "requirement_id": "R7",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.4"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Presented results to product leadership and wrote experiment readouts, showing communication."
+    },
+    {
+      "requirement_id": "R8",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.3"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Wrote feature pipelines in PySpark on Databricks, indicating pipeline development."
+    },
+    {
+      "requirement_id": "R9",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "partial",
+      "evidence_ids": [
+        "E1.4"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Collaboration shown, but no explicit evidence of receiving feedback."
+    },
+    {
+      "requirement_id": "R10",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Learned and applied new systems (LangChain, FAISS, OpenAI) independently."
+    }
+  ],
+  "summary": {
+    "eligibility": "unknown",
+    "required_supported": 2,
+    "required_assessed": 6,
+    "preferred_supported": 2,
+    "preferred_assessed": 3,
+    "unresolved_requirements": [
+      "R4"
+    ]
+  },
+  "recommendation": {
+    "action": "build",
+    "notes": [
+      {
+        "type": "review",
+        "text": "Please confirm: Your degree ED1 ends this year, so you may no longer be enrolled when the job starts.",
+        "cites": [
+          "R4",
+          "ED1"
+        ]
+      },
+      {
+        "type": "reframe",
+        "text": "Partly shown in P2.1 for \"Ambitious builder: You’re energized by building solutions without clear precedent and sol…\": Built a novel RAG prototype, but impact and far‑reaching consequences not shown.",
+        "cites": [
+          "R1",
+          "P2.1"
+        ]
+      },
+      {
+        "type": "reframe",
+        "text": "Partly shown in E1.1 for \"Rigorous thinker: You appreciate that things worth doing are rarely simple. You enjoy wor…\": Developed a forecasting model, yet no explicit claim of tackling never‑done‑before problems.",
+        "cites": [
+          "R2",
+          "E1.1"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Gap: \"Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At Stri…\". Build or add evidence for it.",
+        "cites": [
+          "R3"
+        ]
+      },
+      {
+        "type": "reframe",
+        "text": "SQL appears only in the skills section; no bullet shows it being used. Add a bullet showing how you used it (\"Experience with SQL\").",
+        "cites": [
+          "R5"
+        ]
+      }
+    ]
+  }
+}

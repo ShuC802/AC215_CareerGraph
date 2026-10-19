@@ -1,0 +1,122 @@
+{
+  "evidence_type": "Saved post-refresh retrieval replay and controlled matcher rerun; not a new UI run",
+  "synthetic_resume": true,
+  "profile_source_run_id": "beb30c821f17464f9ea43c0c2b693748",
+  "evaluation_created_at": "2026-10-19T00:58:41.756123+00:00",
+  "as_of": "2026-10-19",
+  "matching_model": "openai/gpt-oss-120b-maas",
+  "temperature": 0,
+  "context_calls": {
+    "fresh": 3,
+    "cached": 0,
+    "retries": 0
+  },
+  "shortlist_requirements": 36,
+  "chunk_source_validation": "All six texts equal the exact start_char:end_char slice in the versioned raw JD; content hashes match.",
+  "query_reconstruction": "src/retrieval/retrieve.py resume_text: education, experience, projects, evidence source_text joined by newline, truncated to 6000 characters; no trailing newline appended.",
+  "query_sha256": "428b00bf50e39c28d97d0870076f6b514ba401f887462e4ab90cd59e6b17cb28",
+  "source_snapshot_sha256": {
+    "data/jobs/job.json": "8ab09beb1a0610396d5b70dc7850f8f53e4903d9f742be3d583b1feccd229ac2",
+    "data/processed/jd_requirements.jsonl": "f04fee8e0330e1108cca590e471c61708ae043c78925ff98a5e2d47ec4a1aeb2",
+    "data/processed/job_embeddings.jsonl": "cdfc397376c1d3eb5393bae0143db724440a2bcf6bc137dc149addfd11475f51",
+    "data/processed/refresh_manifest.json": "63555c3886ba00064cb84ac2e254f650e60c5c99dd2ddece2d259151d0dc2356"
+  },
+  "jobs": [
+    {
+      "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+      "snapshot_id": "snap_2026-10-14",
+      "company": "Stripe",
+      "title": "Data Analyst, Intern",
+      "location": "Toronto",
+      "source": {
+        "ats": "greenhouse",
+        "source_job_id": "8194287",
+        "url": "https://stripe.com/jobs/search?gh_jid=8194287"
+      }
+    },
+    {
+      "job_id": "src:3fb2cfad126157906f7d",
+      "snapshot_id": "snap_2026-10-14",
+      "company": "Stripe",
+      "title": "Data Analyst, Intern",
+      "location": "New York, Seattle, South San Francisco HQ",
+      "source": {
+        "ats": "greenhouse",
+        "source_job_id": "8194291",
+        "url": "https://stripe.com/jobs/search?gh_jid=8194291"
+      }
+    },
+    {
+      "job_id": "src:d4145d95f60178abb57b",
+      "snapshot_id": "snap_2026-10-14",
+      "company": "Astera Labs",
+      "title": "Data Analytics Intern",
+      "location": "San Jose, CA",
+      "source": {
+        "ats": "greenhouse",
+        "source_job_id": "4731995005",
+        "url": "https://job-boards.greenhouse.io/asteraearlycareer2027/jobs/4731995005"
+      }
+    }
+  ],
+  "copied_artifacts": {
+    "resume.txt": {
+      "source": "out/rag-live/beb30c821f17464f9ea43c0c2b693748/resume.txt",
+      "sha256": "a5f9ea31aaa95ba563165a76a1964fcd15803fd9072b1ce3ad774ba34b1ec500"
+    },
+    "resume_profile.json": {
+      "source": "out/rag-live/beb30c821f17464f9ea43c0c2b693748/profile/resume_profile.json",
+      "sha256": "dcd7ca0689626d2ce73a7819833daa86433ac2627a793f02260b7a58316b41ec"
+    },
+    "preferences.json": {
+      "source": "out/rag-live/beb30c821f17464f9ea43c0c2b693748/preferences.json",
+      "sha256": "4463f5be5047c370a03ef56f85cf4e3d0f177d07cc86c912692bc6e0691e6b14"
+    },
+    "retrieval.json": {
+      "source": "out/rag-quality-after-parser/retrieval-after.json",
+      "sha256": "35a2a118b7ab543fa1bce58201b9f4e9021e7bdb4e3fd1c75487d19d348841c4"
+    },
+    "shortlist.json": {
+      "source": "out/rag-quality-after-parser/current/new-shortlist.json",
+      "sha256": "bd6e1ca799f901758b3cedff51ab36a4cdc46fb90058069963031932e87728ea"
+    },
+    "matcher-log.txt": {
+      "source": "out/rag-quality-after-parser/current.log",
+      "sha256": "4d8cb7d813ce96b7290fc936adc92ae0826d1aed94f1c93b1d3be085a21890ef"
+    },
+    "astera-prompt.json": {
+      "source": "out/rag-quality-after-parser/current/prompts/context/src_d4145d95f60178abb57b/1.json",
+      "sha256": "dcb79778a56500d47112b19b5db8a979f1216077c4c1ccf7a4c2ba6aa6389c9e"
+    },
+    "matches/src_2ff8e0ba9f4dcbb2b5cd.json": {
+      "source": "out/rag-quality-after-parser/current/context/src_2ff8e0ba9f4dcbb2b5cd.json",
+      "sha256": "4982c5687a19c402be0d9097761e63549c50556f8963afca92cfd14d23a517aa"
+    },
+    "telemetry/src_2ff8e0ba9f4dcbb2b5cd.json": {
+      "source": "out/rag-quality-after-parser/current/telemetry/context/src_2ff8e0ba9f4dcbb2b5cd.json",
+      "sha256": "dd6b54710b89b82bd7f8ddbc9f9482d9cf4ba80b26d5d2b4685676d121b87756"
+    },
+    "matches/src_3fb2cfad126157906f7d.json": {
+      "source": "out/rag-quality-after-parser/current/context/src_3fb2cfad126157906f7d.json",
+      "sha256": "c1ff12bc05cf8fb399dc7b1407513c192e16251e69460a448955c0f7ce1e0d76"
+    },
+    "telemetry/src_3fb2cfad126157906f7d.json": {
+      "source": "out/rag-quality-after-parser/current/telemetry/context/src_3fb2cfad126157906f7d.json",
+      "sha256": "452c453a64e59660def0a6cffa32094106a57fe5d8553cbfdc3e66e994be241a"
+    },
+    "matches/src_d4145d95f60178abb57b.json": {
+      "source": "out/rag-quality-after-parser/current/context/src_d4145d95f60178abb57b.json",
+      "sha256": "97d631e028f913a168472c3729d23dd9d9d73265c5680f296ce5c4b86d5d4b09"
+    },
+    "telemetry/src_d4145d95f60178abb57b.json": {
+      "source": "out/rag-quality-after-parser/current/telemetry/context/src_d4145d95f60178abb57b.json",
+      "sha256": "a677db806ea626fdd3162dc4bbda97bdb8847ed0a56a90987bcb0b5a7859d5bd"
+    }
+  },
+  "generated_artifacts": {
+    "query.txt": {
+      "method": "Reconstructed from the unchanged parsed synthetic profile; hash validated against saved retrieval.",
+      "sha256": "428b00bf50e39c28d97d0870076f6b514ba401f887462e4ab90cd59e6b17cb28"
+    }
+  }
+}

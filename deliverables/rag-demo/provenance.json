@@ -1,0 +1,27 @@
+{
+  "primary_run_id": "f9d1057bcb4d4225a626c675d33ca202",
+  "primary_run_completed_at": "2026-10-19T01:32:59.949478Z",
+  "screenshots": {
+    "preferences.png": {
+      "source": "out/ms2-submission/preferences.png",
+      "meaning": "Actual browser UI selections before submitting the fictional sample: Data Analyst and Internship.",
+      "sha256": "2dff48a1507c705df3fe763813211ba256fc48109c72f8d6e62e177138d929d6"
+    },
+    "result.png": {
+      "source": "out/ms2-submission/result.png",
+      "meaning": "Browser screenshot replaying the saved completed result for the primary run. The saved-result banner is visible. This screenshot is not evidence of a second fresh matching request.",
+      "sha256": "72e100a293ff2960ac20d68dca0651464b03fe87c66d23a59f7703f52cb0c1b4"
+    }
+  },
+  "startup-log.txt": {
+    "source": "out/ms2-submission/startup.log",
+    "meaning": "Actual successful submission startup output; existing index reused all 1038 chunks and embedded zero new chunks.",
+    "sha256": "66c2c8fcf22c6e7b2a1d003f6157f2dad4a6bf702c190602bf0fc8e6671abcc2"
+  },
+  "runtime-check.json": {
+    "meaning": "Read-only runtime observations captured after the completed primary request; container state, live DB aggregate, API data hashes, and HTTP health response.",
+    "captured_at": "2026-10-19T01:34:15.308008+00:00"
+  },
+  "privacy": "All newly included resume text, profile, outputs, and screenshots use the built-in fictional sample. No credential files or private personal resumes are included.",
+  "checksums": "SHA256SUMS hashes every other file in this evidence bundle."
+}

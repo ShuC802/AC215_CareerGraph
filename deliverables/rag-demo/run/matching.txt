@@ -1,0 +1,12 @@
+Preference filter selected 3 parsed jobs
+calling openai/gpt-oss-120b-maas ... (usually a few seconds; later runs use the cache)
+  getting a Google access token (gcloud application-default credentials) ...
+LLM answered in 36 s, 2196 prompt + 1722 output tokens
+
+rank  job_id                            action        eligibility   required  preferred
+1     src:3fb2cfad126157906f7d          needs_review  unknown            3/6        2/3
+2     src:d4145d95f60178abb57b          needs_review  not_met           6/14        0/0
+3     src:2ff8e0ba9f4dcbb2b5cd          build         unknown            2/6        2/3
+
+3/3 match results passed validation -> /app/runtime/runs/f9d1057bcb4d4225a626c675d33ca202/matches/
+

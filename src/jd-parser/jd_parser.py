@@ -8,7 +8,7 @@ from models import JDRequirements, Job, Requirement
 from clause_router import _GATE, _NO_EXPERIENCE, _YEAR_WORD, route
 
 
-PARSER_VERSION = "jd-parser-v0.7.9-heading-coverage"
+PARSER_VERSION = "jd-parser-v0.7.10-compensation-boundary"
 _UNIVERSAL_POLICY = re.compile(
     r"\b(?:security policies and practices|confidentiality and integrity of the information being accessed|"
     r"periodic mandatory security trainings?|report any suspected information security violation)\b",

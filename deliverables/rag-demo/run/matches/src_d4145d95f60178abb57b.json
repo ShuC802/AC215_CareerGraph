@@ -1,0 +1,267 @@
+{
+  "resume_id": "f9d1057bcb4d4225a626c675d33ca202",
+  "job_id": "src:d4145d95f60178abb57b",
+  "snapshot_id": "snap_2026-10-14",
+  "matcher_version": "matcher-v0.3+judge-prompt-v0.2+aliases-v0.5-conservative+judge-context-v1",
+  "results": [
+    {
+      "requirement_id": "R1",
+      "priority": "eligibility",
+      "method": "rule",
+      "status": "unknown",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "A resume cannot show location."
+    },
+    {
+      "requirement_id": "R2",
+      "priority": "eligibility",
+      "method": "rule",
+      "status": "not_met",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Requires a current bachelor's program; your degrees are finished (as of 2026-10-19)."
+    },
+    {
+      "requirement_id": "R3",
+      "priority": "required",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "No Power BI, Power Query, or DAX mentioned."
+    },
+    {
+      "requirement_id": "R4",
+      "priority": "required",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Resume lacks Excel PivotTables, formulas, charts, or dashboard work."
+    },
+    {
+      "requirement_id": "R5",
+      "priority": "required",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "No Power Automate flows or related automation described."
+    },
+    {
+      "requirement_id": "R6",
+      "priority": "required",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Azure SQL Database usage not referenced."
+    },
+    {
+      "requirement_id": "R7",
+      "priority": "required",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Azure Data Factory experience not shown."
+    },
+    {
+      "requirement_id": "R8",
+      "priority": "required",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Azure Functions work not mentioned."
+    },
+    {
+      "requirement_id": "R9",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.3",
+        "P1.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Built large‑scale pipelines and stored scraped data, showing ETL and database familiarity."
+    },
+    {
+      "requirement_id": "R10",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E3.2",
+        "E1.3"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Handled missing‑data imputation and large‑scale pipelines in fast‑paced internships."
+    },
+    {
+      "requirement_id": "R11",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.1",
+        "P1.2"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Created forecasting model and dashboard to inform business decisions."
+    },
+    {
+      "requirement_id": "R12",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.2",
+        "E3.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Conducted A/B tests and survival analysis, demonstrating strong analytical mindset."
+    },
+    {
+      "requirement_id": "R13",
+      "priority": "required",
+      "method": "llm",
+      "status": "partial",
+      "evidence_ids": [
+        "E1.2",
+        "E1.3"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Shows work with business systems, but no explicit statement of curiosity."
+    },
+    {
+      "requirement_id": "R14",
+      "priority": "required",
+      "method": "llm",
+      "status": "partial",
+      "evidence_ids": [
+        "P1.1",
+        "ED2"
+      ],
+      "evidence_type": "bullet",
+      "reason": "SQL experience present; lacks Excel, Power BI, and Azure platform hands‑on work."
+    },
+    {
+      "requirement_id": "R15",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.3",
+        "E1.2"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Performed both data engineering pipelines and analytics experiments."
+    },
+    {
+      "requirement_id": "R16",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.4",
+        "E1.2"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Presented to product leadership and designed tests with cross‑functional stakeholders."
+    }
+  ],
+  "summary": {
+    "eligibility": "not_met",
+    "required_supported": 6,
+    "required_assessed": 14,
+    "preferred_supported": 0,
+    "preferred_assessed": 0,
+    "unresolved_requirements": [
+      "R1",
+      "R2",
+      "R14"
+    ]
+  },
+  "recommendation": {
+    "action": "needs_review",
+    "notes": [
+      {
+        "type": "review",
+        "text": "Please confirm: A resume cannot show location.",
+        "cites": [
+          "R1"
+        ]
+      },
+      {
+        "type": "review",
+        "text": "Not eligible: Requires a current bachelor's program; your degrees are finished (as of 2026-10-19).",
+        "cites": [
+          "R2"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Gap: \"Familiarity with Power BI, Power Query, and DAX\". Build or add evidence for it.",
+        "cites": [
+          "R3"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Gap: \"Experience using Excel for data analysis, such as PivotTables, formulas, charts, lookups,…\". Build or add evidence for it.",
+        "cites": [
+          "R4"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Gap: \"Power Automate skills, such as flows, connectors, approvals, scheduled and event-based tr…\". Build or add evidence for it.",
+        "cites": [
+          "R5"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Gap: \"Azure SQL Database skills, such as writing queries, working with tables and views, joins,…\". Build or add evidence for it.",
+        "cites": [
+          "R6"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Gap: \"Azure Data Factory skills, such as linked services, datasets, copy activities, pipeline d…\". Build or add evidence for it.",
+        "cites": [
+          "R7"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Gap: \"Azure Functions skills, such as Function Apps, triggers, bindings, service integrations,…\". Build or add evidence for it.",
+        "cites": [
+          "R8"
+        ]
+      },
+      {
+        "type": "reframe",
+        "text": "Partly shown in E1.2, E1.3 for \"curiosity about business systems and data flows\": Shows work with business systems, but no explicit statement of curiosity.",
+        "cites": [
+          "R13",
+          "E1.2",
+          "E1.3"
+        ]
+      },
+      {
+        "type": "reframe",
+        "text": "Partly shown in P1.1, ED2 for \"hands-on experience or coursework in tools such as Excel, Power BI, SQL, and Azure-based…\": SQL experience present; lacks Excel, Power BI, and Azure platform hands‑on work.",
+        "cites": [
+          "R14",
+          "P1.1",
+          "ED2"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "resume_id": "f9d1057bcb4d4225a626c675d33ca202",
+  "recommender_version": "recommender-v0.4+aliases-v0.5-conservative",
+  "jobs": [
+    {
+      "job_id": "src:3fb2cfad126157906f7d",
+      "rank": 1,
+      "action": "needs_review",
+      "eligibility": "unknown",
+      "required_coverage": 0.38,
+      "notes": [
+        {
+          "type": "review",
+          "text": "Please confirm — Your degree ED1 ends this year, so you may no longer be enrolled when the job starts.",
+          "cites": [
+            "R4",
+            "ED1"
+          ]
+        },
+        {
+          "type": "reframe",
+          "text": "Experience with SQL — SQL is only in your skills list → add a bullet that uses it.",
+          "cites": [
+            "R5"
+          ]
+        },
+        {
+          "type": "review",
+          "text": "Rigorous thinker: You appreciate that things worth doing are rarely simple. You… — unclear from your resume: Resume does not explicitly demonstrate a rigorous thinking mindset.",
+          "cites": [
+            "R2"
+          ]
+        },
+        {
+          "type": "review",
+          "text": "Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At… — unclear from your resume: Adaptability and bold action are not directly evidenced in the resume.",
+          "cites": [
+            "R3"
+          ]
+        },
+        {
+          "type": "build",
+          "text": "Demonstrated ability to evaluate and receive feedback from mentors, peers, and stakeholders… (nice to have) — not shown: No resume item mentions receiving or acting on feedback from mentors or peers.",
+          "cites": [
+            "R9"
+          ]
+        }
+      ],
+      "more_notes": 0
+    },
+    {
+      "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+      "rank": 2,
+      "action": "build",
+      "eligibility": "unknown",
+      "required_coverage": 0.5,
+      "notes": [
+        {
+          "type": "review",
+          "text": "Please confirm — Your degree ED1 ends this year, so you may no longer be enrolled when the job starts.",
+          "cites": [
+            "R4",
+            "ED1"
+          ]
+        },
+        {
+          "type": "build",
+          "text": "Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At… — not shown: Resume lacks any mention of adaptability or handling obstacles.",
+          "cites": [
+            "R3"
+          ]
+        },
+        {
+          "type": "reframe",
+          "text": "Ambitious builder: You’re energized by building solutions without clear precedent and solving… — partly shown in P2.1 \"Built a RAG prototype with LangChain, OpenAI embeddings and…\": Built a novel RAG prototype, but impact and far‑reaching consequences not shown.",
+          "cites": [
+            "R1",
+            "P2.1"
+          ]
+        },
+        {
+          "type": "reframe",
+          "text": "Rigorous thinker: You appreciate that things worth doing are rarely simple. You… — partly shown in E1.1 \"Built a demand forecasting model with Prophet and LightGBM,…\": Developed a forecasting model, yet no explicit claim of tackling never‑done‑before problems.",
+          "cites": [
+            "R2",
+            "E1.1"
+          ]
+        },
+        {
+          "type": "reframe",
+          "text": "Experience with SQL — SQL is only in your skills list → add a bullet that uses it.",
+          "cites": [
+            "R5"
+          ]
+        },
+        {
+          "type": "reframe",
+          "text": "Demonstrated ability to evaluate and receive feedback from mentors, peers, and stakeholders… (nice to have) — partly shown in E1.4 \"Presented results to product leadership and wrote experimen…\": Collaboration shown, but no explicit evidence of receiving feedback.",
+          "cites": [
+            "R9",
+            "E1.4"
+          ]
+        }
+      ],
+      "more_notes": 0
+    },
+    {
+      "job_id": "src:d4145d95f60178abb57b",
+      "rank": 3,
+      "action": "needs_review",
+      "eligibility": "not_met",
+      "required_coverage": 0.28,
+      "notes": [
+        {
+          "type": "review",
+          "text": "Not eligible: Requires a current bachelor's program; your degrees are finished (as of 2026-10-19).",
+          "cites": [
+            "R2"
+          ]
+        },
+        {
+          "type": "review",
+          "text": "Please confirm — A resume cannot show location.",
+          "cites": [
+            "R1"
+          ]
+        },
+        {
+          "type": "build",
+          "text": "Familiarity with Power BI, Power Query, and DAX — not shown: No Power BI, Power Query, or DAX mentioned.",
+          "cites": [
+            "R3"
+          ]
+        },
+        {
+          "type": "build",
+          "text": "Experience using Excel for data analysis, such as PivotTables, formulas, charts, lookups,… — not shown: Resume lacks Excel PivotTables, formulas, charts, or dashboard work.",
+          "cites": [
+            "R4"
+          ]
+        },
+        {
+          "type": "build",
+          "text": "Power Automate skills, such as flows, connectors, approvals, scheduled and event-based triggers,… — not shown: No Power Automate flows or related automation described.",
+          "cites": [
+            "R5"
+          ]
+        },
+        {
+          "type": "build",
+          "text": "Azure SQL Database skills, such as writing queries, working with tables and… — not shown: Azure SQL Database usage not referenced.",
+          "cites": [
+            "R6"
+          ]
+        }
+      ],
+      "more_notes": 4
+    }
+  ],
+  "jobs_within_reach": [
+    "src:2ff8e0ba9f4dcbb2b5cd"
+  ],
+  "show_on_resume": [
+    {
+      "skill": "sql",
+      "jobs": [
+        {
+          "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+          "requirement_id": "R5",
+          "priority": "required"
+        }
+      ]
+    }
+  ],
+  "to_build": [
+    {
+      "name": "Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At…",
+      "kind": "capability",
+      "jobs": [
+        {
+          "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+          "requirement_id": "R3",
+          "priority": "required"
+        }
+      ]
+    }
+  ]
+}
