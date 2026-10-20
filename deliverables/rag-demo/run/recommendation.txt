@@ -1,24 +1,12 @@
 
-=== f9d1057bcb4d4225a626c675d33ca202 ===
- 1. src:3fb2cfad126157906f7d     needs_review  eligibility=unknown  required coverage=38%
-      [review] Please confirm — Your degree ED1 ends this year, so you may no longer be enrolled when the job starts.
-      [reframe] Experience with SQL — SQL is only in your skills list → add a bullet that uses it.
-      [review] Rigorous thinker: You appreciate that things worth doing are rarely simple. You… — unclear from your resume: Resume does not explicitly demonstrate a 
-      ... 2 more
- 2. src:2ff8e0ba9f4dcbb2b5cd     build         eligibility=unknown  required coverage=50%
-      [review] Please confirm — Your degree ED1 ends this year, so you may no longer be enrolled when the job starts.
-      [build] Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At… — not shown: Resume lacks any mention of adaptability or handlin
-      [reframe] Ambitious builder: You’re energized by building solutions without clear precedent and solving… — partly shown in P2.1 "Built a RAG prototype with Lang
-      ... 3 more
+=== 8a907ec47ce94af1a3c07b69e81c6155 ===
+ 1. src:2ff8e0ba9f4dcbb2b5cd     needs_review  eligibility=not_met  required coverage=50%
+      [review] Not eligible: The posting requires "graduating in December 2027 or spring/summer 2028", but your M.S. Data Science ends 2026.
+ 2. src:3fb2cfad126157906f7d     needs_review  eligibility=not_met  required coverage=50%
+      [review] Not eligible: The posting requires "graduating in December 2027 or spring/summer 2028", but your M.S. Data Science ends 2026.
  3. src:d4145d95f60178abb57b     needs_review  eligibility=not_met  required coverage=28%
-      [review] Not eligible: Requires a current bachelor's program; your degrees are finished (as of 2026-10-19).
-      [review] Please confirm — A resume cannot show location.
-      [build] Familiarity with Power BI, Power Query, and DAX — not shown: No Power BI, Power Query, or DAX mentioned.
-      ... 7 more
-  Show on your resume (you list it, but no bullet uses it):
-    sql                            required in 1 of 1 jobs within reach
-  To build (no resume line shows it):
-    Adaptable problem solver: You adapt quickly and treat obstac   required in 1 of 1 jobs within reach
+      [review] Not eligible: Requires a current bachelor's program, and you are not enrolled in one (as of 2026-10-20).
+  No job within reach yet (eligible and at least 50% of required work covered); see the notes above.
 
-Report: /app/runtime/runs/f9d1057bcb4d4225a626c675d33ca202/report.json
+Report: /app/runtime/runs/8a907ec47ce94af1a3c07b69e81c6155/report.json
 

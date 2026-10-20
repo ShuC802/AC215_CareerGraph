@@ -1,18 +1,18 @@
 {
-  "captured_at": "2026-10-19T01:34:15.308008+00:00",
+  "captured_at": "2026-10-20T16:50:18.102424+00:00",
   "method": "Read-only docker inspect, PostgreSQL aggregate query, API-container sha256sum, and HTTP health check after submission startup and completed synthetic UI request.",
   "containers": [
     {
       "name": "careergraph-rag-live-api-1",
       "state": "running",
       "health": "healthy",
-      "image_id": "sha256:367ce48cd5a2636b89d46ba13ceefe9b39d10c5df534127710d4a8b60428ea80"
+      "image_id": "sha256:8a560945469b5ffc65c4c7c16bc2a79d818097c84104dc4a380498625ccecefb"
     },
     {
       "name": "careergraph-rag-live-frontend-1",
       "state": "running",
       "health": null,
-      "image_id": "sha256:dc16dd468230b73f355134181578fa509ead8a04bdb12c8ca0bbb07bf6564e94"
+      "image_id": "sha256:af94c8a95c01dce4d59ba48c5583a265076b480acb50853b8021ec8df8724a96"
     },
     {
       "name": "careergraph-rag-live-pgvector-1",

@@ -170,6 +170,27 @@ def test_wrapped_bullet_and_multiline_header():
     assert profile["experience"][0]["end_date"] == "Present"
 
 
+@pytest.mark.parametrize("text,want", [
+    ("A.B. in Government; Second Major in Economics with a Minor in Statistics", "Government; Economics"),
+    ("B.A. in English; Second Major in Economics Aug 2022 - May 2026", "English; Economics"),
+    ("B.S. in Business; Double Major International Relations", "Business"),
+    ("B.A. in Economics, double majoring in Mathematics and Computer Science", "Economics; Mathematics and Computer Science"),
+])
+def test_additional_major_stops_at_minor_date_and_line(text, want):
+    lines = number_lines(text + "\nRelevant Coursework - Statistics, Machine Learning\n")
+    primary = want.split(";")[0]
+    layout = {"education": [{"lines": ["L1"], "degree": "bachelor", "field": primary}],
+              "ignored_lines": [{"line": "L2", "reason": "coursework"}]}
+    assert build_profile(layout, lines, "t", "test", strict=True)[0]["education"][0]["field"] == want
+
+
+def test_additional_major_is_part_of_the_field():
+    lines = number_lines("Bachelor of Science in Physics; Additional Major in Statistics     May 2025\n")
+    layout = {"education": [{"lines": ["L1"], "degree": "bachelor", "field": "Physics", "end_date": "May 2025"}]}
+    profile, _ = build_profile(layout, lines, "t", "test", strict=True)
+    assert profile["education"][0]["field"] == "Physics; Statistics"
+
+
 @pytest.mark.parametrize("text,expected", [
     ("Data Analyst Intern | Jun 2025 - Aug 2025", ("Jun 2025", "Aug 2025")),
     ("DATA ENGINEER | FOURTH COFFEE | 2022.06 - 2024.08", ("2022.06", "2024.08")),

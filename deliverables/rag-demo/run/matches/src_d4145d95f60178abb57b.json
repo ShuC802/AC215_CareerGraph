@@ -1,8 +1,8 @@
 {
-  "resume_id": "f9d1057bcb4d4225a626c675d33ca202",
+  "resume_id": "8a907ec47ce94af1a3c07b69e81c6155",
   "job_id": "src:d4145d95f60178abb57b",
   "snapshot_id": "snap_2026-10-14",
-  "matcher_version": "matcher-v0.3+judge-prompt-v0.2+aliases-v0.5-conservative+judge-context-v1",
+  "matcher_version": "matcher-v0.4+judge-prompt-v0.3+aliases-v0.5-conservative+judge-context-v1",
   "results": [
     {
       "requirement_id": "R1",
@@ -11,7 +11,7 @@
       "status": "unknown",
       "evidence_ids": [],
       "evidence_type": "none",
-      "reason": "A resume cannot show location."
+      "reason": "\"Location: San Jose, California\""
     },
     {
       "requirement_id": "R2",
@@ -20,7 +20,7 @@
       "status": "not_met",
       "evidence_ids": [],
       "evidence_type": "none",
-      "reason": "Requires a current bachelor's program; your degrees are finished (as of 2026-10-19)."
+      "reason": "Requires a current bachelor's program, and you are not enrolled in one (as of 2026-10-20)."
     },
     {
       "requirement_id": "R3",
@@ -29,7 +29,7 @@
       "status": "insufficient",
       "evidence_ids": [],
       "evidence_type": "none",
-      "reason": "No Power BI, Power Query, or DAX mentioned."
+      "reason": "No Power BI, Power Query, or DAX experience mentioned."
     },
     {
       "requirement_id": "R4",
@@ -65,7 +65,7 @@
       "status": "insufficient",
       "evidence_ids": [],
       "evidence_type": "none",
-      "reason": "Azure Data Factory experience not shown."
+      "reason": "Azure Data Factory skills are not mentioned."
     },
     {
       "requirement_id": "R8",
@@ -74,7 +74,7 @@
       "status": "insufficient",
       "evidence_ids": [],
       "evidence_type": "none",
-      "reason": "Azure Functions work not mentioned."
+      "reason": "No Azure Functions experience shown."
     },
     {
       "requirement_id": "R9",
@@ -82,11 +82,11 @@
       "method": "llm",
       "status": "supported",
       "evidence_ids": [
-        "E1.3",
+        "ED2",
         "P1.1"
       ],
       "evidence_type": "bullet",
-      "reason": "Built large‑scale pipelines and stored scraped data, showing ETL and database familiarity."
+      "reason": "Degree and project demonstrate database/ETL familiarity."
     },
     {
       "requirement_id": "R10",
@@ -98,7 +98,7 @@
         "E1.3"
       ],
       "evidence_type": "bullet",
-      "reason": "Handled missing‑data imputation and large‑scale pipelines in fast‑paced internships."
+      "reason": "Handled imperfect data and improved quality in research and pipelines."
     },
     {
       "requirement_id": "R11",
@@ -110,7 +110,7 @@
         "P1.2"
       ],
       "evidence_type": "bullet",
-      "reason": "Created forecasting model and dashboard to inform business decisions."
+      "reason": "Built scalable models and dashboards supporting business decisions."
     },
     {
       "requirement_id": "R12",
@@ -122,19 +122,16 @@
         "E3.1"
       ],
       "evidence_type": "bullet",
-      "reason": "Conducted A/B tests and survival analysis, demonstrating strong analytical mindset."
+      "reason": "Performed analytical work on A/B tests and survival analysis."
     },
     {
       "requirement_id": "R13",
       "priority": "required",
       "method": "llm",
-      "status": "partial",
-      "evidence_ids": [
-        "E1.2",
-        "E1.3"
-      ],
-      "evidence_type": "bullet",
-      "reason": "Shows work with business systems, but no explicit statement of curiosity."
+      "status": "uncertain",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Resume does not explicitly mention curiosity about business systems."
     },
     {
       "requirement_id": "R14",
@@ -142,11 +139,11 @@
       "method": "llm",
       "status": "partial",
       "evidence_ids": [
-        "P1.1",
-        "ED2"
+        "ED2",
+        "P1.1"
       ],
       "evidence_type": "bullet",
-      "reason": "SQL experience present; lacks Excel, Power BI, and Azure platform hands‑on work."
+      "reason": "SQL experience shown; Excel, Power BI, Azure tools not evidenced."
     },
     {
       "requirement_id": "R15",
@@ -154,11 +151,11 @@
       "method": "llm",
       "status": "supported",
       "evidence_ids": [
-        "E1.3",
-        "E1.2"
+        "E1.1",
+        "E1.3"
       ],
       "evidence_type": "bullet",
-      "reason": "Performed both data engineering pipelines and analytics experiments."
+      "reason": "Worked on both analytics models and engineering pipelines."
     },
     {
       "requirement_id": "R16",
@@ -170,7 +167,7 @@
         "E1.2"
       ],
       "evidence_type": "bullet",
-      "reason": "Presented to product leadership and designed tests with cross‑functional stakeholders."
+      "reason": "Collaborated with product leadership and ran stakeholder‑focused experiments."
     }
   ],
   "summary": {
@@ -190,14 +187,14 @@
     "notes": [
       {
         "type": "review",
-        "text": "Please confirm: A resume cannot show location.",
+        "text": "Please confirm: \"Location: San Jose, California\"",
         "cites": [
           "R1"
         ]
       },
       {
         "type": "review",
-        "text": "Not eligible: Requires a current bachelor's program; your degrees are finished (as of 2026-10-19).",
+        "text": "Not eligible: Requires a current bachelor's program, and you are not enrolled in one (as of 2026-10-20).",
         "cites": [
           "R2"
         ]
@@ -245,21 +242,19 @@
         ]
       },
       {
-        "type": "reframe",
-        "text": "Partly shown in E1.2, E1.3 for \"curiosity about business systems and data flows\": Shows work with business systems, but no explicit statement of curiosity.",
+        "type": "review",
+        "text": "Soft skill, show it in your cover letter or interview: \"curiosity about business systems and data flows\"",
         "cites": [
-          "R13",
-          "E1.2",
-          "E1.3"
+          "R13"
         ]
       },
       {
         "type": "reframe",
-        "text": "Partly shown in P1.1, ED2 for \"hands-on experience or coursework in tools such as Excel, Power BI, SQL, and Azure-based…\": SQL experience present; lacks Excel, Power BI, and Azure platform hands‑on work.",
+        "text": "Partly shown in ED2, P1.1 for \"hands-on experience or coursework in tools such as Excel, Power BI, SQL, and Azure-based…\": SQL experience shown; Excel, Power BI, Azure tools not evidenced.",
         "cites": [
           "R14",
-          "P1.1",
-          "ED2"
+          "ED2",
+          "P1.1"
         ]
       }
     ]

@@ -1,8 +1,8 @@
 {
-  "resume_id": "f9d1057bcb4d4225a626c675d33ca202",
+  "resume_id": "8a907ec47ce94af1a3c07b69e81c6155",
   "job_id": "src:3fb2cfad126157906f7d",
   "snapshot_id": "snap_2026-10-14",
-  "matcher_version": "matcher-v0.3+judge-prompt-v0.2+aliases-v0.5-conservative+judge-context-v1",
+  "matcher_version": "matcher-v0.4+judge-prompt-v0.3+aliases-v0.5-conservative+judge-context-v1",
   "results": [
     {
       "requirement_id": "R1",
@@ -13,36 +13,40 @@
         "P2.1"
       ],
       "evidence_type": "bullet",
-      "reason": "Built a novel RAG prototype with LangChain, showing initiative on unprecedented solutions."
+      "reason": "Built novel RAG prototype using LangChain and embeddings, showing initiative without prior precedent."
     },
     {
       "requirement_id": "R2",
       "priority": "required",
       "method": "llm",
-      "status": "uncertain",
-      "evidence_ids": [],
-      "evidence_type": "none",
-      "reason": "Resume does not explicitly demonstrate a rigorous thinking mindset."
+      "status": "supported",
+      "evidence_ids": [
+        "E3.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Conducted survival analysis and built evaluation harness, tackling complex, previously unaddressed problems."
     },
     {
       "requirement_id": "R3",
       "priority": "required",
       "method": "llm",
-      "status": "uncertain",
-      "evidence_ids": [],
-      "evidence_type": "none",
-      "reason": "Adaptability and bold action are not directly evidenced in the resume."
+      "status": "partial",
+      "evidence_ids": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "evidence_type": "record",
+      "reason": "Shows varied domain experience, but lacks explicit adaptability description."
     },
     {
       "requirement_id": "R4",
       "priority": "eligibility",
       "method": "rule",
-      "status": "unknown",
-      "evidence_ids": [
-        "ED1"
-      ],
-      "evidence_type": "record",
-      "reason": "Your degree ED1 ends this year, so you may no longer be enrolled when the job starts."
+      "status": "not_met",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "The posting requires \"graduating in December 2027 or spring/summer 2028\", but your M.S. Data Science ends 2026."
     },
     {
       "requirement_id": "R5",
@@ -57,12 +61,10 @@
       "requirement_id": "R6",
       "priority": "required",
       "method": "llm",
-      "status": "supported",
-      "evidence_ids": [
-        "P2.1"
-      ],
-      "evidence_type": "bullet",
-      "reason": "Used AI tools (LangChain, OpenAI embeddings) to accelerate development."
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Resume lists ML libraries but no AI assistant tools mentioned."
     },
     {
       "requirement_id": "R7",
@@ -73,7 +75,7 @@
         "E1.4"
       ],
       "evidence_type": "bullet",
-      "reason": "Presented results to product leadership and wrote experiment readouts, showing cross‑team communication."
+      "reason": "Presented results to product leadership and authored experiment readouts, demonstrating stakeholder communication."
     },
     {
       "requirement_id": "R8",
@@ -84,16 +86,19 @@
         "E1.3"
       ],
       "evidence_type": "bullet",
-      "reason": "Wrote feature pipelines in PySpark on Databricks, indicating pipeline development experience."
+      "reason": "Developed and maintained PySpark feature pipelines processing 300M rows daily."
     },
     {
       "requirement_id": "R9",
       "priority": "preferred",
       "method": "llm",
-      "status": "insufficient",
-      "evidence_ids": [],
-      "evidence_type": "none",
-      "reason": "No resume item mentions receiving or acting on feedback from mentors or peers."
+      "status": "partial",
+      "evidence_ids": [
+        "E1.4",
+        "E2.2"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Collaborated on projects and presented work, but no clear evidence of receiving feedback."
     },
     {
       "requirement_id": "R10",
@@ -104,11 +109,11 @@
         "P2.1"
       ],
       "evidence_type": "bullet",
-      "reason": "Learned and applied new systems (LangChain, FAISS) independently for a RAG prototype."
+      "reason": "Learned TorchServe, LangChain, and survival analysis independently, showing ability to acquire new systems."
     }
   ],
   "summary": {
-    "eligibility": "unknown",
+    "eligibility": "not_met",
     "required_supported": 3,
     "required_assessed": 6,
     "preferred_supported": 2,
@@ -122,24 +127,19 @@
     "notes": [
       {
         "type": "review",
-        "text": "Please confirm: Your degree ED1 ends this year, so you may no longer be enrolled when the job starts.",
+        "text": "Not eligible: The posting requires \"graduating in December 2027 or spring/summer 2028\", but your M.S. Data Science ends 2026.",
         "cites": [
-          "R4",
-          "ED1"
+          "R4"
         ]
       },
       {
-        "type": "review",
-        "text": "Could not decide: \"Rigorous thinker: You appreciate that things worth doing are rarely simple. You enjoy wor…\". Resume does not explicitly demonstrate a rigorous thinking mindset.",
+        "type": "reframe",
+        "text": "Partly shown in E1, E2, E3 for \"Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At Stri…\": Shows varied domain experience, but lacks explicit adaptability description.",
         "cites": [
-          "R2"
-        ]
-      },
-      {
-        "type": "review",
-        "text": "Could not decide: \"Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At Stri…\". Adaptability and bold action are not directly evidenced in the resume.",
-        "cites": [
-          "R3"
+          "R3",
+          "E1",
+          "E2",
+          "E3"
         ]
       },
       {
@@ -151,9 +151,9 @@
       },
       {
         "type": "build",
-        "text": "Nice to have: \"Demonstrated ability to evaluate and receive feedback from mentors, peers, and stakeholde…\"",
+        "text": "Gap: \"Proficiency with AI tools to accelerate model development, analysis, and coding\". Build or add evidence for it.",
         "cites": [
-          "R9"
+          "R6"
         ]
       }
     ]

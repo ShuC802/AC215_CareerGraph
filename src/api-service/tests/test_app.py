@@ -117,8 +117,10 @@ def test_saved_run_does_not_replay_between_baseline_and_rag(client, monkeypatch)
     folder.mkdir(parents=True)
     (folder / "resume.txt").write_bytes(b"synthetic")
     api.write_json(folder / "preferences.json", preferences)
-    api.write_json(folder / "report.json", {"jobs": []})
+    api.write_json(folder / "report.json", {"jobs": [], "recommender_version": "recommender-v0.4+aliases"})
     api.state(folder, "complete", "complete")
+    assert api.saved_run(b"synthetic", preferences) is None            # made by older recommender code
+    api.write_json(folder / "report.json", {"jobs": [], "recommender_version": f"{api.RECOMMENDER_VERSION}+aliases"})
     assert api.saved_run(b"synthetic", preferences) == folder.name
     monkeypatch.setenv("RETRIEVAL_DATABASE_URL", "postgresql://test")
     assert api.saved_run(b"synthetic", preferences) is None

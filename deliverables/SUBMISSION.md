@@ -31,15 +31,21 @@ October 20, 2026 at 10 PM ET. Presentation and Q&A are assessed separately.
 | Collection, chunking, vectorization, database | [Source snapshot](../data/jobs/job.json), [retrieval design](../src/retrieval/README.md), [chunk store](../src/retrieval/chunk_store.py). Fixed 239-job corpus, 1,038 original-JD chunks, Gemini 768-dimensional embeddings, pgvector cosine search. |
 | Query → retrieved context, with logs/input/output | [Synthetic evidence bundle](rag-demo/README.md). Includes exact source passages, job IDs, offsets and recorded run provenance. |
 | Mock-up and UI/backend interaction | [Three-screen wireframe](ms2-presentation/ui-wireframe.svg), [app-flow panels](app-flow.jpg), [working React UI](../src/frontend-app/), [FastAPI](../src/api-service/app.py), and [synthetic demo](rag-demo/README.md). Existing panels document the earlier integrated UI; the current demo adds RAG behind the same flow. |
-| Validation and early experiments | [181 passing tests and snapshot checks](validation.txt), [CI](../.github/workflows/ci.yml), [initial comparison](rag-evaluation.md), [controlled parser refresh and rerun](parser-fix-evaluation.md). Integration correctness is tested separately from match quality. |
+| Validation and early experiments | [242 passing tests and snapshot checks](validation.txt), [CI](../.github/workflows/ci.yml), [initial comparison](rag-evaluation.md), [controlled parser refresh and rerun](parser-fix-evaluation.md). Integration correctness is tested separately from match quality. |
 
 ## What the team should demonstrate
 
 Use the built-in synthetic resume and choose **Data Analyst → Internship**. Show
-the preference filter, the shortlist, the two retrieved source passages per job,
-and a recommendation linked to resume evidence. If cloud access is unavailable,
-walk through the saved synthetic artifacts and clearly identify them as a
-recorded run.
+the preference filter and the three shortlisted jobs. With this sample all three
+cards end as **Needs review** with **Eligibility: Not Met**, and each card's
+only note is its blocking eligibility reason, so the UI shows no resume
+evidence; the UI never displays retrieved passages. Show both in the packaged
+run: the two retrieved source passages per job, with offsets, in
+[run/context.json](rag-demo/run/context.json), and Astera requirement R9,
+`supported` with resume evidence ED2 and P1.1, in [its match
+file](rag-demo/run/matches/src_d4145d95f60178abb57b.json). If cloud access is
+unavailable, walk through the saved synthetic artifacts and clearly identify
+them as a recorded run.
 
 The sample input is synthetic. Older personal-run screenshots and sanitized
 artifacts are retained in [the archive index](README.md); they are not the main

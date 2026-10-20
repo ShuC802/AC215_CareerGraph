@@ -1,26 +1,33 @@
 {
-  "primary_run_id": "f9d1057bcb4d4225a626c675d33ca202",
-  "primary_run_completed_at": "2026-10-19T01:32:59.949478Z",
+  "primary_run_id": "8a907ec47ce94af1a3c07b69e81c6155",
+  "primary_run_completed_at": "2026-10-20T16:48:53.041247Z",
+  "code_state": {
+    "git": "branch milestone2, commit 8b445c9 plus uncommitted working-tree changes",
+    "matcher_version": "matcher-v0.4+judge-prompt-v0.3+aliases-v0.5-conservative+judge-context-v1",
+    "recommender_version": "recommender-v0.5+aliases-v0.5-conservative",
+    "extractor_version": "resume-extractor-v0.4-raw",
+    "note": "The evidence was produced by these working-tree changes before they were committed; they are committed together with this bundle. Later source edits change only a comment in src/resume-extractor/build.py and one resume-extractor test fixture."
+  },
   "screenshots": {
     "preferences.png": {
       "source": "out/ms2-submission/preferences.png",
-      "meaning": "Actual browser UI selections before submitting the fictional sample: Data Analyst and Internship.",
-      "sha256": "2dff48a1507c705df3fe763813211ba256fc48109c72f8d6e62e177138d929d6"
+      "meaning": "Actual browser UI selections before submitting the fictional sample: Data Analyst and Internship. Captured with headless Chrome driving the running app.",
+      "sha256": "e14def2cbbbd8d3647071301e12c813efe11e3497168b7569cf7d875f96dec2e"
     },
     "result.png": {
       "source": "out/ms2-submission/result.png",
-      "meaning": "Browser screenshot replaying the saved completed result for the primary run. The saved-result banner is visible. This screenshot is not evidence of a second fresh matching request.",
-      "sha256": "72e100a293ff2960ac20d68dca0651464b03fe87c66d23a59f7703f52cb0c1b4"
+      "meaning": "Browser screenshot of the completed fresh request for the primary run (not a saved-result replay), full page.",
+      "sha256": "b297a797ffe0488627921f3741dd53d57b4aaceddfe2b048d6eda6c17433b619"
     }
   },
   "startup-log.txt": {
     "source": "out/ms2-submission/startup.log",
-    "meaning": "Actual successful submission startup output; existing index reused all 1038 chunks and embedded zero new chunks.",
-    "sha256": "66c2c8fcf22c6e7b2a1d003f6157f2dad4a6bf702c190602bf0fc8e6671abcc2"
+    "meaning": "Actual successful submission startup output (scripts/run_ms2.sh with the careergraph-rag-live project and its 18080 port override); existing index reused all 1038 chunks and embedded zero new chunks.",
+    "sha256": "4ea460743c6e2e49d15a2e6d9b31d524605ffc3980956310ba1c863ea5c5a195"
   },
   "runtime-check.json": {
     "meaning": "Read-only runtime observations captured after the completed primary request; container state, live DB aggregate, API data hashes, and HTTP health response.",
-    "captured_at": "2026-10-19T01:34:15.308008+00:00"
+    "captured_at": "2026-10-20T16:50:18.102424+00:00"
   },
   "privacy": "All newly included resume text, profile, outputs, and screenshots use the built-in fictional sample. No credential files or private personal resumes are included.",
   "checksums": "SHA256SUMS hashes every other file in this evidence bundle."

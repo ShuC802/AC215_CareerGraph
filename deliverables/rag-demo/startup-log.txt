@@ -12,105 +12,103 @@
 #3 ...
 
 #4 [internal] load metadata for docker.io/library/python:3.12-slim-bookworm
-#4 DONE 0.2s
+#4 DONE 0.4s
 
 #3 [internal] load metadata for ghcr.io/astral-sh/uv:0.11.7
-#3 DONE 0.3s
+#3 DONE 0.8s
 
 #5 [internal] load .dockerignore
 #5 transferring context: 297B done
 #5 DONE 0.0s
 
-#6 FROM ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a
-#6 resolve ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a done
+#6 [stage-0  1/18] FROM docker.io/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258
+#6 resolve docker.io/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258 0.0s done
 #6 DONE 0.0s
 
-#7 [stage-0  1/18] FROM docker.io/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258
-#7 resolve docker.io/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258 done
+#7 FROM ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a
+#7 resolve ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a done
 #7 DONE 0.0s
 
 #8 [internal] load build context
-#8 transferring context: 23.60kB done
+#8 transferring context: 7.68kB 0.0s done
 #8 DONE 0.0s
 
-#9 [stage-0  3/18] RUN apt-get update     && apt-get install -y --no-install-recommends ca-certificates tesseract-ocr tesseract-ocr-eng     && rm -rf /var/lib/apt/lists/*
+#9 [stage-0 12/18] COPY src/matcher/ src/matcher/
 #9 CACHED
 
-#10 [stage-0  6/18] RUN uv sync --locked --no-dev --project src/api-service
+#10 [stage-0 10/18] COPY src/retrieval/ src/retrieval/
 #10 CACHED
 
-#11 [stage-0  5/18] COPY src/api-service/pyproject.toml src/api-service/uv.lock src/api-service/
+#11 [stage-0 14/18] COPY data/jobs/job.json data/jobs/job.json
 #11 CACHED
 
-#12 [stage-0  4/18] WORKDIR /app
+#12 [stage-0  6/18] RUN uv sync --locked --no-dev --project src/api-service
 #12 CACHED
 
-#13 [stage-0  7/18] COPY schemas/ schemas/
+#13 [stage-0  9/18] COPY src/api-service/ src/api-service/
 #13 CACHED
 
 #14 [stage-0  2/18] COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
 #14 CACHED
 
-#15 [stage-0  8/18] COPY shared/ shared/
+#15 [stage-0  5/18] COPY src/api-service/pyproject.toml src/api-service/uv.lock src/api-service/
 #15 CACHED
 
-#16 [stage-0  9/18] COPY src/api-service/ src/api-service/
-#16 DONE 0.0s
+#16 [stage-0 13/18] COPY src/recommender/ src/recommender/
+#16 CACHED
 
-#17 [stage-0 10/18] COPY src/retrieval/ src/retrieval/
-#17 DONE 0.0s
+#17 [stage-0  3/18] RUN apt-get update     && apt-get install -y --no-install-recommends ca-certificates tesseract-ocr tesseract-ocr-eng     && rm -rf /var/lib/apt/lists/*
+#17 CACHED
 
-#18 [stage-0 11/18] COPY src/resume-extractor/ src/resume-extractor/
-#18 DONE 0.0s
+#18 [stage-0 17/18] COPY data/aliases.json data/aliases.json
+#18 CACHED
 
-#19 [stage-0 12/18] COPY src/matcher/ src/matcher/
-#19 DONE 0.0s
+#19 [stage-0 15/18] COPY data/processed/jd_requirements.jsonl data/processed/jd_requirements.jsonl
+#19 CACHED
 
-#20 [stage-0 13/18] COPY src/recommender/ src/recommender/
-#20 DONE 0.0s
+#20 [stage-0  8/18] COPY shared/ shared/
+#20 CACHED
 
-#21 [stage-0 14/18] COPY data/jobs/job.json data/jobs/job.json
-#21 DONE 0.0s
+#21 [stage-0 11/18] COPY src/resume-extractor/ src/resume-extractor/
+#21 CACHED
 
-#22 [stage-0 15/18] COPY data/processed/jd_requirements.jsonl data/processed/jd_requirements.jsonl
-#22 DONE 0.0s
+#22 [stage-0  7/18] COPY schemas/ schemas/
+#22 CACHED
 
 #23 [stage-0 16/18] COPY data/processed/job_embeddings.jsonl data/processed/job_embeddings.jsonl
-#23 DONE 0.0s
+#23 CACHED
 
-#24 [stage-0 17/18] COPY data/aliases.json data/aliases.json
-#24 DONE 0.0s
+#24 [stage-0  4/18] WORKDIR /app
+#24 CACHED
 
 #25 [stage-0 18/18] RUN useradd --system --uid 10001 --home-dir /app app     && mkdir -p /app/runtime     && chown app:app /app/runtime
-#25 0.065 useradd warning: app's uid 10001 is greater than SYS_UID_MAX 999
-#25 DONE 0.1s
+#25 CACHED
 
 #26 exporting to image
-#26 exporting layers
-#26 exporting layers 0.2s done
-#26 exporting manifest sha256:1895b50ea4fb420d99459b8d9a5b203bdbb69ce642e8dd9ad97c1848cf0d5804 done
-#26 exporting config sha256:a22b282f7149222e84674fb622d5936a19810c73570169cc6f09588ad2dd268d done
-#26 exporting attestation manifest sha256:c75ab5c8bba586a2468c4ba0c16797ae06cf138fc5e057ded5d332189534f82a done
-#26 exporting manifest list sha256:90ecd0f8ca4faf09fcd6edff8956757e3635713030c52d0d5c50a206a0338d54 done
+#26 exporting layers done
+#26 exporting manifest sha256:6d055d9e390207477b3f1274d3a9d1c6d7bca64400f3d7bea42b54a6e227dac4 done
+#26 exporting config sha256:c23df8eccf64aed9be91e2c2fc3ea805417233c7567749f1d601f9b759065310 0.0s done
+#26 exporting attestation manifest sha256:333bcd126475ef205b82080977d74fdc104e542168099b4fb1cdcf4f419a5ea1 done
+#26 exporting manifest list sha256:cb7bd12aa1b12f74f34a0c30dd9354ff398166ee0fe7e1357c398645090669f9 done
 #26 naming to docker.io/library/careergraph-rag-live-api:latest done
-#26 unpacking to docker.io/library/careergraph-rag-live-api:latest 0.1s done
-#26 DONE 0.3s
+#26 unpacking to docker.io/library/careergraph-rag-live-api:latest done
+#26 DONE 0.1s
 
 #27 resolving provenance for metadata file
 #27 DONE 0.0s
  Image careergraph-rag-live-api Built 
  Container careergraph-rag-live-pgvector-1 Waiting 
  Container careergraph-rag-live-pgvector-1 Healthy 
- Container careergraph-rag-live-api-run-86b70e7fb986 Creating 
- Container careergraph-rag-live-api-run-86b70e7fb986 Created 
+ Container careergraph-rag-live-api-run-fd83e6ce4c9b Creating 
+ Container careergraph-rag-live-api-run-fd83e6ce4c9b Created 
 {
   "jobs": 239,
   "chunks": 1038,
   "embedded": 0,
   "reused": 1038
 }
- Image careergraph-rag-live-frontend Building 
  Image careergraph-rag-live-api Building 
+ Image careergraph-rag-live-frontend Building 
 #1 [internal] load local bake definitions
 #1 reading from stdin 1.15kB done
 #1 DONE 0.0s
@@ -123,126 +121,134 @@
 #3 transferring dockerfile: 306B done
 #3 DONE 0.0s
 
-#4 [api internal] load metadata for ghcr.io/astral-sh/uv:0.11.7
+#4 [api internal] load metadata for docker.io/library/python:3.12-slim-bookworm
 #4 DONE 0.1s
 
-#5 [api internal] load metadata for docker.io/library/python:3.12-slim-bookworm
-#5 DONE 0.1s
+#5 [frontend internal] load metadata for docker.io/library/nginx:stable-alpine
+#5 ...
 
-#6 [frontend internal] load metadata for docker.io/library/nginx:stable-alpine
-#6 DONE 0.2s
+#6 [api internal] load metadata for ghcr.io/astral-sh/uv:0.11.7
+#6 DONE 0.1s
 
-#7 [frontend internal] load .dockerignore
+#7 [api internal] load .dockerignore
 #7 transferring context: 297B done
 #7 DONE 0.0s
 
 #8 [api stage-0  1/18] FROM docker.io/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258
-#8 resolve docker.io/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258 done
+#8 resolve docker.io/library/python:3.12-slim-bookworm@sha256:34386ef0cb081344d7ec1c103ba398e6e9f64e9ab3a1509accc92a4e24a07258 0.0s done
 #8 DONE 0.0s
 
 #9 [api] FROM ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a
-#9 resolve ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a done
+#9 resolve ghcr.io/astral-sh/uv:0.11.7@sha256:240fb85ab0f263ef12f492d8476aa3a2e4e1e333f7d67fbdd923d00a506a516a 0.0s done
 #9 DONE 0.0s
 
 #10 [api internal] load build context
 #10 transferring context: 7.68kB done
 #10 DONE 0.0s
 
-#11 [api stage-0  8/18] COPY shared/ shared/
+#11 [api stage-0 13/18] COPY src/recommender/ src/recommender/
 #11 CACHED
 
-#12 [api stage-0 17/18] COPY data/aliases.json data/aliases.json
+#12 [api stage-0 14/18] COPY data/jobs/job.json data/jobs/job.json
 #12 CACHED
 
-#13 [api stage-0  7/18] COPY schemas/ schemas/
+#13 [api stage-0 16/18] COPY data/processed/job_embeddings.jsonl data/processed/job_embeddings.jsonl
 #13 CACHED
 
-#14 [api stage-0 12/18] COPY src/matcher/ src/matcher/
+#14 [api stage-0 17/18] COPY data/aliases.json data/aliases.json
 #14 CACHED
 
-#15 [api stage-0 13/18] COPY src/recommender/ src/recommender/
+#15 [api stage-0  5/18] COPY src/api-service/pyproject.toml src/api-service/uv.lock src/api-service/
 #15 CACHED
 
-#16 [api stage-0  5/18] COPY src/api-service/pyproject.toml src/api-service/uv.lock src/api-service/
+#16 [api stage-0  2/18] COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
 #16 CACHED
 
-#17 [api stage-0  3/18] RUN apt-get update     && apt-get install -y --no-install-recommends ca-certificates tesseract-ocr tesseract-ocr-eng     && rm -rf /var/lib/apt/lists/*
+#17 [api stage-0 15/18] COPY data/processed/jd_requirements.jsonl data/processed/jd_requirements.jsonl
 #17 CACHED
 
-#18 [api stage-0 16/18] COPY data/processed/job_embeddings.jsonl data/processed/job_embeddings.jsonl
+#18 [api stage-0 10/18] COPY src/retrieval/ src/retrieval/
 #18 CACHED
 
-#19 [api stage-0  6/18] RUN uv sync --locked --no-dev --project src/api-service
+#19 [api stage-0  4/18] WORKDIR /app
 #19 CACHED
 
-#20 [api stage-0  4/18] WORKDIR /app
+#20 [api stage-0  3/18] RUN apt-get update     && apt-get install -y --no-install-recommends ca-certificates tesseract-ocr tesseract-ocr-eng     && rm -rf /var/lib/apt/lists/*
 #20 CACHED
 
-#21 [api stage-0 15/18] COPY data/processed/jd_requirements.jsonl data/processed/jd_requirements.jsonl
+#21 [api stage-0 11/18] COPY src/resume-extractor/ src/resume-extractor/
 #21 CACHED
 
-#22 [api stage-0 10/18] COPY src/retrieval/ src/retrieval/
+#22 [api stage-0 12/18] COPY src/matcher/ src/matcher/
 #22 CACHED
 
-#23 [api stage-0 14/18] COPY data/jobs/job.json data/jobs/job.json
+#23 [api stage-0  9/18] COPY src/api-service/ src/api-service/
 #23 CACHED
 
-#24 [api stage-0  2/18] COPY --from=ghcr.io/astral-sh/uv:0.11.7 /uv /usr/local/bin/uv
+#24 [api stage-0  7/18] COPY schemas/ schemas/
 #24 CACHED
 
-#25 [api stage-0  9/18] COPY src/api-service/ src/api-service/
+#25 [api stage-0  8/18] COPY shared/ shared/
 #25 CACHED
 
-#26 [api stage-0 11/18] COPY src/resume-extractor/ src/resume-extractor/
+#26 [api stage-0  6/18] RUN uv sync --locked --no-dev --project src/api-service
 #26 CACHED
 
 #27 [api stage-0 18/18] RUN useradd --system --uid 10001 --home-dir /app app     && mkdir -p /app/runtime     && chown app:app /app/runtime
 #27 CACHED
 
-#28 [frontend internal] load build context
-#28 transferring context: 488B done
-#28 DONE 0.0s
+#28 [api] exporting to image
+#28 exporting layers done
+#28 exporting manifest sha256:6d055d9e390207477b3f1274d3a9d1c6d7bca64400f3d7bea42b54a6e227dac4 done
+#28 exporting config sha256:c23df8eccf64aed9be91e2c2fc3ea805417233c7567749f1d601f9b759065310 done
+#28 exporting attestation manifest sha256:a25b98f0c9dbfffb8c2def8bd50e84ec1b4978632306eb4cfdaf21b5fcda4474 done
+#28 exporting manifest list sha256:8a560945469b5ffc65c4c7c16bc2a79d818097c84104dc4a380498625ccecefb done
+#28 naming to docker.io/library/careergraph-rag-live-api:latest done
+#28 unpacking to docker.io/library/careergraph-rag-live-api:latest done
+#28 DONE 0.1s
 
-#29 [frontend 1/4] FROM docker.io/library/nginx:stable-alpine@sha256:970364228b1e4f932abc22d321932816782cca8a20b85a77552a7cfe9acfb3b5
-#29 resolve docker.io/library/nginx:stable-alpine@sha256:970364228b1e4f932abc22d321932816782cca8a20b85a77552a7cfe9acfb3b5 done
+#7 [frontend internal] load .dockerignore
+#7 transferring context: 297B done
+#7 DONE 0.0s
+
+#5 [frontend internal] load metadata for docker.io/library/nginx:stable-alpine
+#5 DONE 0.3s
+
+#29 [frontend internal] load build context
+#29 transferring context: 10.21kB done
 #29 DONE 0.0s
 
-#30 [frontend 3/4] COPY src/frontend-app/index.html src/frontend-app/app.js src/frontend-app/styles.css /usr/share/nginx/html/
-#30 CACHED
+#30 [frontend 1/4] FROM docker.io/library/nginx:stable-alpine@sha256:970364228b1e4f932abc22d321932816782cca8a20b85a77552a7cfe9acfb3b5
+#30 resolve docker.io/library/nginx:stable-alpine@sha256:970364228b1e4f932abc22d321932816782cca8a20b85a77552a7cfe9acfb3b5 0.0s done
+#30 DONE 0.0s
 
-#31 [frontend 2/4] COPY src/frontend-app/nginx.conf /etc/nginx/conf.d/default.conf
+#31 [frontend 3/4] COPY src/frontend-app/index.html src/frontend-app/app.js src/frontend-app/styles.css /usr/share/nginx/html/
 #31 CACHED
 
-#32 [frontend 4/4] COPY src/frontend-app/vendor/ /usr/share/nginx/html/vendor/
+#32 [frontend 2/4] COPY src/frontend-app/nginx.conf /etc/nginx/conf.d/default.conf
 #32 CACHED
 
-#33 [api] exporting to image
-#33 exporting layers done
-#33 exporting manifest sha256:1895b50ea4fb420d99459b8d9a5b203bdbb69ce642e8dd9ad97c1848cf0d5804 done
-#33 exporting config sha256:a22b282f7149222e84674fb622d5936a19810c73570169cc6f09588ad2dd268d done
-#33 exporting attestation manifest sha256:141796e5e209370bd94dac8bcdbd9d656b36cefe958fe80dd58a9f9d3589ebe9 done
-#33 exporting manifest list sha256:367ce48cd5a2636b89d46ba13ceefe9b39d10c5df534127710d4a8b60428ea80 done
-#33 naming to docker.io/library/careergraph-rag-live-api:latest done
-#33 unpacking to docker.io/library/careergraph-rag-live-api:latest done
-#33 DONE 0.0s
+#33 [frontend 4/4] COPY src/frontend-app/vendor/ /usr/share/nginx/html/vendor/
+#33 CACHED
 
-#34 [frontend] exporting to image
-#34 exporting layers done
-#34 exporting manifest sha256:dee5bfd3a09e71e567dae08ee8300c25d07947d8a3ff4fa9871318fdcad832e7 done
-#34 exporting config sha256:a6e6941bf6384ba0c274691ed3b2d6dcc982aa746144ae8bf27f14eb83c4ed2c done
-#34 exporting attestation manifest sha256:30d6ae0f615e00ed7b79222e34689c9ecf79f8962095ec4dcbf3b4491f0e4215 done
-#34 exporting manifest list sha256:dc16dd468230b73f355134181578fa509ead8a04bdb12c8ca0bbb07bf6564e94 done
-#34 naming to docker.io/library/careergraph-rag-live-frontend:latest done
-#34 unpacking to docker.io/library/careergraph-rag-live-frontend:latest done
+#34 [api] resolving provenance for metadata file
 #34 DONE 0.0s
 
-#35 [frontend] resolving provenance for metadata file
-#35 DONE 0.0s
+#35 [frontend] exporting to image
+#35 exporting layers done
+#35 exporting manifest sha256:7092abfa2a4f5d85805c258f4a2d65bb32e57aaaf850ce6138b65bab283e20a0 0.0s done
+#35 exporting config sha256:865d242750f650ae11ae43e33c63d7836fa65a50ff066cbfa637e37ebad33cce
+#35 exporting config sha256:865d242750f650ae11ae43e33c63d7836fa65a50ff066cbfa637e37ebad33cce done
+#35 exporting attestation manifest sha256:829ba31491a7d3c216774862cea2e4a6eec8b977aa53895b13e0a6d7970e02f1 0.0s done
+#35 exporting manifest list sha256:af94c8a95c01dce4d59ba48c5583a265076b480acb50853b8021ec8df8724a96 done
+#35 naming to docker.io/library/careergraph-rag-live-frontend:latest done
+#35 unpacking to docker.io/library/careergraph-rag-live-frontend:latest done
+#35 DONE 0.1s
 
-#36 [api] resolving provenance for metadata file
+#36 [frontend] resolving provenance for metadata file
 #36 DONE 0.0s
- Image careergraph-rag-live-api Built 
  Image careergraph-rag-live-frontend Built 
+ Image careergraph-rag-live-api Built 
  Container careergraph-rag-live-pgvector-1 Running 
  Container careergraph-rag-live-api-1 Recreate 
  Container careergraph-rag-live-api-1 Recreated 
@@ -260,5 +266,5 @@
  Container careergraph-rag-live-api-1 Waiting 
  Container careergraph-rag-live-frontend-1 Waiting 
  Container careergraph-rag-live-pgvector-1 Healthy 
- Container careergraph-rag-live-frontend-1 Healthy 
  Container careergraph-rag-live-api-1 Healthy 
+ Container careergraph-rag-live-frontend-1 Healthy 

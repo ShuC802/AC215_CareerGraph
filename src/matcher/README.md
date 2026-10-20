@@ -30,10 +30,13 @@ Each requirement gets a status, reason, and resume evidence where applicable.
 - Check each allowed degree/experience path. Only full-time/contract roles count.
 - If passing depends on an untyped role with a regular-job title, return `unknown`.
 - In-progress degrees do not count; current-year graduation without a month is `unknown`.
+- Lines the parser left unresolved are checked against education first: degree level, field of study, a
+  `0–N years` minimum, and a stated graduation window. Anything else (location, start date, GPA, a degree
+  line with extra conditions) stays `unknown`, and its reason quotes the posting so the user knows what to confirm.
 
 **LLM safeguards**
 
-Up to 3 evidence IDs per judgment. Invalid IDs are removed; `supported`/`partial` without valid evidence becomes `uncertain`. Missing/duplicate judgments get one retry; remaining gaps become `uncertain`. Skills checked by code are marked separately. Resume and job text are treated as data.
+Up to 3 evidence IDs per judgment. Invalid IDs are removed; `supported`/`partial` without valid evidence becomes `uncertain`. Missing/duplicate judgments get one retry; remaining gaps become `uncertain` (the recommender counts them in one "could not be checked automatically" note instead of quoting the failure). The judge also sees the Skills section: a skill listed only there is `uncertain`, never "not mentioned". Skills checked by code are marked separately. Resume and job text are treated as data.
 
 ## Recommended action
 

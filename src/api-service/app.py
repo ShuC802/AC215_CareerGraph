@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src" / "retrieval"))
 from retrieve import JDS, JOBS, RERANK_VERSION, load_catalog, shortlist  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
-from recommender import build_report  # noqa: E402
+from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
@@ -149,8 +149,9 @@ def saved_run(content: bytes, preferences: dict) -> str | None:
             prior = json.loads((folder / "preferences.json").read_text(encoding="utf-8"))
             mode_file = folder / "retrieval_mode.json"
             mode = json.loads(mode_file.read_text(encoding="utf-8"))["mode"] if mode_file.exists() else RERANK_VERSION
+            version = json.loads((folder / "report.json").read_text(encoding="utf-8")).get("recommender_version", "")
             if status["status"] != "complete" or prior != preferences \
-                    or mode != retrieval_mode() \
+                    or mode != retrieval_mode() or version.split("+")[0] != RECOMMENDER_VERSION \
                     or (folder / "report.json").stat().st_mtime < catalog_time:
                 continue
             resume_file = next(folder.glob("resume.*"))
@@ -196,7 +197,7 @@ def process(folder: Path, input_name: str, preferences: dict) -> None:
         write_json(folder / "preliminary.json", preliminary(retrieval))
         chosen = set(retrieval["job_ids"])
         if not chosen:
-            empty = {"resume_id": profile["resume_id"], "recommender_version": "recommender-v0.4",
+            empty = {"resume_id": profile["resume_id"], "recommender_version": RECOMMENDER_VERSION,
                      "jobs": [], "jobs_within_reach": [],
                      "show_on_resume": [], "to_build": []}
             write_json(folder / "report.json", empty)

@@ -37,7 +37,7 @@ from rules import (Result, SkillIndex, classify_experience, duration_years, matc
                    match_skill, match_unresolved_eligibility)
 from source_context import validate_source_context  # noqa: E402
 
-MATCHER_VERSION = "matcher-v0.3"
+MATCHER_VERSION = "matcher-v0.4"
 QUAL_TO_SKILL_STATUS = {"met": "supported", "not_met": "insufficient", "unknown": "uncertain"}
 
 
