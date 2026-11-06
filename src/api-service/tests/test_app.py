@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "src" / "api-service"))
 import app as api  # noqa: E402
+import catalog as catalog_module  # noqa: E402
+from careergraph_jobs.storage import ObjectStore  # noqa: E402
 
 
 @pytest.fixture
@@ -57,7 +59,7 @@ def test_result_changes_from_preliminary_to_complete(client, monkeypatch):
     assert client.get(f"/runs/{run_id}/result").json()["phase"] == "preliminary"
 
     api.write_json(folder / "report.json", {"jobs": []})
-    monkeypatch.setattr(api, "view", lambda report: {"phase": "complete", "jobs": report["jobs"]})
+    monkeypatch.setattr(api, "view", lambda report, catalog=None: {"phase": "complete", "jobs": report["jobs"]})
     api.state(folder, "complete", "complete")
     assert client.get(f"/runs/{run_id}/result").json() == {"phase": "complete", "jobs": []}
     assert client.get("/runs/not-a-run-id").status_code == 404
@@ -73,12 +75,14 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
     jd_path = tmp_path / "jds.jsonl"
     jd_path.write_text(json.dumps({"job_id": "job-1", "snapshot_id": "s1",
                                    "requirements": []}) + "\n", encoding="utf-8")
-    monkeypatch.setattr(api, "JDS", jd_path)
-    monkeypatch.setattr(api, "shortlist", lambda profile, selected: {
+    job_path = tmp_path / "jobs.json"
+    job_path.write_text("[]", encoding="utf-8")
+    catalog = api.Catalog("test-release", job_path, jd_path, tmp_path / "vectors.jsonl")
+    monkeypatch.setattr(api, "shortlist", lambda profile, selected, **kwargs: {
         "job_ids": ["job-1"], "pool_count": 1, "groups": [], "embedding": {}})
-    monkeypatch.setattr(api, "preliminary", lambda retrieval: {
+    monkeypatch.setattr(api, "preliminary", lambda retrieval, catalog=None: {
         "phase": "preliminary", "candidate_count": 1, "jobs": []})
-    monkeypatch.setattr(api, "view", lambda report: {
+    monkeypatch.setattr(api, "view", lambda report, catalog=None: {
         "phase": "complete", "jobs": report["jobs"]})
     stages = []
 
@@ -91,10 +95,53 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
             api.write_json(run_folder / "report.json", {"jobs": [{"job_id": "job-1"}]})
 
     monkeypatch.setattr(api, "command", fake_command)
-    api.process(folder, "resume.txt", preferences)
+    api.process(folder, "resume.txt", preferences, catalog)
 
     assert stages == ["resume_parsing", "matching", "recommendation"]
     assert json.loads((folder / "retrieval.json").read_text())["job_ids"] == ["job-1"]
     assert json.loads((folder / "shortlist.jsonl").read_text())["job_id"] == "job-1"
     assert client.get(f"/runs/{run_id}").json()["status"] == "complete"
     assert client.get(f"/runs/{run_id}/result").json()["jobs"] == [{"job_id": "job-1"}]
+
+
+def test_cloud_request_queues_worker_and_persists_pinned_release(client, monkeypatch, tmp_path):
+    store = ObjectStore(str(tmp_path / "objects"))
+    monkeypatch.setattr(api, "RUN_STORE", store)
+    monkeypatch.setattr(api, "load_catalog_release", lambda: api.Catalog(
+        "release1", tmp_path / "jobs.json", tmp_path / "jds.jsonl", tmp_path / "vectors.jsonl"))
+    monkeypatch.setenv("CAREERGRAPH_WORKER_URL", "https://worker.example")
+    monkeypatch.setenv("CAREERGRAPH_TASKS_QUEUE", "projects/test/locations/us-central1/queues/resumes")
+    monkeypatch.setenv("CAREERGRAPH_TASKS_SA", "tasks@test.iam.gserviceaccount.com")
+    from google.cloud import tasks_v2
+    task_client = Mock()
+    monkeypatch.setattr(tasks_v2, "CloudTasksClient", lambda: task_client)
+    response = client.post("/runs", data={"sample_resume": "true", "role_families": "DS", "levels": "new_grad"})
+    assert response.status_code == 202
+    run_id = response.json()["run_id"]
+    assert store.read_json(f"resume-runs/{run_id}/request.json")["release_id"] == "release1"
+    assert client.get(f"/runs/{run_id}").json()["status"] == "queued"
+    assert task_client.create_task.call_args.kwargs["task"]["http_request"]["url"].endswith(run_id)
+    api.POOL.submit.assert_not_called()
+
+
+def test_catalog_pins_immutable_release(monkeypatch, tmp_path):
+    store = ObjectStore(str(tmp_path / "objects"))
+    store.write_json("live/current.json", {"release_id": "one"})
+    store.write_json("releases/one/jobs.json", [{"job_id": "a"}])
+    store.write_bytes("releases/one/jds.jsonl", b'{"job_id":"a"}\n')
+    store.write_bytes("releases/one/vectors.jsonl", b'{"job_id":"a"}\n')
+    import hashlib
+    store.write_json("releases/one/manifest.json", {
+        "release_id": "one", "indexed_job_count": 1,
+        "jobs_key": "releases/one/jobs.json", "parses_key": "releases/one/jds.jsonl",
+        "vectors_key": "releases/one/vectors.jsonl",
+        "artifact_sha256": {
+            "jobs": hashlib.sha256(store.read_bytes("releases/one/jobs.json")).hexdigest(),
+            "parses": hashlib.sha256(store.read_bytes("releases/one/jds.jsonl")).hexdigest(),
+            "vectors": hashlib.sha256(store.read_bytes("releases/one/vectors.jsonl")).hexdigest(),
+        }})
+    monkeypatch.setattr(catalog_module, "REPO", tmp_path)
+    monkeypatch.setenv("CAREERGRAPH_DATA_STORE", str(tmp_path / "objects"))
+    pinned = catalog_module.load_catalog_release()
+    store.write_json("live/current.json", {"release_id": "two"}, create_only=False)
+    assert catalog_module.load_catalog_release("one").jobs == pinned.jobs

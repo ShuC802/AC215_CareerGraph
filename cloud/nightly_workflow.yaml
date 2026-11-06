@@ -1,0 +1,10 @@
+main:
+  params: [args]
+  steps:
+    - launch_job_pipeline:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${"projects/" + args.project + "/locations/" + args.region + "/jobs/careergraph-job-launcher"}
+        result: launch_result
+    - return_execution:
+        return: ${launch_result}

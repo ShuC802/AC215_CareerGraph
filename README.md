@@ -1,5 +1,9 @@
 # CareerGraph
 
+For the MS3 serverless Tracker-to-CareerGraph pipeline, see
+[cloud/README.md](cloud/README.md). The Docker Compose instructions below
+continue to run the fixed 239-job development baseline.
+
 CareerGraph matches one uploaded resume and selected job preferences against a
 fixed snapshot of 239 early-career DA, DS, MLE, and DE jobs. The demo shows
 retrieved candidates while detailed matching runs, then displays up to eight

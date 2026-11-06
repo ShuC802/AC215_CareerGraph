@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, integrated]
+    branches: [main, integrated, ms3-jasper]
   push:
-    branches: [main, integrated]
+    branches: [main, integrated, ms3-jasper]
   workflow_dispatch:
 
 permissions:
@@ -35,10 +35,18 @@ jobs:
         run: |
           test_status=0
           # Separate processes avoid collisions between component module names.
-          for suite in api-service resume-extractor matcher recommender; do
+          for suite in api-service job-pipeline resume-extractor matcher recommender; do
             uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
           done
           exit "$test_status"
+
+      - name: Compile Vertex AI pipeline
+        env:
+          JOB_PIPELINE_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+        run: |
+          uv sync --locked --project src/job-pipeline --extra compile
+          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --output /tmp/job_pipeline.json
+          python3 -m json.tool /tmp/job_pipeline.json > /dev/null
 
   docker:
     name: Docker smoke test
@@ -51,8 +59,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build both images
-        run: docker compose -f compose.yaml build
+      - name: Build all images
+        run: |
+          docker compose -f compose.yaml build
+          docker build -f src/job-pipeline/Dockerfile -t careergraph-job-pipeline:ci .
       - name: Start the app without cloud credentials
         run: docker compose -f compose.yaml up -d --wait --wait-timeout 90
       - name: Check frontend and API proxy

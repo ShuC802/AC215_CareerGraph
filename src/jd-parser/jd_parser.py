@@ -163,9 +163,18 @@ def _verbatim_span(source: str, proposed: str) -> str | None:
     return match.group(0) if match else None
 
 
-def parse_job(job: Job, client, *, model: str, on_note=None) -> JDRequirements:
+def parse_job(job: Job, client, *, model: str, on_note=None,
+              force_review_quotes: list[str] | None = None) -> JDRequirements:
     """Extract explicit clauses locally and send only uncertain clauses to the model."""
     routed = route(job.description_text)
+    if force_review_quotes:
+        from clause_router import Clause
+        for index, quote in enumerate(force_review_quotes, 1):
+            if quote not in job.description_text or quote not in {text for text, _ in routed.ignored}:
+                raise ValueError("Audit quote is not an ignored source clause")
+            routed.pending.append(Clause(f"A{index}", quote, None))
+        forced = set(force_review_quotes)
+        routed.ignored = [(text, reason) for text, reason in routed.ignored if text not in forced]
     requirements = routed.requirements
     classification = [clause for clause in routed.pending if clause.purpose == "classification"]
     qualifications = [clause for clause in routed.pending if clause.purpose == "qualification"]

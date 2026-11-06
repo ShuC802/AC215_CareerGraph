@@ -41,9 +41,11 @@ def project_id() -> str:
     raise ValueError("Set GCP_PROJECT_ID for Vertex embeddings")
 
 
-def load_catalog() -> tuple[list[dict], dict[str, dict]]:
-    jobs = json.loads(JOBS.read_text(encoding="utf-8-sig"))
-    jds = {j["job_id"]: j for line in JDS.read_text(encoding="utf-8-sig").splitlines()
+def load_catalog(jobs_path: Path | None = None, jds_path: Path | None = None) -> tuple[list[dict], dict[str, dict]]:
+    jobs_path = jobs_path or JOBS
+    jds_path = jds_path or JDS
+    jobs = json.loads(jobs_path.read_text(encoding="utf-8-sig"))
+    jds = {j["job_id"]: j for line in jds_path.read_text(encoding="utf-8-sig").splitlines()
            if line.strip() for j in [json.loads(line)]}
     if len(jobs) != len(jds) or len({j["job_id"] for j in jobs}) != len(jobs):
         raise ValueError("Job and parsed-JD snapshots have different or duplicate IDs")
@@ -117,10 +119,10 @@ def load_index(path: Path = INDEX) -> dict[str, dict]:
     return index
 
 
-def prepare_index(path: Path = INDEX) -> dict:
+def prepare_index(path: Path = INDEX, *, jobs_path: Path | None = None, jds_path: Path | None = None) -> dict:
     """Reuse unchanged vectors; embed only new/changed JD text after a job update."""
     project = project_id()
-    jobs, jds = load_catalog()
+    jobs, jds = load_catalog(jobs_path, jds_path) if jobs_path or jds_path else load_catalog()
     old = load_index(path) if path.exists() else {}
     rows, created = [], 0
     for job in jobs:
@@ -128,10 +130,11 @@ def prepare_index(path: Path = INDEX) -> dict:
         value = job_text(job, jd)
         digest = text_hash(value)
         cached = old.get(job["job_id"])
-        if cached and cached.get("text_sha256") == digest and cached.get("snapshot_id") == job["snapshot_id"] \
+        if cached and cached.get("text_sha256") == digest \
                 and cached.get("model") == MODEL and cached.get("dimensions") == DIMENSIONS \
                 and cached.get("text_version") == TEXT_VERSION:
-            rows.append({**cached, "content_hash": job.get("content_hash")})
+            rows.append({**cached, "snapshot_id": job["snapshot_id"],
+                         "content_hash": job.get("content_hash")})
             continue
         vector, _ = embed(value, "RETRIEVAL_DOCUMENT", project, job["title"])
         rows.append({"job_id": job["job_id"], "snapshot_id": job["snapshot_id"],
@@ -178,10 +181,11 @@ def bm25(query: str, documents: list[str]) -> list[float]:
     return scores
 
 
-def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX) -> dict:
+def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX,
+              jobs_path: Path | None = None, jds_path: Path | None = None) -> dict:
     """Return candidate IDs and trace. Each selected role gets its own 30%/20 cap."""
     project = project_id()
-    jobs, jds = load_catalog()
+    jobs, jds = load_catalog(jobs_path, jds_path) if jobs_path or jds_path else load_catalog()
     index = load_index(index_path)
     chosen = [job for job in jobs if job["role_family"] in preferences["role_families"]
               and job["level"] in preferences["levels"]]

@@ -13,6 +13,7 @@ COPY schemas/ schemas/
 COPY shared/ shared/
 COPY src/api-service/ src/api-service/
 COPY src/retrieval/ src/retrieval/
+COPY src/job-pipeline/careergraph_jobs/ src/job-pipeline/careergraph_jobs/
 COPY src/resume-extractor/ src/resume-extractor/
 COPY src/matcher/ src/matcher/
 COPY src/recommender/ src/recommender/
