@@ -5,6 +5,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "cloud"))
 
@@ -92,7 +94,7 @@ def test_missing_jd_is_accounted_but_not_indexed(tmp_path: Path):
     assert release["status_counts"] == {"indexed": 1, "missing_jd": 1}
 
 
-def test_failed_company_poll_preserves_prior_jobs(tmp_path: Path):
+def test_all_failed_company_polls_reject_incomplete_export(tmp_path: Path):
     store = ObjectStore(str(tmp_path / "objects"))
     db = tracker_db(tmp_path / "tracker.sqlite")
     db.close()
@@ -103,7 +105,7 @@ def test_failed_company_poll_preserves_prior_jobs(tmp_path: Path):
     db.execute("INSERT INTO poll_runs VALUES (2, 1, '2026-11-06T12:00:00+00:00', 0)")
     db.commit()
     db.close()
-    # A failed poll can expose an incomplete export; prior jobs remain in the new snapshot.
+    # With no successful company poll, this export cannot advance any snapshot.
     from careergraph_jobs.contract import sha256
     from careergraph_jobs.ingest import jsonl
     raw = jsonl([{"company": "Example", "provider": "greenhouse", "requisition_id": "bad",
@@ -112,9 +114,9 @@ def test_failed_company_poll_preserves_prior_jobs(tmp_path: Path):
     store.write_bytes("exports/tracker2/jobs.jsonl", raw)
     store.write_json("exports/tracker2/manifest.json", {"run_id": "tracker2", "jobs_key": "exports/tracker2/jobs.jsonl",
                      "jobs_sha256": sha256(raw), "job_count": 1, "companies": {"Example": "failed"}})
-    result = ingest(store, "tracker2", "run2")
-    assert result["job_count"] == 2
-    assert result["failed_companies"] == ["Example"]
+    with pytest.raises(ValueError, match="no successful company poll"):
+        ingest(store, "tracker2", "run2")
+    assert not store.exists("runs/run2/ingest.json")
 
 
 def test_tracker_producer_contract_matches_ingest(tmp_path: Path):

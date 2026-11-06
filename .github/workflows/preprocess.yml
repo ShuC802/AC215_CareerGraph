@@ -1,0 +1,94 @@
+name: Preprocessing CI and publish
+
+on:
+  pull_request:
+    branches: [ms3-jasper]
+  push:
+    branches: [ms3-jasper]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preprocess:
+    name: Validate preprocessing and publish image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_PROJECT_ID: ms3-run-513900
+      ARTIFACT_HOST: us-central1-docker.pkg.dev
+      JOB_PIPELINE_IMAGE: us-central1-docker.pkg.dev/ms3-run-513900/ms3/job-pipeline:${{ github.sha }}
+      SPEC_BUCKET: gs://ms3_data_ingestion/careergraph/specs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.7"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install locked preprocessing dependencies
+        run: uv sync --locked --project src/job-pipeline --extra test --extra compile
+      - name: Test Tracker ingest and JD screening
+        run: uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests/test_preprocessing.py
+      - name: Compile and inspect six-task Vertex spec
+        run: |
+          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py \
+            --mode preprocess --output /tmp/preprocess_pipeline.yaml
+          uv run --no-sync --project src/job-pipeline python - <<'PY'
+          import os
+          import yaml
+
+          with open('/tmp/preprocess_pipeline.yaml', encoding='utf-8') as stream:
+              spec = yaml.safe_load(stream)
+          tasks = spec['root']['dag']['tasks']
+          images = {item['container']['image'] for item in spec['deploymentSpec']['executors'].values()
+                    if 'container' in item}
+          assert len(tasks) == 6, tasks
+          assert images == {os.environ['JOB_PIPELINE_IMAGE']}, images
+          assert not any('parse' in task or 'index' in task or 'audit' in task for task in tasks), tasks
+          print('Six preprocessing tasks reference the commit image; no parser or index task')
+          PY
+      - name: Build preprocessing image
+        run: docker build -f src/job-pipeline/Dockerfile -t "$JOB_PIPELINE_IMAGE" .
+      - name: Authenticate to GCP with GitHub OIDC
+        if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: projects/553070656067/locations/global/workloadIdentityPools/careergraph-github/providers/careergraph-branch
+          service_account: careergraph-image-publisher@ms3-run-513900.iam.gserviceaccount.com
+          token_format: access_token
+      - uses: google-github-actions/setup-gcloud@v3
+        if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
+      - name: Push image to Artifact Registry
+        if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
+        env:
+          GCP_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          printf '%s' "$GCP_ACCESS_TOKEN" | docker login -u oauth2accesstoken \
+            --password-stdin "https://$ARTIFACT_HOST"
+          docker push "$JOB_PIPELINE_IMAGE"
+      - name: Upload immutable and current Vertex specs
+        if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
+        run: |
+          gcloud storage cp /tmp/preprocess_pipeline.yaml \
+            "$SPEC_BUCKET/preprocess_pipeline-${GITHUB_SHA}.yaml"
+          gcloud storage cp /tmp/preprocess_pipeline.yaml \
+            "$SPEC_BUCKET/preprocess_pipeline.yaml"
+          {
+            echo '### CareerGraph preprocess publish'
+            echo "- Image: \`$JOB_PIPELINE_IMAGE\`"
+            echo "- Immutable spec: \`$SPEC_BUCKET/preprocess_pipeline-${GITHUB_SHA}.yaml\`"
+            echo "- Current spec: \`$SPEC_BUCKET/preprocess_pipeline.yaml\`"
+            echo '- Vertex run: not started by this workflow'
+          } >> "$GITHUB_STEP_SUMMARY"

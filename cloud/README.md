@@ -83,6 +83,7 @@ run compares against that pointer, independently of `live/current.json`, so a
 preprocess-only trial can produce a real day-two diff without publishing a job
 search release. A failed company poll carries its previous jobs forward with
 `source_verified=false`; those jobs are not closed or sent to the parser.
+An export with no successful company polls is rejected before a new snapshot.
 
 ## Local verification
 
@@ -108,14 +109,16 @@ It has no parser or embedding task.
 
 ## Automatic image and spec publishing from GitHub
 
-The `publish-preprocess` job in `.github/workflows/ci.yml` runs on successful
-pushes to `ms3-jasper` (or a manual Actions dispatch on that branch), after
-offline tests and Docker smoke tests. GitHub Actions builds the job-pipeline
-image, tags it with the full commit SHA, pushes it to Artifact Registry, then
-compiles the **preprocess-only** Vertex spec with that exact image and uploads
-both `careergraph/specs/preprocess_pipeline-<SHA>.yaml` and the current pointer
+The dedicated `.github/workflows/preprocess.yml` workflow runs on pushes to
+`ms3-jasper`. It tests preprocessing, compiles and inspects the six-task Vertex
+graph, and builds the job-pipeline Docker image. The spec and image both refer
+to the full commit SHA. After these checks, GitHub Actions authenticates to
+GCP, pushes the image to Artifact Registry, and uploads both
+`careergraph/specs/preprocess_pipeline-<SHA>.yaml` and the current spec
 `careergraph/specs/preprocess_pipeline.yaml`. If pushing the image fails, the
-spec is not updated. This workflow does **not** run Vertex, parse JDs, schedule
+spec is not updated. The older `.github/workflows/ci.yml` continues to check
+the demo app on `main` and `integrated`; its full-pipeline tests are not a gate
+for this branch. This workflow does **not** run Vertex, parse JDs, schedule
 Tracker, or publish a search release. No Cloud Build GitHub connection or JSON
 service-account key is needed. `cloud/cloudbuild.preprocess.yaml` remains only
 as a manual fallback.
@@ -167,9 +170,12 @@ does not grant permissions on other buckets. The publisher cannot start Vertex
 pipeline runs. Do not add the publisher's permissions to
 `ingestion-pipeline@...` or the old Cloud Build default compute account.
 
-After IAM propagation, push this workflow to `ms3-jasper` or use GitHub Actions
-→ CI → Run workflow → `ms3-jasper`. Check that `Offline tests`, `Docker smoke
-test`, and `Publish preprocessing image and Vertex spec` all succeed. Then in
+After IAM propagation, push this workflow to `ms3-jasper`. If the first run
+failed because IAM was not ready, use GitHub Actions → Preprocessing CI and
+publish → that run → Re-run all jobs. Check that
+`Validate preprocessing and publish image` succeeds and that its `Push image to
+Artifact Registry` and `Upload immutable and current Vertex specs` steps both
+completed. Then in
 GCP verify the image tag under Artifact Registry → `ms3` → `job-pipeline` and
 both spec objects under GCS → `ms3_data_ingestion` → `careergraph/specs`.
 Each SHA spec is an exact record of which image Vertex would run; the current
