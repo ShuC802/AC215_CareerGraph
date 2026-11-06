@@ -37,16 +37,17 @@ Level = Literal["intern", "campus", "new_grad"]
 
 class JobSource(Strict):
     ats: Literal[
-        "greenhouse", "lever", "ashby", "workday",
+        "greenhouse", "greenhouse_html", "lever", "ashby", "workday",
         "oracle_hcm", "icims_jibe", "smartrecruiters", "phenom_html", "html",
     ]
     source_job_id: str
+    source_listing_id: Optional[str] = None
     url: str
 
 
 class Job(Strict):
     job_id: str
-    snapshot_id: str = Field(pattern=r"^snap_\d{4}-\d{2}-\d{2}(?:_[A-Za-z0-9-]+)?$")
+    snapshot_id: str = Field(pattern=r"^snap_\d{4}-\d{2}-\d{2}(?:_[A-Za-z0-9_-]+)?$")
     source: JobSource
     company: str
     title: str

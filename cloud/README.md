@@ -1,139 +1,150 @@
-# MS3 serverless data flow
+# CareerGraph MS3: preprocessing before JD parsing
 
-The 239-job October dataset remains the local Compose baseline. Cloud mode uses
-versioned releases in GCS. The two triggers do not share a process:
+## What exists now
+
+The Tracker's manual export to `gs://ms3_data_ingestion/careergraph/exports/` has
+been tested separately. It writes **all** active-company job rows, including
+OPEN and CLOSED rows, plus a manifest and `exports/latest.json`. The export is
+source data; Tracker's personal ranking is not imported into CareerGraph.
+
+This branch implements an independent `preprocess` Vertex AI Pipeline:
 
 ```text
-Tracker GitHub Actions poll -> SQLite -> compressed full export + manifest in GCS
-Cloud Scheduler -> Workflows -> Cloud Run launcher job -> ingest/diff in GCS
-  -> Vertex AI Pipeline: JD parse -> coverage audit -> job embedding -> publish
-  -> GCS live/current.json (atomic generation check)
-
-Browser -> public Cloud Run FastAPI -> GCS resume run + Cloud Tasks
-  -> private Cloud Run worker -> resume extraction -> retrieval -> matching
-  -> recommendation -> GCS result -> public FastAPI polling
+Tracker export in GCS
+  -> validate-export (compressed SHA-256, row count, source health)
+  -> ingest-diff (stable IDs, exact JD hash, previous prepared snapshot)
+  -> screen-titles (four role families, explicit senior titles)
+  -> check-jds (missing or suspiciously short source text)
+  -> preprocess-finalize (queues, accounting, prepared/current.json)
 ```
 
-## Data contract and gates
+This mode does **not** run JD requirement parsing, a hosted model, audit,
+embeddings, publishing, or the resume service. The separate `full` pipeline
+definition remains available for later work; it has not been made dependent on
+the preprocessing queue yet. Do not submit `full` to test this stage.
 
-The Tracker export is a complete row set, including OPEN and CLOSED jobs, plus
-per-company poll success. `manifest.json` records the compressed file SHA-256,
-row count, export time, and source run ID. Upload the compressed file, then its
-manifest, then `exports/latest.json` **last**. CareerGraph checks all three
-before ingest. A failed company poll carries its previously published jobs
-forward with `source_verified=false`; it cannot close those jobs.
+The current Tracker GitHub workflow exports only when manually dispatched with
+`upload_to_gcs=true`. A daily GCS export and CareerGraph scheduler are **not**
+deployed by this code change. GCS stores objects; Vertex containers produce the
+screening and queue objects. There is currently no consumer for the refetch
+request queue.
 
-CareerGraph preserves `description` verbatim. Its `content_hash` is SHA-256 of
-that exact JD text, separate from metadata and separate from the Tracker's
-whole-row hash. A new or changed JD gets parsed. Unchanged JD parse and
-embedding artifacts are reused by versioned cache key. Closed jobs stay in
-the snapshot and diff, but leave the published search index.
+## Output contract
 
-Every OPEN job receives a parse, audit, and index status. Common statuses are
-`missing_jd`, `parse_failed`, `audit_uncertain`, `role_level_unknown`, and
-`indexed`. The release manifest counts all OPEN statuses; only `indexed` jobs
-appear in retrieval. The audit checks source-line accounting and gives ignored
-clauses a separate LLM review. This detects some omissions automatically; it
-cannot prove that every semantic requirement was extracted. Uncertain jobs
-remain visible in `status.jsonl` and out of recommendations.
+All paths below are under `gs://ms3_data_ingestion/careergraph/`:
 
-The release contains `jobs.json`, `jd_requirements.jsonl`,
-`job_embeddings.jsonl`, `status.jsonl`, and `manifest.json` under one immutable
-`releases/<run_id>/` prefix. The API pins one release ID when a resume request
-is queued. It verifies artifact checksums on load. A concurrent newer release
-does not change an in-flight request.
-
-## Deploy inputs
-
-Set these values in your deployment environment; they are project-specific:
-
-| Value | Use |
+| Object | Contents |
 | --- | --- |
-| `PROJECT_ID`, `REGION` | GCP project and region for Cloud Run, Vertex AI, Scheduler, Workflows, Tasks |
-| `DATA_STORE=gs://BUCKET/careergraph` | Tracker exports, versioned releases, and resume runs |
-| `PIPELINE_ROOT=gs://BUCKET/vertex-pipelines` | Vertex AI Pipeline artifacts |
-| `JOB_PIPELINE_IMAGE`, `API_IMAGE` | Artifact Registry image URIs |
-| `PARSER_MODEL` | Hosted parser model used by the existing JD parser |
-| `OPENAI_BASE_URL` | `https://aiplatform.googleapis.com/v1/projects/PROJECT_ID/locations/global/endpoints/openapi` for Vertex MaaS parser/auditor calls |
-| `PIPELINE_SA`, `LAUNCHER_SA`, `API_SA`, `WORKER_SA`, `TASK_INVOKER_SA` | Separate service accounts |
-| `TRACKER_WIF_PROVIDER`, `TRACKER_EXPORT_SA` | GitHub Actions federation for Tracker export |
+| `runs/<run_id>/export_validation.json` | Source checksum, row and company counts |
+| `runs/<run_id>/snapshot.jsonl` | CareerGraph job records with exact source JD text and hash |
+| `runs/<run_id>/diff.jsonl` | One action per stable job ID: new, reopened, closed, changed, unchanged |
+| `runs/<run_id>/title_screening.jsonl` | Title-only scope decision for each snapshot row |
+| `runs/<run_id>/screening.jsonl` | One final screening decision and reason per snapshot row |
+| `runs/<run_id>/parse_queue.jsonl` | Full source JD records for target, OPEN, verified jobs with usable text |
+| `runs/<run_id>/refetch_requests.jsonl` | Target job IDs and ATS locator data for missing/suspicious text |
+| `runs/<run_id>/summary.json` | Counts, artifact locations and checksums |
+| `prepared/current.json` | Pointer to the last successfully prepared snapshot; used by the next diff |
 
-Enable Cloud Run, Cloud Build or Artifact Registry, GCS, Vertex AI, Cloud Tasks,
-Workflows, Cloud Scheduler, and IAM Credentials APIs. The Tracker export account
-can create `exports/*` objects and update `exports/latest.json`. The launcher
-can read exports, write `runs/*`, and submit Vertex Pipeline jobs using
-`PIPELINE_SA`. The pipeline account can read/write pipeline objects, call the
-parser model and Vertex embeddings, and update `live/current.json`. The API
-reads `live/*` and `releases/*`, writes `resume-runs/*`, and enqueues Tasks.
-The task invoker has `run.invoker` on the private worker. Grant each account
-access to its exact resources and verify the IAM bindings before scheduling.
+`refetch_requests.jsonl` is a request list, not a repaired JD. The Tracker must
+later read it and make targeted ATS detail requests, then export a new immutable
+snapshot. The current Workday poll already retries short historical descriptions;
+other ATS providers still need targeted refetch logic. An empty or short JD is
+flagged without claiming its original ATS page is complete or incomplete with
+certainty. A JD shorter than 100 non-whitespace characters is flagged as
+`suspect_short`; this threshold is configurable in `preprocessing.py`.
 
-Set `OPENAI_BASE_URL` on the API service to the Vertex MaaS URL above, and set
-`GCP_PROJECT_ID`, `OPENAI_MODEL`, and `RESUME_MODEL`. These are needed for the
-existing resume parser/matcher. The JD parse and audit tasks in the Vertex
-Pipeline set `OPENAI_BASE_URL` on each KFP task explicitly; Cloud Run Job
-environment variables are not inherited by Vertex Pipeline task containers.
-The launcher identity also needs permission to submit Vertex jobs as
-`PIPELINE_SA` (`iam.serviceAccounts.actAs` / Service Account User on that
-account). `PIPELINE_SA` needs Vertex AI user permissions and GCS access to the
-data and pipeline buckets.
+Preprocessing does not interpret degree and years-of-experience alternatives.
+A title such as `Data Scientist` enters the parse queue even if its JD mentions
+three years: the existing JD parser and matcher handle OR qualification paths.
+Mixed-level titles such as `Data Scientist (II-Senior)` are retained rather than
+hard-excluded. The title rules keep all 239 verified October baseline titles.
+The queue includes all currently parse-ready jobs; the later parser cache decides
+which unchanged JDs need another parse.
 
-Build from the repository root:
+The first successful preprocess run advances `prepared/current.json`. The next
+run compares against that pointer, independently of `live/current.json`, so a
+preprocess-only trial can produce a real day-two diff without publishing a job
+search release. A failed company poll carries its previous jobs forward with
+`source_verified=false`; those jobs are not closed or sent to the parser.
 
-```sh
-docker build -f src/job-pipeline/Dockerfile -t "$JOB_PIPELINE_IMAGE" .
-docker build -f src/api-service/Dockerfile -t "$API_IMAGE" .
-docker push "$JOB_PIPELINE_IMAGE"
-docker push "$API_IMAGE"
-JOB_PIPELINE_IMAGE="$JOB_PIPELINE_IMAGE" uv run --project src/job-pipeline --extra compile python cloud/job_pipeline.py --output job_pipeline.json
-gcloud storage cp job_pipeline.json "$DATA_STORE/specs/job_pipeline.json"
+## Local verification
+
+The focused tests use two generated Tracker exports, one changed JD, one repaired
+JD, one removed job, explicit senior and irrelevant titles, a failed company
+poll, and a checksum failure. They do not call any model or GCP API:
+
+```powershell
+python -m unittest discover -s src/job-pipeline/tests -p test_preprocessing.py -v
 ```
 
-Create a Cloud Run **Job** named `careergraph-job-launcher` from the pipeline
-image, with entrypoint `python -m careergraph_jobs` and arguments equivalent to:
+Use an existing Python environment with `kfp` to compile and inspect the Vertex
+graph. The image URI must point to the **built image that contains this branch**:
 
-```text
---store DATA_STORE launch --project PROJECT_ID --region REGION --model PARSER_MODEL
---template DATA_STORE/specs/job_pipeline.json --pipeline-root PIPELINE_ROOT
---service-account PIPELINE_SA
+```powershell
+$env:JOB_PIPELINE_IMAGE = 'us-central1-docker.pkg.dev/ms3-run-513900/ARTIFACT_REPO/job-pipeline:VERSION'
+python cloud/job_pipeline.py --mode preprocess --output preprocess_pipeline.yaml
 ```
 
-Deploy `cloud/nightly_workflow.yaml` as a Workflow with permission to execute
-that job. Schedule it with Cloud Scheduler using an authenticated Workflow
-execution target in the desired timezone. The suggested nightly time is a
-configuration choice, not a code assumption. The launcher refuses an export
-older than 36 hours or one with no successful company polls.
+The compiled graph has five tasks: `validate-export`, `ingest-diff`,
+`screen-titles`, `check-jds`, `finalize-preprocessing`. It has no parser or
+embedding task.
 
-Deploy the API image as two Cloud Run services. The public service uses its
-default `app:app` command. The private worker overrides the command to
-`uvicorn worker:app --app-dir src/api-service --host 0.0.0.0 --port 8000`.
-Set `CAREERGRAPH_DATA_STORE=DATA_STORE` and
-`CAREERGRAPH_RUN_STORE=DATA_STORE` on both. On the public service, also set
-`CAREERGRAPH_WORKER_URL`, `CAREERGRAPH_TASKS_QUEUE` (full queue resource name),
-and `CAREERGRAPH_TASKS_SA`. Set Cloud Tasks dispatch and Cloud Run worker
-timeouts long enough for the existing matching process, up to the supported
-Cloud Tasks HTTP deadline, and keep worker concurrency low while evaluating
-latency. Keep the private service behind IAM; the task uses an OIDC token.
+## First GCP run
 
-For the first cloud test, deploy only the Tracker export, bucket, launcher job,
-Vertex pipeline, and a manual Workflows execution. Do not create the Scheduler
-until one manual run has produced a release and its manifest/status counts have
-been checked. Test the separate resume trigger after the job release is live:
-deploy API and private worker, create the Cloud Tasks queue, and submit one
-sample resume. The October 239-job baseline remains available through local
-Compose; set `CAREERGRAPH_RELEASE_ID` only when deliberately testing a pinned
-Cloud release.
+1. From a terminal in the CareerGraph repository, build and push the image.
+   Replace `ARTIFACT_REPO` with the Docker repository you created in Artifact
+   Registry. This uploads the local source directly to Cloud Build; it does not
+   connect GitHub to Cloud Build:
 
-## Local two-run proof
+   ```powershell
+   $image = 'us-central1-docker.pkg.dev/ms3-run-513900/ARTIFACT_REPO/job-pipeline:preprocess-1'
+   gcloud builds submit . --project ms3-run-513900 `
+     --config cloud/cloudbuild.preprocess.yaml --substitutions "_IMAGE=$image"
+   ```
 
-```sh
-uv run --project src/api-service --group dev python -m pytest -q src/api-service/tests src/job-pipeline/tests
-```
+   The invoking identity must be able to submit builds and the build service
+   identity must be able to push to this Artifact Registry repository.
 
-`test_two_runs_reuse_unchanged_jd_and_vectors` starts from a full export, then
-changes one JD. It verifies one JD change, two jobs still indexed, and exactly
-one new embedding call. The other tests cover an empty JD, a failed company
-poll, the Tracker export contract, and API release pinning. These use fake
-embedding calls; a deployed smoke run still needs live GCP credentials and
-model access. The manifest and status counts from two consecutive live runs
-are the production evidence for the initial load and the next-day delta.
+2. Compile `cloud/job_pipeline.py --mode preprocess` with **that same** image
+   URI and upload the spec:
+
+   ```powershell
+   $env:JOB_PIPELINE_IMAGE = $image
+   uv run --project src/job-pipeline --extra compile python cloud/job_pipeline.py `
+     --mode preprocess --output preprocess_pipeline.yaml
+   gcloud storage cp preprocess_pipeline.yaml `
+     gs://ms3_data_ingestion/careergraph/specs/preprocess_pipeline.yaml
+   ```
+
+3. Submit a Vertex AI Pipeline run in `ms3-run-513900`, region `us-central1`,
+   with `pipeline_root=gs://ms3_data_ingestion/vertex-pipelines`, runtime service
+   account `ingestion-pipeline@ms3-run-513900.iam.gserviceaccount.com`, template
+   `gs://ms3_data_ingestion/careergraph/specs/preprocess_pipeline.yaml`, and:
+
+   ```text
+   store          = gs://ms3_data_ingestion/careergraph
+   tracker_run_id = tracker-manual-42166462613-1
+   run_id         = preprocess_tracker_manual_42166462613_1
+   ```
+
+4. In Vertex AI Pipelines, inspect all five task statuses. In GCS, open
+   `careergraph/runs/preprocess_tracker_manual_42166462613_1/summary.json`.
+   Confirm `export_job_count`, `export_status_counts`,
+   `export_empty_description_count`, `prepared_job_count`, `change_counts`,
+   `decision_counts`, queue lengths,
+   and that `prepared/current.json` points to this run. The first run is a
+   baseline: its jobs will mainly be `new`.
+5. After the next Tracker export exists, submit a **new** `run_id` pinned to that
+   Tracker export. Compare its `summary.json` with the first run. Unchanged jobs
+   should appear as `unchanged` rather than `new`.
+
+The existing Cloud Run launcher can submit this same `preprocess` spec after
+the manual run is verified. Its mode defaults to `preprocess`; it only checks
+source freshness and submits Vertex, leaving ingest and diff visible in Vertex.
+The launcher uses `ingestion-pipeline-launcher@ms3-run-513900.iam.gserviceaccount.com`;
+it needs permission to submit Vertex jobs as the pipeline service account and
+to read the export manifest. Only after manual runs succeed should
+`cloud/nightly_workflow.yaml` and Cloud Scheduler be configured.
+
+The October 239-job MS2 dataset remains a separate local baseline. Running this
+preprocess path does not overwrite it or create a published search release.

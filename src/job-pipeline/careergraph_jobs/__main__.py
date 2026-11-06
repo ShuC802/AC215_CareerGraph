@@ -7,11 +7,12 @@ import json
 from pathlib import Path
 
 from .export_tracker import export_tracker
-from .ingest import ingest
+from .ingest import ingest, validate_export
 from .indexing import index_run
 from .launch import launch
 from .parsing import audit_run, parse_run
 from .publish import publish
+from .preprocessing import check_jds, finalize_preprocessing, screen_titles
 from .storage import ObjectStore
 
 
@@ -26,10 +27,16 @@ def main() -> None:
     ing = commands.add_parser("ingest")
     ing.add_argument("--tracker-run", required=True)
     ing.add_argument("--run-id", required=True)
+    validate = commands.add_parser("validate-export")
+    validate.add_argument("--tracker-run", required=True)
+    validate.add_argument("--run-id", required=True)
+    for name in ("screen-titles", "check-jds", "preprocess-finalize"):
+        commands.add_parser(name).add_argument("--run-id", required=True)
     launch_cli = commands.add_parser("launch")
     launch_cli.add_argument("--project", required=True)
     launch_cli.add_argument("--region", default="us-central1")
-    launch_cli.add_argument("--model", required=True)
+    launch_cli.add_argument("--model")
+    launch_cli.add_argument("--mode", choices=("preprocess", "full"), default="preprocess")
     launch_cli.add_argument("--template", required=True)
     launch_cli.add_argument("--pipeline-root", required=True)
     launch_cli.add_argument("--service-account", required=True)
@@ -47,9 +54,17 @@ def main() -> None:
         result = export_tracker(store, args.db, args.tracker_run, args.poll_started_at)
     elif args.command == "ingest":
         result = ingest(store, args.tracker_run, args.run_id)
+    elif args.command == "validate-export":
+        result = validate_export(store, args.tracker_run, args.run_id)
+    elif args.command == "screen-titles":
+        result = screen_titles(store, args.run_id)
+    elif args.command == "check-jds":
+        result = check_jds(store, args.run_id)
+    elif args.command == "preprocess-finalize":
+        result = finalize_preprocessing(store, args.run_id)
     elif args.command == "launch":
         result = launch(store, project=args.project, region=args.region, model=args.model,
-                        template_path=args.template, pipeline_root=args.pipeline_root,
+                        mode=args.mode, template_path=args.template, pipeline_root=args.pipeline_root,
                         service_account=args.service_account, run_id=args.run_id)
     elif args.command == "parse":
         result = parse_run(store, args.run_id, args.model)

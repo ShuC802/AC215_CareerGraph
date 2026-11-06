@@ -8,7 +8,7 @@ import re
 
 
 ATS_NAMES = {
-    "greenhouse", "lever", "ashby", "workday", "oracle_hcm", "icims_jibe",
+    "greenhouse", "greenhouse_html", "lever", "ashby", "workday", "oracle_hcm", "icims_jibe",
     "smartrecruiters", "phenom_html", "html",
 }
 
@@ -75,7 +75,8 @@ def adapt(row: dict, snapshot_id: str) -> dict:
         raise ValueError("Invalid level")
     return {
         "job_id": stable_id(row), "snapshot_id": snapshot_id,
-        "source": {"ats": ats, "source_job_id": source_job_id, "url": row["official_url"]},
+        "source": {"ats": ats, "source_job_id": source_job_id,
+                   "source_listing_id": row.get("source_listing_id"), "url": row["official_url"]},
         "company": row["company"], "title": title, "location": row.get("location"),
         "role_family": metadata["role_family"], "level": metadata["level"],
         "first_seen_at": row.get("first_seen_at"), "posted_at": row.get("official_created_at"),
