@@ -13,6 +13,7 @@ from .launch import launch
 from .parsing import audit_run, parse_run
 from .publish import publish
 from .preprocessing import check_jds, finalize_preprocessing, screen_titles
+from .source_enrichment import refresh_source_jds
 from .storage import ObjectStore
 
 
@@ -30,7 +31,7 @@ def main() -> None:
     validate = commands.add_parser("validate-export")
     validate.add_argument("--tracker-run", required=True)
     validate.add_argument("--run-id", required=True)
-    for name in ("screen-titles", "check-jds", "preprocess-finalize"):
+    for name in ("screen-titles", "refresh-source-jds", "check-jds", "preprocess-finalize"):
         commands.add_parser(name).add_argument("--run-id", required=True)
     launch_cli = commands.add_parser("launch")
     launch_cli.add_argument("--project", required=True)
@@ -58,6 +59,8 @@ def main() -> None:
         result = validate_export(store, args.tracker_run, args.run_id)
     elif args.command == "screen-titles":
         result = screen_titles(store, args.run_id)
+    elif args.command == "refresh-source-jds":
+        result = refresh_source_jds(store, args.run_id)
     elif args.command == "check-jds":
         result = check_jds(store, args.run_id)
     elif args.command == "preprocess-finalize":

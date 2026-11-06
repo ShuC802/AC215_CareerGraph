@@ -10,7 +10,6 @@ from .ingest import jsonl, read_jsonl
 from .storage import ObjectStore
 
 
-MIN_JD_CHARS = 100  # A quality flag, not proof that an ATS description is complete.
 SENIOR_TITLE = re.compile(
     r"\b(?:senior|sr\.?|staff|principal|lead|manager|director|head|"
     r"vice president|vp|architect|supervisor)\b", re.I,
@@ -77,27 +76,45 @@ def screen_titles(store: ObjectStore, run_id: str) -> dict:
 
 
 def check_jds(store: ObjectStore, run_id: str) -> dict:
-    """Flag missing/suspicious source text without rewriting or semantically parsing it."""
+    """Gate target JDs on official ATS field collection, not Tracker text length."""
     _, jobs = _snapshot(store, run_id)
     title_rows = read_jsonl(store.read_bytes(f"runs/{run_id}/title_screening.jsonl"))
     scope_by_id = {row["job_id"]: row for row in title_rows}
     if len(scope_by_id) != len(jobs) or {job["job_id"] for job in jobs} != set(scope_by_id):
         raise ValueError("Title screening does not cover the ingest snapshot exactly")
+    source_summary = store.read_json(f"runs/{run_id}/source_enrichment.json")
+    checked_rows = read_jsonl(store.read_bytes(source_summary["source_checked_key"]))
+    unresolved_rows = read_jsonl(store.read_bytes(source_summary["source_unresolved_key"]))
+    checked_by_id = {row["job_id"]: row for row in checked_rows}
+    unresolved_by_id = {row["job_id"]: row for row in unresolved_rows}
+    targets = {row["job_id"] for row in title_rows if row["scope"] == "target"}
+    if (len(checked_by_id) != len(checked_rows) or len(unresolved_by_id) != len(unresolved_rows)
+            or set(checked_by_id) & set(unresolved_by_id)
+            or set(checked_by_id) | set(unresolved_by_id) != targets):
+        raise ValueError("Source check does not cover target jobs exactly")
+    raw_by_id = {job["job_id"]: job for job in jobs}
+    for job_id, row in checked_by_id.items():
+        if (row["tracker_content_hash"] != raw_by_id[job_id]["content_hash"]
+                or row["content_hash"] != "sha256:" + sha256(row["description_text"])):
+            raise ValueError(f"Source JD hash mismatch for {job_id}")
     rows = []
     for job in jobs:
         title_result = scope_by_id[job["job_id"]]
-        source_text = job["description_text"]
         if title_result["scope"] != "target":
             jd_status, decision, reason = "not_checked", title_result["scope"], title_result["reason"]
-        elif not source_text.strip():
-            jd_status, decision, reason = "missing", "refetch", "Source description is empty"
-        elif len(source_text.strip()) < MIN_JD_CHARS:
-            jd_status, decision, reason = "suspect_short", "refetch", "Source description is unusually short"
+            jd_chars, jd_hash = len(job["description_text"].strip()), job["content_hash"]
+        elif job["job_id"] in checked_by_id:
+            source = checked_by_id[job["job_id"]]
+            jd_status, decision = "source_checked", "parse"
+            reason = "Official ATS fields collected; page completeness is not guaranteed"
+            jd_chars, jd_hash = len(source["description_text"]), source["content_hash"]
         else:
-            jd_status, decision, reason = "available", "parse", "Source text available; completeness is not guaranteed"
+            source = unresolved_by_id[job["job_id"]]
+            jd_status, decision, reason = "source_unresolved", "refetch", source["reason"]
+            jd_chars, jd_hash = len(job["description_text"].strip()), job["content_hash"]
         rows.append({"job_id": job["job_id"], "role_family": title_result["role_family"],
                      "scope": title_result["scope"], "jd_status": jd_status,
-                     "jd_chars": len(source_text.strip()), "jd_hash": job["content_hash"],
+                     "jd_chars": jd_chars, "jd_hash": jd_hash,
                      "decision": decision, "reason": reason})
     key = f"runs/{run_id}/screening.jsonl"
     _write_once(store, key, jsonl(rows))
@@ -108,6 +125,9 @@ def check_jds(store: ObjectStore, run_id: str) -> dict:
 def finalize_preprocessing(store: ObjectStore, run_id: str) -> dict:
     """Write parser/refetch queues and advance only the prepared-snapshot pointer."""
     ingest, jobs = _snapshot(store, run_id)
+    source = store.read_json(f"runs/{run_id}/source_enrichment.json")
+    checked_by_id = {row["job_id"]: row for row in
+                     read_jsonl(store.read_bytes(source["source_checked_key"]))}
     screening_key = f"runs/{run_id}/screening.jsonl"
     screening = read_jsonl(store.read_bytes(screening_key))
     decisions = {row["job_id"]: row for row in screening}
@@ -116,10 +136,20 @@ def finalize_preprocessing(store: ObjectStore, run_id: str) -> dict:
     parse_queue, refetch_requests = [], []
     for job in jobs:
         decision = decisions[job["job_id"]]
-        if decision["jd_hash"] != job["content_hash"]:
+        checked = checked_by_id.get(job["job_id"])
+        expected_hash = checked["content_hash"] if decision["decision"] == "parse" and checked else job["content_hash"]
+        if decision["jd_hash"] != expected_hash:
             raise ValueError(f"Stale JD screening for {job['job_id']}")
         if decision["decision"] == "parse":
-            parse_queue.append({**job, "role_family": decision["role_family"]})
+            if checked is None:
+                raise ValueError(f"Missing official source text for {job['job_id']}")
+            parse_queue.append({**job, "role_family": decision["role_family"],
+                                "tracker_content_hash": job["content_hash"],
+                                "description_text": checked["description_text"],
+                                "content_hash": checked["content_hash"],
+                                "source_fields": checked["source_fields"],
+                                "source_checked_at": checked["source_checked_at"],
+                                "source_verification": checked["verification"]})
         elif decision["decision"] == "refetch":
             refetch_requests.append({
                 "job_id": job["job_id"], "company": job["company"],
@@ -150,6 +180,13 @@ def finalize_preprocessing(store: ObjectStore, run_id: str) -> dict:
                                            if row["scope"] == "target")),
         "role_counts": dict(Counter(row["role_family"] for row in screening if row["decision"] == "parse")),
         "failed_companies": ingest["failed_companies"],
+        "source_checked_count": source["source_checked_count"],
+        "source_fetched_count": source["source_fetched_count"],
+        "source_reused_count": source["source_reused_count"],
+        "source_unresolved_count": source["unresolved_count"],
+        "source_unresolved_by_reason": source["unresolved_by_reason"],
+        "source_checked_key": source["source_checked_key"],
+        "source_unresolved_key": source["source_unresolved_key"],
         "snapshot_key": ingest["snapshot_key"], "screening_key": screening_key,
         "parse_queue_key": parse_key, "refetch_requests_key": refetch_key,
         "artifact_sha256": {"parse_queue": sha256(parse_data), "refetch_requests": sha256(refetch_data)},
@@ -163,7 +200,8 @@ def finalize_preprocessing(store: ObjectStore, run_id: str) -> dict:
     else:
         store.write_json(summary_key, summary)
     pointer = {"run_id": run_id, "tracker_run_id": ingest["tracker_run_id"],
-               "snapshot_key": ingest["snapshot_key"], "summary_key": summary_key}
+               "snapshot_key": ingest["snapshot_key"],
+               "source_checked_key": source["source_checked_key"], "summary_key": summary_key}
     if not store.exists("prepared/current.json") or store.read_json("prepared/current.json") != pointer:
         store.compare_and_swap_json("prepared/current.json", pointer,
                                     ingest["base_prepared_generation"])

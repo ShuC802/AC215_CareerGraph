@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -14,18 +15,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from careergraph_jobs.contract import sha256
 from careergraph_jobs.ingest import ingest, jsonl, read_jsonl, validate_export
 from careergraph_jobs.preprocessing import check_jds, classify_title, finalize_preprocessing, screen_titles
+from careergraph_jobs.source_enrichment import refresh_source_jds, source_text
 from careergraph_jobs.storage import ObjectStore
 
 
 LONG_JD = (
     "Requirements: Bachelor degree and 3 years of experience OR Master degree and "
-    "2 years of experience OR PhD with no experience requirement. Work with data and Python."
-)
+    "2 years of experience OR PhD with no experience requirement. Work with data and Python. "
+    "Responsibilities include building analytical datasets, documenting methods, collaborating "
+    "with product teams, validating data pipelines, and presenting model results to stakeholders. "
+) * 2
 
 
 def row(requisition: str, title: str, description: str, *, status: str = "OPEN",
         company: str = "Example") -> dict:
-    return {"company": company, "provider": "workday", "requisition_id": requisition,
+    return {"company": company, "provider": "greenhouse", "requisition_id": requisition,
             "source_listing_id": f"/job/{requisition}", "title": title,
             "location": "New York", "official_url": f"https://example.com/job/{requisition}",
             "description": description, "status": status}
@@ -45,6 +49,17 @@ def preprocess(store: ObjectStore, tracker_run: str, run_id: str) -> dict:
     validate_export(store, tracker_run, run_id)
     ingest(store, tracker_run, run_id)
     screen_titles(store, run_id)
+    jobs = read_jsonl(store.read_bytes(f"runs/{run_id}/snapshot.jsonl"))
+    sources = {job["company"]: {"provider": "greenhouse", "token": job["company"].lower()}
+               for job in jobs}
+    postings = {(job["company"].lower(), job["source"]["source_job_id"]):
+                {"content": job["description_text"]} for job in jobs}
+
+    def fetcher(provider, token, wanted):
+        return {job_id: postings[(token, job_id)] for job_id in wanted
+                if (token, job_id) in postings}
+
+    refresh_source_jds(store, run_id, registry=sources, fetcher=fetcher)
     check_jds(store, run_id)
     return finalize_preprocessing(store, run_id)
 
@@ -93,6 +108,7 @@ class PreprocessingTests(unittest.TestCase):
         self.assertEqual(second["change_counts"], {"jd_changed": 2, "unchanged": 4, "closed": 1})
         self.assertEqual(second["decision_counts"]["parse"], 3)
         self.assertEqual(second["decision_counts"]["refetch"], 1)
+        self.assertEqual(second["source_reused_count"], 1)
         self.assertEqual(self.store.read_json("prepared/current.json")["run_id"], "run2")
         self.assertEqual(preprocess(self.store, "tracker2", "run2"), second)
         self.assertFalse(self.store.exists("live/current.json"))
@@ -126,6 +142,54 @@ class PreprocessingTests(unittest.TestCase):
         self.assertEqual(len(jobs), 239)
         excluded = [job["title"] for job in jobs if classify_title(job["title"])[0] != "target"]
         self.assertEqual(excluded, [])
+
+    def test_lever_joins_requirements_and_additional_fields(self) -> None:
+        text, fields = source_text("lever", {
+            "descriptionPlain": "Role introduction.",
+            "lists": [{"text": "Required Qualifications", "content": "<ul><li>Python and SQL</li></ul>"}],
+            "additionalPlain": "Benefits and compensation.",
+        })
+        self.assertIn("Required Qualifications", text)
+        self.assertIn("Python and SQL", text)
+        self.assertIn("Benefits and compensation", text)
+        self.assertEqual(fields, ["descriptionPlain", "lists", "additionalPlain"])
+
+    def test_unchanged_tracker_intro_refreshes_omitted_lever_fields_after_cache_age(self) -> None:
+        raw = {**row("lever-a", "Data Scientist", "Intro paragraph."), "provider": "lever"}
+        registry = {"Example": {"provider": "lever", "token": "example"}}
+        first_day = datetime(2026, 11, 1, tzinfo=timezone.utc)
+
+        def source_with(requirement: str):
+            return lambda provider, token, wanted: {
+                "lever-a": {"descriptionPlain": raw["description"],
+                            "lists": [{"text": "Requirements", "content": requirement + " " + LONG_JD}]}
+            }
+
+        export(self.store, "tracker1", [raw], {"Example": "success"})
+        validate_export(self.store, "tracker1", "run1")
+        ingest(self.store, "tracker1", "run1")
+        screen_titles(self.store, "run1")
+        first_source = refresh_source_jds(self.store, "run1", registry=registry,
+                                          fetcher=source_with("Python"), now=first_day)
+        check_jds(self.store, "run1")
+        first = finalize_preprocessing(self.store, "run1")
+        self.assertEqual(first_source["source_fetched_count"], 1)
+
+        export(self.store, "tracker2", [raw], {"Example": "success"})
+        validate_export(self.store, "tracker2", "run2")
+        ingest(self.store, "tracker2", "run2")
+        screen_titles(self.store, "run2")
+        second_source = refresh_source_jds(self.store, "run2", registry=registry,
+                                           fetcher=source_with("SQL"),
+                                           now=first_day + timedelta(days=8))
+        check_jds(self.store, "run2")
+        second = finalize_preprocessing(self.store, "run2")
+        self.assertEqual(second["change_counts"], {"unchanged": 1})
+        self.assertEqual(second_source["source_fetched_count"], 1)
+        first_jd = read_jsonl(self.store.read_bytes(first["parse_queue_key"]))[0]
+        second_jd = read_jsonl(self.store.read_bytes(second["parse_queue_key"]))[0]
+        self.assertNotEqual(first_jd["content_hash"], second_jd["content_hash"])
+        self.assertIn("SQL", second_jd["description_text"])
 
 
 if __name__ == "__main__":

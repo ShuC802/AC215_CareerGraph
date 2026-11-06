@@ -36,6 +36,14 @@ def screen_titles_component(store: str, run_id: str):
 
 
 @dsl.container_component
+def refresh_source_jds_component(store: str, run_id: str):
+    return dsl.ContainerSpec(
+        image=IMAGE, command=["python", "-m", "careergraph_jobs"],
+        args=["--store", store, "refresh-source-jds", "--run-id", run_id],
+    )
+
+
+@dsl.container_component
 def check_jds_component(store: str, run_id: str):
     return dsl.ContainerSpec(
         image=IMAGE, command=["python", "-m", "careergraph_jobs"],
@@ -60,7 +68,9 @@ def preprocess_pipeline(store: str, tracker_run_id: str, run_id: str):
     ingested.set_memory_limit("2Gi")
     screened = screen_titles_component(store=store, run_id=run_id).after(ingested)
     screened.set_memory_limit("2Gi")
-    checked = check_jds_component(store=store, run_id=run_id).after(screened)
+    refreshed = refresh_source_jds_component(store=store, run_id=run_id).after(screened)
+    refreshed.set_memory_limit("2Gi")
+    checked = check_jds_component(store=store, run_id=run_id).after(refreshed)
     checked.set_memory_limit("2Gi")
     finalized = finalize_preprocessing_component(store=store, run_id=run_id).after(checked)
     finalized.set_memory_limit("2Gi")

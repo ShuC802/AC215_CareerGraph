@@ -14,7 +14,8 @@ Tracker export in GCS
   -> validate-export (compressed SHA-256, row count, source health)
   -> ingest-diff (stable IDs, exact JD hash, previous prepared snapshot)
   -> screen-titles (four role families, explicit senior titles)
-  -> check-jds (missing or suspiciously short source text)
+  -> refresh-source-jds (official ATS fields for target openings, with seven-day cache)
+  -> check-jds (source-retrieved text or unresolved status)
   -> preprocess-finalize (queues, accounting, prepared/current.json)
 ```
 
@@ -23,11 +24,13 @@ embeddings, publishing, or the resume service. The separate `full` pipeline
 definition remains available for later work; it has not been made dependent on
 the preprocessing queue yet. Do not submit `full` to test this stage.
 
-The current Tracker GitHub workflow exports only when manually dispatched with
-`upload_to_gcs=true`. A daily GCS export and CareerGraph scheduler are **not**
-deployed by this code change. GCS stores objects; Vertex containers produce the
-screening and queue objects. There is currently no consumer for the refetch
-request queue.
+The Tracker's current GitHub workflow contains an afternoon GCS export path;
+the manual export has been observed in GCS, but scheduled export success has
+not been verified here. A CareerGraph scheduler is **not** deployed by this
+code change. GCS stores objects; Vertex containers produce the screening and
+queue objects. The four supported ATS sources are refreshed directly by the
+preprocessing step; unresolved providers and request failures remain in a
+separate queue.
 
 ## Output contract
 
@@ -39,27 +42,41 @@ All paths below are under `gs://ms3_data_ingestion/careergraph/`:
 | `runs/<run_id>/snapshot.jsonl` | CareerGraph job records with exact source JD text and hash |
 | `runs/<run_id>/diff.jsonl` | One action per stable job ID: new, reopened, closed, changed, unchanged |
 | `runs/<run_id>/title_screening.jsonl` | Title-only scope decision for each snapshot row |
+| `runs/<run_id>/source_registry.json` | Pinned Tracker company-to-ATS token registry for this run |
+| `runs/<run_id>/source_checked_jds.jsonl` | Current official ATS fields for target OPEN jobs, with full-text hash and field provenance |
+| `runs/<run_id>/source_unresolved.jsonl` | Target jobs whose official JD fields could not be collected |
+| `runs/<run_id>/source_enrichment.json` | Fetch, reuse and unresolved counts by reason |
 | `runs/<run_id>/screening.jsonl` | One final screening decision and reason per snapshot row |
-| `runs/<run_id>/parse_queue.jsonl` | Full source JD records for target, OPEN, verified jobs with usable text |
-| `runs/<run_id>/refetch_requests.jsonl` | Target job IDs and ATS locator data for missing/suspicious text |
+| `runs/<run_id>/parse_queue.jsonl` | Target OPEN jobs with source-retrieved text for the later JD parser |
+| `runs/<run_id>/refetch_requests.jsonl` | Target job IDs and ATS locator data still needing source repair |
 | `runs/<run_id>/summary.json` | Counts, artifact locations and checksums |
 | `prepared/current.json` | Pointer to the last successfully prepared snapshot; used by the next diff |
 
-`refetch_requests.jsonl` is a request list, not a repaired JD. The Tracker must
-later read it and make targeted ATS detail requests, then export a new immutable
-snapshot. The current Workday poll already retries short historical descriptions;
-other ATS providers still need targeted refetch logic. An empty or short JD is
-flagged without claiming its original ATS page is complete or incomplete with
-certainty. A JD shorter than 100 non-whitespace characters is flagged as
-`suspect_short`; this threshold is configurable in `preprocessing.py`.
+`refresh-source-jds` uses the same field-joining approach tested locally on the
+Tracker export: Greenhouse `content`, Ashby description HTML/plain, Lever
+`descriptionPlain + lists + additionalPlain + salaryDescriptionPlain`, and
+SmartRecruiters job-ad sections. It accepts text only when it has at least 300
+non-whitespace characters and 50 words. This is **source-field collection**, not
+proof that every company page is complete. Workday, Oracle HCM, HTML-only and
+other unsupported ATS jobs remain unresolved and do not enter the parser queue.
+`refetch_requests.jsonl` records those cases, not repaired JDs.
+
+Only target OPEN jobs are refreshed; on the manual 36,362-row export, the
+current four-family title rules find 427 OPEN candidates before source-health
+checks. The separate local 3,802-row training pool uses a deliberately wider
+data-related title filter and includes no classifier labels. It is not a parser
+queue. Unchanged source-checked text is reused for up to seven days; new,
+changed and previously unresolved jobs are retried. This limits daily ATS
+requests while periodically detecting changes in fields omitted by Tracker's
+original description hash.
 
 Preprocessing does not interpret degree and years-of-experience alternatives.
 A title such as `Data Scientist` enters the parse queue even if its JD mentions
 three years: the existing JD parser and matcher handle OR qualification paths.
 Mixed-level titles such as `Data Scientist (II-Senior)` are retained rather than
 hard-excluded. The title rules keep all 239 verified October baseline titles.
-The queue includes all currently parse-ready jobs; the later parser cache decides
-which unchanged JDs need another parse.
+The queue includes all currently source-checked target jobs; the later parser
+cache decides which unchanged JDs need another parse.
 
 The first successful preprocess run advances `prepared/current.json`. The next
 run compares against that pointer, independently of `live/current.json`, so a
@@ -85,19 +102,22 @@ $env:JOB_PIPELINE_IMAGE = 'us-central1-docker.pkg.dev/ms3-run-513900/ARTIFACT_RE
 python cloud/job_pipeline.py --mode preprocess --output preprocess_pipeline.yaml
 ```
 
-The compiled graph has five tasks: `validate-export`, `ingest-diff`,
-`screen-titles`, `check-jds`, `finalize-preprocessing`. It has no parser or
-embedding task.
+The compiled graph has six tasks: `validate-export`, `ingest-diff`,
+`screen-titles`, `refresh-source-jds`, `check-jds`, `finalize-preprocessing`.
+It has no parser or embedding task.
 
 ## First GCP run
 
 1. From a terminal in the CareerGraph repository, build and push the image.
-   Replace `ARTIFACT_REPO` with the Docker repository you created in Artifact
-   Registry. This uploads the local source directly to Cloud Build; it does not
+   The `ms3` Docker repository is the Artifact Registry repository already
+   created in this project. Use a new image tag for this commit so Vertex does
+   not keep running an older image. This uploads the local source directly to
+   Cloud Build; it does not
    connect GitHub to Cloud Build:
 
    ```powershell
-   $image = 'us-central1-docker.pkg.dev/ms3-run-513900/ARTIFACT_REPO/job-pipeline:preprocess-1'
+   $tag = git rev-parse --short HEAD
+   $image = "us-central1-docker.pkg.dev/ms3-run-513900/ms3/job-pipeline:$tag"
    gcloud builds submit . --project ms3-run-513900 `
      --config cloud/cloudbuild.preprocess.yaml --substitutions "_IMAGE=$image"
    ```
@@ -127,11 +147,12 @@ embedding task.
    run_id         = preprocess_tracker_manual_42166462613_1
    ```
 
-4. In Vertex AI Pipelines, inspect all five task statuses. In GCS, open
+4. In Vertex AI Pipelines, inspect all six task statuses. In GCS, open
    `careergraph/runs/preprocess_tracker_manual_42166462613_1/summary.json`.
    Confirm `export_job_count`, `export_status_counts`,
    `export_empty_description_count`, `prepared_job_count`, `change_counts`,
-   `decision_counts`, queue lengths,
+   `source_checked_count`, `source_unresolved_count`,
+   `source_unresolved_by_reason`, `decision_counts`, queue lengths,
    and that `prepared/current.json` points to this run. The first run is a
    baseline: its jobs will mainly be `new`.
 5. After the next Tracker export exists, submit a **new** `run_id` pinned to that
