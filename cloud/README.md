@@ -106,37 +106,79 @@ The compiled graph has six tasks: `validate-export`, `ingest-diff`,
 `screen-titles`, `refresh-source-jds`, `check-jds`, `finalize-preprocessing`.
 It has no parser or embedding task.
 
-## First GCP run
+## Automatic image and spec publishing from GitHub
 
-1. From a terminal in the CareerGraph repository, build and push the image.
-   The `ms3` Docker repository is the Artifact Registry repository already
-   created in this project. Use a new image tag for this commit so Vertex does
-   not keep running an older image. This uploads the local source directly to
-   Cloud Build; it does not
-   connect GitHub to Cloud Build:
+The `publish-preprocess` job in `.github/workflows/ci.yml` runs on successful
+pushes to `ms3-jasper` (or a manual Actions dispatch on that branch), after
+offline tests and Docker smoke tests. GitHub Actions builds the job-pipeline
+image, tags it with the full commit SHA, pushes it to Artifact Registry, then
+compiles the **preprocess-only** Vertex spec with that exact image and uploads
+both `careergraph/specs/preprocess_pipeline-<SHA>.yaml` and the current pointer
+`careergraph/specs/preprocess_pipeline.yaml`. If pushing the image fails, the
+spec is not updated. This workflow does **not** run Vertex, parse JDs, schedule
+Tracker, or publish a search release. No Cloud Build GitHub connection or JSON
+service-account key is needed. `cloud/cloudbuild.preprocess.yaml` remains only
+as a manual fallback.
 
-   ```powershell
-   $tag = git rev-parse --short HEAD
-   $image = "us-central1-docker.pkg.dev/ms3-run-513900/ms3/job-pipeline:$tag"
-   gcloud builds submit . --project ms3-run-513900 `
-     --config cloud/cloudbuild.preprocess.yaml --substitutions "_IMAGE=$image"
-   ```
+### One-time GCP setup
 
-   The invoking identity must be able to submit builds and the build service
-   identity must be able to push to this Artifact Registry repository.
+Run the following **once** in this project's Cloud Shell. These are resource
+IDs, not secrets. The repo is `ShuC802/AC215_CareerGraph`, even though Jasper
+is a collaborator. The provider accepts tokens only from that repository's
+`ms3-jasper` branch. The new publisher service account is separate from the
+Tracker exporter, Vertex runtime, and Cloud Build's default compute account.
 
-2. Compile `cloud/job_pipeline.py --mode preprocess` with **that same** image
-   URI and upload the spec:
+```bash
+PROJECT=ms3-run-513900
+NUMBER=553070656067
+PUBLISHER=careergraph-image-publisher@${PROJECT}.iam.gserviceaccount.com
 
-   ```powershell
-   $env:JOB_PIPELINE_IMAGE = $image
-   uv run --project src/job-pipeline --extra compile python cloud/job_pipeline.py `
-     --mode preprocess --output preprocess_pipeline.yaml
-   gcloud storage cp preprocess_pipeline.yaml `
-     gs://ms3_data_ingestion/careergraph/specs/preprocess_pipeline.yaml
-   ```
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com \
+  sts.googleapis.com artifactregistry.googleapis.com --project="$PROJECT"
 
-3. Submit a Vertex AI Pipeline run in `ms3-run-513900`, region `us-central1`,
+gcloud iam workload-identity-pools create careergraph-github \
+  --project="$PROJECT" --location=global --display-name="CareerGraph GitHub"
+
+gcloud iam workload-identity-pools providers create-oidc careergraph-branch \
+  --project="$PROJECT" --location=global \
+  --workload-identity-pool=careergraph-github \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository == 'ShuC802/AC215_CareerGraph' && assertion.ref == 'refs/heads/ms3-jasper'"
+
+gcloud iam service-accounts create careergraph-image-publisher \
+  --project="$PROJECT" --display-name="CareerGraph image and spec publisher"
+
+gcloud iam service-accounts add-iam-policy-binding "$PUBLISHER" \
+  --project="$PROJECT" --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/careergraph-github/attribute.repository/ShuC802/AC215_CareerGraph"
+
+gcloud artifacts repositories add-iam-policy-binding ms3 \
+  --project="$PROJECT" --location=us-central1 \
+  --member="serviceAccount:$PUBLISHER" --role="roles/artifactregistry.writer"
+
+gcloud storage buckets add-iam-policy-binding gs://ms3_data_ingestion \
+  --member="serviceAccount:$PUBLISHER" --role="roles/storage.objectUser"
+```
+
+The Artifact Registry role is scoped to the existing `ms3` repository. The GCS
+role is on the existing bucket because the job updates the `current` spec; it
+does not grant permissions on other buckets. The publisher cannot start Vertex
+pipeline runs. Do not add the publisher's permissions to
+`ingestion-pipeline@...` or the old Cloud Build default compute account.
+
+After IAM propagation, push this workflow to `ms3-jasper` or use GitHub Actions
+→ CI → Run workflow → `ms3-jasper`. Check that `Offline tests`, `Docker smoke
+test`, and `Publish preprocessing image and Vertex spec` all succeed. Then in
+GCP verify the image tag under Artifact Registry → `ms3` → `job-pipeline` and
+both spec objects under GCS → `ms3_data_ingestion` → `careergraph/specs`.
+Each SHA spec is an exact record of which image Vertex would run; the current
+spec points to the most recently successful publish. A code push does not
+automatically submit a Vertex run.
+
+### First Vertex preprocessing run
+
+1. Submit a Vertex AI Pipeline run in `ms3-run-513900`, region `us-central1`,
    with `pipeline_root=gs://ms3_data_ingestion/vertex-pipelines`, runtime service
    account `ingestion-pipeline@ms3-run-513900.iam.gserviceaccount.com`, template
    `gs://ms3_data_ingestion/careergraph/specs/preprocess_pipeline.yaml`, and:
@@ -147,7 +189,7 @@ It has no parser or embedding task.
    run_id         = preprocess_tracker_manual_42166462613_1
    ```
 
-4. In Vertex AI Pipelines, inspect all six task statuses. In GCS, open
+2. In Vertex AI Pipelines, inspect all six task statuses. In GCS, open
    `careergraph/runs/preprocess_tracker_manual_42166462613_1/summary.json`.
    Confirm `export_job_count`, `export_status_counts`,
    `export_empty_description_count`, `prepared_job_count`, `change_counts`,
@@ -155,7 +197,7 @@ It has no parser or embedding task.
    `source_unresolved_by_reason`, `decision_counts`, queue lengths,
    and that `prepared/current.json` points to this run. The first run is a
    baseline: its jobs will mainly be `new`.
-5. After the next Tracker export exists, submit a **new** `run_id` pinned to that
+3. After the next Tracker export exists, submit a **new** `run_id` pinned to that
    Tracker export. Compare its `summary.json` with the first run. Unchanged jobs
    should appear as `unchanged` rather than `new`.
 

@@ -158,6 +158,7 @@ runtime/
 *.sqlite
 !data/processed/careergraph.sqlite
 .envrc
+gha-creds-*.json
 .venv
 env/
 venv/
