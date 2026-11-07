@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from hashlib import sha256
 from datetime import datetime, timezone
 
 from .ingest import ingest
@@ -41,13 +42,24 @@ def launch(store: ObjectStore, *, project: str, region: str, model: str | None,
     if mode == "full":
         parameters = {"store": store.root, "run_id": run_id,
                       "model": model, "project": project}
+    # A stable Vertex ID closes the gap between submit() and the GCS marker:
+    # a retried launcher can find the already-created pipeline job.
+    slug = re.sub(r"[^a-z0-9-]+", "-", run_id.lower()).strip("-")
+    digest = sha256(run_id.encode()).hexdigest()[:12]
+    job_id = f"careergraph-{mode}-{slug[:90].rstrip('-')}-{digest}"
     job = aiplatform.PipelineJob(
         display_name=f"careergraph-{run_id}", template_path=template_path,
+        job_id=job_id,
         pipeline_root=pipeline_root,
         parameter_values=parameters,
         enable_caching=False,
     )
-    job.submit(service_account=service_account)
+    from google.api_core.exceptions import AlreadyExists
+
+    try:
+        job.submit(service_account=service_account)
+    except AlreadyExists:
+        job = aiplatform.PipelineJob.get(job_id, project=project, location=region)
     result = {"run_id": run_id, "tracker_run_id": latest, "mode": mode,
               "pipeline_job": job.resource_name,
               "source_job_count": source_manifest["job_count"]}
