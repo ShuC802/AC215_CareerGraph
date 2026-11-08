@@ -39,6 +39,7 @@ dependencies = [
     { name = "google-cloud-storage" },
     { name = "openai" },
     { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "requests" },
 ]
 
@@ -59,6 +60,7 @@ requires-dist = [
     { name = "openai", specifier = ">=1.40,<3" },
     { name = "pydantic", specifier = "==2.14.1" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8,<10" },
+    { name = "pyyaml", specifier = ">=6,<7" },
     { name = "requests", specifier = ">=2.31,<3" },
 ]
 provides-extras = ["test", "compile"]

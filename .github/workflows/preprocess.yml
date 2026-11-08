@@ -59,6 +59,8 @@ jobs:
           PY
       - name: Build preprocessing image
         run: docker build -f src/job-pipeline/Dockerfile -t "$JOB_PIPELINE_IMAGE" .
+      - name: Verify launcher image can load Pipeline YAML
+        run: docker run --rm --entrypoint python "$JOB_PIPELINE_IMAGE" -c "import yaml; from google.cloud import aiplatform; print(yaml.__version__)"
       - name: Authenticate to GCP with GitHub OIDC
         if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
         id: auth

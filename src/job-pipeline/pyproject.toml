@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = [
   "google-cloud-storage>=2.18,<4",
   "google-cloud-aiplatform>=1.70,<2",
+  "PyYAML>=6,<7",
   "google-auth>=2.30,<3",
   "requests>=2.31,<3",
   "openai>=1.40,<3",
