@@ -49,14 +49,20 @@ import clause_router as cr  # noqa: E402  (reuse the parser's regex signals as f
 
 LINES = ROOT / "data/labels/lines/lines.jsonl"
 LLM_LABELS = ROOT / "data/labels/lines/labels_llm.jsonl"
+LLM_FIX = ROOT / "data/labels/lines/labels_llm_fix.jsonl"   # relabel_preferred.py overrides
+EXTRA_LINES = ROOT / "data/labels/lines/extra_lines.jsonl"
 MODEL_VERSION = "line-clf-tfidf-lr-v2"
 ALL_GROUPS = ["text", "heading", "simple", "context", "cues", "parser"]
 DEFAULT_GROUPS = "text,heading,simple,context,cues"
 KINDS = ["required", "preferred", "responsibility", "discard", "logistics", ""]
 
 
-def load_rows(labels: str, guide: str | None) -> list[dict]:
+def load_rows(labels: str, guide: str | None, extra: int = 0, fix: bool = True) -> list[dict]:
     rows = [json.loads(x) for x in LINES.read_text(encoding="utf-8").splitlines() if x.strip()]
+    if extra:
+        if not EXTRA_LINES.exists():
+            raise SystemExit("extra_lines.jsonl not found: run export_extra_lines.py and label_llm.py first")
+        rows += [json.loads(x) for x in EXTRA_LINES.read_text(encoding="utf-8").splitlines() if x.strip()]
     # per-job context: relative position, lines since heading, previous line is a heading
     by_job = defaultdict(list)
     for r in rows:
@@ -78,10 +84,33 @@ def load_rows(labels: str, guide: str | None) -> list[dict]:
     for x in LLM_LABELS.read_text(encoding="utf-8").splitlines():
         if x.strip():
             d = json.loads(x)
-            if guide is None or d.get("guide_version") == guide:
+            if (guide is None or d.get("guide_version") == guide) and d.get("model") != "offline":
                 llm[d["line_id"]] = int(d["label_llm"])
+    if fix and LLM_FIX.exists():   # preferred-section relabels replace the v4 labels of those lines
+        n = 0
+        for x in LLM_FIX.read_text(encoding="utf-8").splitlines():
+            if x.strip():
+                d = json.loads(x)
+                if (guide is None or d.get("guide_version") == guide) and d.get("model") != "offline":
+                    n += int(llm.get(d["line_id"]) != int(d["label_llm"]))
+                    llm[d["line_id"]] = int(d["label_llm"])
+        print(f"label fix: {n} labels changed by relabel_preferred.py (turn off with --no-fix)")
     for r in rows:
         r["y"] = llm.get(r["line_id"])
+    if extra:
+        # Use the first N fully labeled extra jobs in a fixed order (learning curve: --extra 100, 200, ...)
+        by_job = defaultdict(list)
+        for r in rows:
+            if r["split"] == "extra":
+                by_job[r["job_id"]].append(r)
+        complete = sorted((j for j, rs in by_job.items() if all(r["y"] is not None for r in rs)),
+                          key=lambda j: __import__("hashlib").sha256(f"curve:{j}".encode()).hexdigest())
+        chosen = set(complete if extra < 0 else complete[:extra])
+        if extra > 0 and len(chosen) < extra:
+            print(f"note: only {len(chosen)} extra jobs are fully labeled (asked for {extra})")
+        for r in rows:
+            if r["split"] == "extra":
+                r["split"] = "train" if r["job_id"] in chosen else "extra_unused"
     return rows
 
 
@@ -187,7 +216,10 @@ def grouped_cv(rows, groups, C, max_features, min_df, folds=5):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--labels", choices=["llm", "parser"], default="llm", help="'parser' is only a smoke test")
+    ap.add_argument("--extra", type=int, default=0,
+                    help="add N LLM-labeled extra jobs (Jasper's pool) to training; -1 = all labeled ones")
     ap.add_argument("--guide", default="line-guide-v2")
+    ap.add_argument("--no-fix", action="store_true", help="ignore labels_llm_fix.jsonl (preferred-section relabels)")
     ap.add_argument("--features", default=DEFAULT_GROUPS, help=f"comma list from {ALL_GROUPS}")
     ap.add_argument("--with-parser", action="store_true", help="shortcut: add the 'parser' feature group")
     ap.add_argument("--C", type=float, default=2.0)
@@ -209,15 +241,21 @@ def main() -> int:
         print(f"Unknown feature groups: {sorted(bad)}")
         return 2
 
-    rows = load_rows(args.labels, args.guide if args.labels == "llm" else None)
+    if args.extra and "parser" in groups:
+        print("The 'parser' feature group needs the rule parser's decision, which extra jobs do not have.")
+        return 2
+    rows = load_rows(args.labels, args.guide if args.labels == "llm" else None, args.extra,
+                     fix=not args.no_fix)
     train = [r for r in rows if r["split"] == "train" and r["y"] is not None]
     val = [r for r in rows if r["split"] == "val" and r["y"] is not None]
     missing = sum(1 for r in rows if r["split"] in ("train", "val") and r["y"] is None)
+    n_extra_jobs = len({r["job_id"] for r in train if r["job_id"].startswith(("x:", "x2:"))})
     if len(train) < 50 or len(val) < 20:
         print(f"Not enough labeled lines yet (train {len(train)}, val {len(val)}). Run label_llm.py first.")
         return 2
     print(f"train {len(train)} lines ({sum(r['y'] for r in train)} positive), val {len(val)} "
-          f"({sum(r['y'] for r in val)} positive); unlabeled train/val lines: {missing}; features: {','.join(groups)}")
+          f"({sum(r['y'] for r in val)} positive); unlabeled train/val lines: {missing}; extra jobs in train: {n_extra_jobs}; "
+          f"features: {','.join(groups)}")
 
     sweep = []
     C = args.C
@@ -237,11 +275,12 @@ def main() -> int:
         print(f"grouped 5-fold CV F1 at C={C}: {m:.3f} ± {s_:.3f}")
 
     tag = "-".join(g for g in groups if g not in ("text", "heading", "simple")) or "basic"
-    name = args.name or f"tfidf-lr-{tag}-C{C}"
+    fixed = not args.no_fix and args.labels == "llm" and LLM_FIX.exists()
+    name = args.name or (f"tfidf-lr-{tag}-C{C}" + (f"-extra{args.extra}" if args.extra else "") + ("-pfix" if fixed else ""))
     out = args.out / name
     out.mkdir(parents=True, exist_ok=True)
     config = {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()}
-    config.update(model_version=MODEL_VERSION, feature_groups=groups, C=C, train_lines=len(train),
+    config.update(label_fix=fixed, model_version=MODEL_VERSION, feature_groups=groups, C=C, train_lines=len(train), extra_jobs=n_extra_jobs,
                   val_lines=len(val), unlabeled=missing)
 
     run = None

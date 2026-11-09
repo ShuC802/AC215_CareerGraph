@@ -134,13 +134,15 @@ def main() -> int:
 
     # Keep earlier results so a rerun only adds jobs (the LLM cache also makes repeats free).
     out_path = OUT / "labels_llm.jsonl"
-    existing = {}
+    existing, others = {}, []
     if out_path.exists():
         for x in out_path.read_text(encoding="utf-8").splitlines():
             if x.strip():
                 d = json.loads(x)
                 if d.get("model") == model and d.get("guide_version") == GUIDE_VERSION:
                     existing[d["line_id"]] = d
+                else:
+                    others.append(d)   # labels from other models / guides are kept, never overwritten
 
     failed = {}
     def work(jid):  # noqa: E306
@@ -168,9 +170,11 @@ def main() -> int:
                   + (f"  PROBLEMS: {'; '.join(problems[:3])}" if problems else ""), flush=True)
 
     OUT.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
-        for d in existing.values():
+    tmp = out_path.with_suffix(".jsonl.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        for d in others + list(existing.values()):
             f.write(json.dumps(d, ensure_ascii=False) + "\n")
+    tmp.replace(out_path)
 
     # Review sheet: lines.csv plus the LLM label
     with open(OUT / "lines.csv", encoding="utf-8-sig") as f:
@@ -182,11 +186,14 @@ def main() -> int:
         w.writeheader()
         w.writerows(sheet)
 
+    this_run = [r for jid in job_ids for r in by_job[jid] if r["line_id"] in existing]
+    print(f"\nThis run: {len(this_run)} of {sum(len(by_job[j]) for j in job_ids)} lines labeled "
+          f"({sum(existing[r['line_id']]['label_llm'] for r in this_run)} labeled 1).")
     labeled = [r for r in sheet if r["label_llm"] != ""]
     agree = sum(1 for r in labeled if int(r["label_llm"]) == int(r["parser_kept"]))
     kept_noise = sum(1 for r in labeled if int(r["parser_kept"]) == 1 and int(r["label_llm"]) == 0)
     skipped_req = sum(1 for r in labeled if int(r["parser_kept"]) == 0 and int(r["label_llm"]) == 1)
-    print(f"\n{len(labeled)} lines have an LLM label ({model}).")
+    print(f"{len(labeled)} snapshot lines have an LLM label ({model}).")
     if labeled:
         print(f"LLM vs parser: agree {agree} ({agree / len(labeled):.1%}); parser kept but LLM says 0: {kept_noise}; "
               f"parser skipped but LLM says 1: {skipped_req}")

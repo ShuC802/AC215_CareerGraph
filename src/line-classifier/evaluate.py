@@ -1,6 +1,6 @@
 """Compare systems on the human-reviewed test set: the rule parser (baseline), the LLM labels, and trained models.
 
-Gold labels: label_human in data/labels/lines/test_draft_claude.csv (Claude-drafted, human-reviewed).
+Gold labels: label_human in data/labels/lines/test_draft.csv (Claude-drafted, human-reviewed).
 Positive class = "check this line against the resume".
 
 Run from the repository root:
@@ -61,7 +61,7 @@ def bootstrap(gold: dict, pred: dict, job_of: dict, base: dict | None = None, n:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--gold", type=Path, default=LABELS / "test_draft_claude.csv")
+    ap.add_argument("--gold", type=Path, default=LABELS / "test_draft.csv")
     ap.add_argument("--models", nargs="*", default=[],
                     help="predictions.jsonl files or patterns (quoted globs work in PowerShell too), "
                          "e.g. 'out/line-classifier/*/predictions.jsonl'")
@@ -88,10 +88,20 @@ def main() -> int:
         for x in llm_path.read_text(encoding="utf-8").splitlines():
             if x.strip():
                 d = json.loads(x)
-                if d.get("guide_version") == args.guide and d["line_id"] in gold:
+                if d.get("guide_version") == args.guide and d["line_id"] in gold and d.get("model") != "offline":
                     llm[d["line_id"]] = int(d["label_llm"])
         if llm:
             systems[f"LLM labels ({args.guide})"] = llm
+        fix_path = LABELS / "labels_llm_fix.jsonl"
+        if llm and fix_path.exists():   # same labels with the preferred-section relabels applied
+            fixed = dict(llm)
+            for x in fix_path.read_text(encoding="utf-8").splitlines():
+                if x.strip():
+                    d = json.loads(x)
+                    if d.get("guide_version") == args.guide and d["line_id"] in gold and d.get("model") != "offline":
+                        fixed[d["line_id"]] = int(d["label_llm"])
+            if fixed != llm:
+                systems[f"LLM labels ({args.guide}) + preferred fix"] = fixed
 
     paths = sorted({Path(p) for pat in args.models for p in (glob.glob(pat) or [pat])})
     for path in paths:
