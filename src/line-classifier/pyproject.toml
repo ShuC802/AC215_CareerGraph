@@ -21,6 +21,7 @@ dependencies = [
 nn = [
     "sentence-transformers>=3.0",
     "torch>=2.4",
+    "transformers>=4.40",
 ]
 
 [tool.uv]

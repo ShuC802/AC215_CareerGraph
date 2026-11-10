@@ -37,14 +37,15 @@ used for training or model selection; it was evaluated once for the final compar
 All models share one protocol, so results are directly comparable: the same training data (LLM labels, train split +
 300 extra jobs = 18,076 lines, with the preferred-section fix), the same three inputs (the line, its section heading,
 six simple features: heading, bullet, ends with a colon, digits, length, fragment), hyperparameters chosen by the same
-grouped 5-fold CV on train, the decision threshold chosen on val (best precision with val recall >= 0.85), and one
-evaluation on test. No API calls at inference.
+grouped 5-fold CV on train (model 3: by val, see below), the decision threshold chosen on val by one shared function
+(`train.pick_threshold`: best precision with val recall >= 0.85, grid 0.05-0.995), and one evaluation on test.
+No API calls at inference.
 
 | # | Model | Script | Text representation | Classifier | Selected setting |
 |---|---|---|---|---|---|
 | 1 | TF-IDF + LR | `train.py` | TF-IDF word 1-2 grams + char 3-5 grams (line), TF-IDF (heading) | logistic regression, balanced | C = 4, threshold 0.61 |
 | 2 | Embedding + MLP | `train_embed.py` | frozen `BAAI/bge-small-en-v1.5` (local, 384 dims), line and heading encoded separately | one hidden layer (256), positives repeated to balance | alpha = 1.0, threshold 0.73 |
-| 3 | Fine-tuned transformer | in progress | | | |
+| 3 | Fine-tuned transformer | `train_transformer.py` | `BAAI/bge-small-en-v1.5` fine-tuned end to end; input "[CLS] heading [SEP] line [SEP]" | [CLS] vector + six simple features → linear layer, positive loss weight | 5 epochs (best by val), threshold 0.98 (seed 1) |
 
 ## Results
 
@@ -69,6 +70,21 @@ the role it plays (a duty and a requirement can share the same topic). A small n
 | one sentence "heading: line" | MLP | 0.870 ± 0.018 |
 
 CV is flat for alpha 0.001-1 (0.869-0.873) and drops at 3 (0.849). For reference, model 1: 0.886 ± 0.017.
+
+**Model 3** (seed 1; AdamW lr 3e-5, batch 32, max 128 tokens, warm-up 10% then linear decay, weight decay 0.01,
+dropout 0.1; standard settings, not swept: one CPU run takes 1-2 hours). Val F1 at threshold 0.5 after each epoch:
+
+| Run | Epoch 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| `--epochs 3` | 0.876 | 0.894 | 0.908 | | |
+| `--epochs 5` (selected) | 0.855 | 0.880 | 0.905 | 0.904 | **0.910** |
+
+Val F1 levels off after epoch 3; more epochs are unlikely to help much. Selected run on val, at its threshold 0.98:
+precision 0.920, recall 0.890, F1 0.904 (model 1: 0.895, model 2: 0.896). Fine-tuned scores pile up near 0 and 1
+(76% of val lines < 0.05, 21% > 0.95), which is why the threshold grid now extends to 0.995 (models 1 and 2 keep
+their thresholds 0.61 and 0.73; checked with `set_threshold.py`). **Still to do before test:** seeds 2 and 3 with the
+same settings, and grouped 5-fold CV at 5 epochs (GPU recommended); then one test evaluation of all three seeds,
+reporting F1 and the threshold-free average precision for models 1-3.
 
 **Learning curve** (val F1, cleaned extra data, before the preferred fix): 0 extra jobs 0.852, 100 → 0.873,
 200 → 0.876, 300 → 0.877. Gains flatten after ~100 jobs: more of the same data helps little; the next step is a
@@ -117,11 +133,39 @@ uv run --project src/line-classifier python src/line-classifier/evaluate.py --mo
 The `nn` extra installs sentence-transformers and torch (CPU is enough); embeddings are cached in
 `out/line-classifier/_embeddings/`.
 
+Model 3 (fine-tuning; on CPU use `--threads` = number of performance cores, on a GPU it is picked up automatically):
+
+```sh
+uv run --project src/line-classifier --extra nn python src/line-classifier/train_transformer.py --extra 300 --limit 300 --epochs 1   # smoke test, minutes
+uv run --project src/line-classifier --extra nn python src/line-classifier/train_transformer.py --extra 300 --epochs 5 --seed 1     # also --seed 2, --seed 3
+uv run --project src/line-classifier --extra nn python src/line-classifier/train_transformer.py --extra 300 --epochs 5 --seed 1 --cv
+```
+
+Test evaluation, run once after all model 3 seeds exist:
+
+```sh
+uv run --project src/line-classifier python src/line-classifier/evaluate.py --models out/line-classifier/tfidf-lr-basic-C4.0-extra300-pfix/predictions.jsonl out/line-classifier/embed-mlp-separate-bge-small-en-v1.5-a1.0-extra300-pfix/predictions.jsonl "out/line-classifier/finetune-bge-small-en-v1.5-lr3e-05-e5-s*-extra300-pfix/predictions.jsonl"
+```
+
+**Using a trained model** (pipeline / API): `classify.py` splits a JD into lines with the same rules as the export and
+returns a score and keep decision per line, for any of the three model folders (checked: identical scores to the
+training run's predictions on val jobs).
+
+```python
+from classify import LineClassifier            # src/line-classifier on sys.path
+clf = LineClassifier("out/line-classifier/<model folder>")
+kept = [l["text"] for l in clf.classify(job["description_text"]) if l["keep"]]
+```
+
+`set_threshold.py <model folder>` re-picks a threshold from saved val scores without retraining.
+Model files are not in git (`out/` is ignored; model 3 is about 130 MB): retrain with the commands above, or copy the folder.
+
 `train.py --no-fix` ignores the preferred-section fix; `--extra N` sets the learning-curve size; `--wandb` logs the run
 to Weights & Biases. Outputs go to `out/line-classifier/` (git-ignored). Any new model should use the same splits and
 `evaluate.py` so results stay comparable.
 
 ## Next
 
-Model 3 (fine-tuned transformer, same protocol). Training pipeline, W&B tracking, Vertex AI and serving are owned
-by the pipeline workstream; every model here is a CLI script with the same output files, so it can run as a pipeline step.
+Model 3 seeds 2-3 and CV, then the single test evaluation. Training pipeline, W&B tracking, Vertex AI and serving are
+owned by the pipeline workstream; every model here is a CLI script with the same output files (`--wandb` optional), and
+`classify.py` is the inference entry point.

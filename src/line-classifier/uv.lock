@@ -822,6 +822,7 @@ dependencies = [
 nn = [
     { name = "sentence-transformers" },
     { name = "torch" },
+    { name = "transformers" },
 ]
 
 [package.metadata]
@@ -836,6 +837,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.11" },
     { name = "sentence-transformers", marker = "extra == 'nn'", specifier = ">=3.0" },
     { name = "torch", marker = "extra == 'nn'", specifier = ">=2.4" },
+    { name = "transformers", marker = "extra == 'nn'", specifier = ">=4.40" },
     { name = "wandb", specifier = ">=0.17" },
 ]
 provides-extras = ["nn"]

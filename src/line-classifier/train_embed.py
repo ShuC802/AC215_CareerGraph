@@ -43,7 +43,7 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from train import LLM_FIX, ROOT, load_rows, scores  # noqa: E402  (identical data loading and metrics)
+from train import LLM_FIX, ROOT, load_rows, pick_threshold, scores  # noqa: E402  (identical data loading and metrics)
 
 MODEL_VERSION = "line-clf-embed-lr-v1"
 DEFAULT_ENCODER = "BAAI/bge-small-en-v1.5"
@@ -217,13 +217,9 @@ def main() -> int:
     train_seconds = round(time.time() - started, 2)
 
     sva = clf.predict_proba(scaler.transform(Xva))[:, 1]
-    best = (0.5, -1.0)
-    for t in np.arange(0.05, 0.96, 0.01):     # identical threshold rule to train.py
-        p = (sva >= t).astype(int)
-        r, pr = recall_score(yva, p, zero_division=0), precision_score(yva, p, zero_division=0)
-        if r >= args.min_recall and pr > best[1]:
-            best = (round(float(t), 2), pr)
-    threshold = best[0]
+    threshold, found = pick_threshold(yva, sva, args.min_recall)
+    if not found:
+        print(f"note: no threshold reaches val recall >= {args.min_recall}; using 0.5")
     val_metrics = scores(yva, (sva >= threshold).astype(int))
     val_at_05 = scores(yva, (sva >= 0.5).astype(int))
     print(f"val @ threshold {threshold}: {val_metrics}")

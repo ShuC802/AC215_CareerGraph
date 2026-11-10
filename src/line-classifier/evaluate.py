@@ -59,6 +59,22 @@ def bootstrap(gold: dict, pred: dict, job_of: dict, base: dict | None = None, n:
             for k, v in stats.items()}
 
 
+def average_precision(gold: dict, score: dict, job_of: dict, n: int = 1000, seed: int = 0) -> dict:
+    """Threshold-free ranking quality (area under the precision-recall curve), with a 95% interval by job."""
+    from sklearn.metrics import average_precision_score
+    ids = [i for i in gold if i in score]
+    point = average_precision_score([gold[i] for i in ids], [score[i] for i in ids])
+    by_job = defaultdict(list)
+    for i in ids:
+        by_job[job_of[i]].append(i)
+    jobs, rng, vals = sorted(by_job), random.Random(seed), []
+    for _ in range(n):
+        sample = [i for j in (rng.choice(jobs) for _ in jobs) for i in by_job[j]]
+        vals.append(average_precision_score([gold[i] for i in sample], [score[i] for i in sample]))
+    vals.sort()
+    return {"ap": round(float(point), 4), "ap_ci95": [round(vals[int(0.025 * n)], 3), round(vals[int(0.975 * n)], 3)]}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--gold", type=Path, default=LABELS / "test_draft.csv")
@@ -103,19 +119,24 @@ def main() -> int:
             if fixed != llm:
                 systems[f"LLM labels ({args.guide}) + preferred fix"] = fixed
 
+    model_scores = {}
     paths = sorted({Path(p) for pat in args.models for p in (glob.glob(pat) or [pat])})
     for path in paths:
         if not path.exists():
             print(f"skipping {path}: not found")
             continue
-        preds, name = {}, path.parent.name
+        preds, score_of, name = {}, {}, path.parent.name
         for x in path.read_text(encoding="utf-8").splitlines():
             if x.strip():
                 d = json.loads(x)
                 if d["line_id"] in gold:
                     preds[d["line_id"]] = int(d["pred"])
+                    if "score" in d:
+                        score_of[d["line_id"]] = float(d["score"])
                     name = d.get("model", name)
         systems[f"model: {name}"] = preds
+        if len(score_of) == len(gold):
+            model_scores[f"model: {name}"] = score_of
 
     args.out.mkdir(parents=True, exist_ok=True)
     report = {"gold": str(args.gold), "gold_lines": len(gold), "gold_positive": sum(gold.values()),
@@ -131,6 +152,8 @@ def main() -> int:
         if m["coverage"] == 1:
             base = None if name.startswith("rule parser") else systems["rule parser (baseline)"]
             m["ci95"] = bootstrap(gold, pred, {i: meta[i]["job_id"] for i in gold}, base)
+        if name in model_scores:
+            m.update(average_precision(gold, model_scores[name], {i: meta[i]["job_id"] for i in gold}))
         report["systems"][name] = m
         safe = "".join(ch if ch.isalnum() else "_" for ch in name)[:60]
         with open(args.out / f"errors_{safe}.csv", "w", newline="", encoding="utf-8-sig") as f:
@@ -142,17 +165,19 @@ def main() -> int:
                                 meta[i]["company"], meta[i]["section_heading"], meta[i]["text"]])
 
     (args.out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    hdr = "| System | Lines | Precision | Recall | F1 (95% CI by job) | F1 gain vs baseline (95% CI) | Kept but not a requirement | Missed requirements |"
+    hdr = ("| System | Lines | Precision | Recall | F1 (95% CI by job) | F1 gain vs baseline (95% CI) | "
+           "Kept but not a requirement | Missed requirements | Avg precision, threshold-free (95% CI) |")
     md = [f"# Line classifier evaluation", "",
           f"Gold: {len(gold)} lines from {report['gold_jobs']} test jobs, {report['gold_positive']} positive "
           f"(Claude-drafted, reviewed and corrected by a team member; {changed} lines differ from the first draft "
-          f"after review and the lenient v2 rule).", "", hdr, "|---|---|---|---|---|---|---|---|"]
+          f"after review and the lenient v2 rule).", "", hdr, "|---|---|---|---|---|---|---|---|---|"]
     for name, m in report["systems"].items():
         ci = m.get("ci95", {})
         f1ci = f" [{ci['f1'][0]:.3f}, {ci['f1'][1]:.3f}]" if "f1" in ci else ""
         gain = f"[{ci['f1_minus_baseline'][0]:+.3f}, {ci['f1_minus_baseline'][1]:+.3f}]" if "f1_minus_baseline" in ci else "-"
         md.append(f"| {name} | {m['lines']} | {m['precision']:.3f} | {m['recall']:.3f} | {m['f1']:.3f}{f1ci} | {gain} | "
-                  f"{m['kept_but_not_requirement']} | {m['missed_requirements']} |")
+                  f"{m['kept_but_not_requirement']} | {m['missed_requirements']} | "
+                  + (f"{m['ap']:.3f} [{m['ap_ci95'][0]:.3f}, {m['ap_ci95'][1]:.3f}] |" if "ap" in m else "- |"))
     (args.out / "report.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
     for name, m in report["systems"].items():

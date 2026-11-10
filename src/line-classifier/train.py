@@ -193,6 +193,22 @@ def scores(y, pred):
             "n": int(len(y)), "positives": int(sum(y))}
 
 
+THRESHOLD_GRID = np.round(np.concatenate([np.arange(0.05, 0.96, 0.01), np.arange(0.955, 0.9951, 0.005)]), 3)
+
+
+def pick_threshold(y, s, min_recall: float) -> tuple[float, bool]:
+    """Shared rule for all models: the threshold with the best val precision among those with val recall >= min_recall.
+    Grid 0.05-0.95 in steps of 0.01, then 0.955-0.995 in steps of 0.005 (fine-tuned models put many scores near 1).
+    Returns (threshold, found); if no threshold reaches the recall floor, 0.5."""
+    best = (0.5, -1.0)
+    for t in THRESHOLD_GRID:
+        p = (s >= t).astype(int)
+        r, pr = recall_score(y, p, zero_division=0), precision_score(y, p, zero_division=0)
+        if r >= min_recall and pr > best[1]:
+            best = (float(t), pr)
+    return best[0], best[1] >= 0
+
+
 def fit(rows, groups, C, max_features, min_df):
     feats = Features(groups, max_features, min_df)
     X, y = feats.fit_transform(rows), np.array([r["y"] for r in rows])
@@ -295,13 +311,9 @@ def main() -> int:
 
     Xva, yva = feats.transform(val), np.array([r["y"] for r in val])
     sva = clf.predict_proba(Xva)[:, 1]
-    best = (0.5, -1.0)
-    for t in np.arange(0.05, 0.96, 0.01):
-        p = (sva >= t).astype(int)
-        r, pr = recall_score(yva, p, zero_division=0), precision_score(yva, p, zero_division=0)
-        if r >= args.min_recall and pr > best[1]:
-            best = (round(float(t), 2), pr)
-    threshold = best[0]
+    threshold, found = pick_threshold(yva, sva, args.min_recall)
+    if not found:
+        print(f"note: no threshold reaches val recall >= {args.min_recall}; using 0.5")
     val_metrics = scores(yva, (sva >= threshold).astype(int))
     val_at_05 = scores(yva, (sva >= 0.5).astype(int))
     print(f"val @ threshold {threshold}: {val_metrics}")
