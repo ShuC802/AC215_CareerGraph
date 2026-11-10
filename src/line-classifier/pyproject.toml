@@ -16,5 +16,12 @@ dependencies = [
     "requests>=2.31",
 ]
 
+[project.optional-dependencies]
+# models 2 and 3 (embedding + LR, fine-tuned transformer): uv run --project src/line-classifier --extra nn ...
+nn = [
+    "sentence-transformers>=3.0",
+    "torch>=2.4",
+]
+
 [tool.uv]
 package = false
