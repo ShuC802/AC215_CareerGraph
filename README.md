@@ -9,6 +9,9 @@ run with W&B metrics and a model artifact. The [training reproduction guide](clo
 records the successful Job, input hashes, fixed GPU container configuration,
 and commands for a new run. This training workflow is separate from the
 preprocessing pipeline; the model is not yet deployed as a prediction endpoint.
+The [line-classifier serving guide](cloud/line_classifier_serve/README.md)
+documents the exported full-run model, HTTP API, container build, and Cloud Run
+deployment steps.
 
 CareerGraph matches one uploaded resume and selected job preferences against a
 fixed snapshot of 239 early-career DA, DS, MLE, and DE jobs. The demo shows
