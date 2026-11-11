@@ -91,10 +91,10 @@ class LineClassifier:
         else:                                      # training output: rebuilds from the base model, then loads weights
             obj = torch.load(self.dir / "model.pt", map_location="cpu", weights_only=False)
             source = obj["base"]
-            self.model = build_model(source, 6)
+            self.model = build_model(source, 6, revision=obj.get("base_revision"))
             self.model.load_state_dict(obj["state_dict"])
         self.model.to(self.device).eval()
-        self.data = Data(AutoTokenizer.from_pretrained(source), obj["max_len"],
+        self.data = Data(AutoTokenizer.from_pretrained(source, revision=obj.get("base_revision")), obj["max_len"],
                          np.array(obj["simple_mean"], dtype=np.float32), np.array(obj["simple_std"], dtype=np.float32))
         self.kind, self.threshold = "finetune", float(obj["threshold"])
 

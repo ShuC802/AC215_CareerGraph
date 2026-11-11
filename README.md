@@ -4,6 +4,12 @@ For the MS3 serverless Tracker-to-CareerGraph pipeline, see
 [cloud/README.md](cloud/README.md). The Docker Compose instructions below
 continue to run the fixed 239-job development baseline.
 
+The MS3 line-classifier model 3 has a completed five-epoch Vertex AI training
+run with W&B metrics and a model artifact. The [training reproduction guide](cloud/line_classifier_train/README.md)
+records the successful Job, input hashes, fixed GPU container configuration,
+and commands for a new run. This training workflow is separate from the
+preprocessing pipeline; the model is not yet deployed as a prediction endpoint.
+
 CareerGraph matches one uploaded resume and selected job preferences against a
 fixed snapshot of 239 early-career DA, DS, MLE, and DE jobs. The demo shows
 retrieved candidates while detailed matching runs, then displays up to eight

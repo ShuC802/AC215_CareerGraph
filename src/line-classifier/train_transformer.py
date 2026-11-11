@@ -50,7 +50,7 @@ def set_seed(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
-def build_model(base: str, n_simple: int, dropout: float = 0.1):
+def build_model(base: str, n_simple: int, dropout: float = 0.1, *, revision: str | None = None):
     import torch
     from transformers import AutoModel
 
@@ -59,7 +59,7 @@ def build_model(base: str, n_simple: int, dropout: float = 0.1):
 
         def __init__(self):
             super().__init__()
-            self.encoder = AutoModel.from_pretrained(base)
+            self.encoder = AutoModel.from_pretrained(base, revision=revision)
             self.dropout = torch.nn.Dropout(dropout)
             self.head = torch.nn.Linear(self.encoder.config.hidden_size + n_simple, 1)
 
@@ -132,11 +132,11 @@ def train_once(train_rows, val_rows, args, device, log=print):
     from transformers import AutoTokenizer, get_linear_schedule_with_warmup
 
     set_seed(args.seed)
-    tok = AutoTokenizer.from_pretrained(args.base)
+    tok = AutoTokenizer.from_pretrained(args.base, revision=args.base_revision)
     feats = np.array([simple_features(r) for r in train_rows], dtype=np.float32)
     mean, std = feats.mean(0), feats.std(0) + 1e-6
     data = Data(tok, args.max_len, mean, std)
-    model = build_model(args.base, len(SIMPLE_NAMES)).to(device)
+    model = build_model(args.base, len(SIMPLE_NAMES), revision=args.base_revision).to(device)
 
     y = np.array([r["y"] for r in train_rows])
     pos_weight = torch.tensor(float((y == 0).sum()) / max(1, (y == 1).sum()), device=device)
@@ -190,6 +190,7 @@ def train_once(train_rows, val_rows, args, device, log=print):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default=DEFAULT_BASE, help="Hugging Face model to fine-tune")
+    ap.add_argument("--base-revision", default=None, help="Pinned Hugging Face commit for the base model")
     ap.add_argument("--extra", type=int, default=0, help="add N LLM-labeled extra jobs to training (as in train.py)")
     ap.add_argument("--guide", default="line-guide-v2")
     ap.add_argument("--no-fix", action="store_true", help="ignore labels_llm_fix.jsonl (preferred-section relabels)")
@@ -219,7 +220,8 @@ def main() -> int:
         train, val = train[:args.limit], val[:args.limit]
     n_extra_jobs = len({r["job_id"] for r in train if r["job_id"].startswith(("x:", "x2:"))})
     print(f"train {len(train)} lines ({sum(r['y'] for r in train)} positive), val {len(val)} "
-          f"({sum(r['y'] for r in val)} positive); extra jobs in train: {n_extra_jobs}; base: {args.base}; "
+          f"({sum(r['y'] for r in val)} positive); extra jobs in train: {n_extra_jobs}; "
+          f"base: {args.base}@{args.base_revision or 'default'}; "
           f"device: {device}; threads: {torch.get_num_threads()}")
 
     fixed = not args.no_fix and LLM_FIX.exists()
@@ -274,7 +276,8 @@ def main() -> int:
         for r, s in zip(pred_rows, sall):
             f.write(json.dumps({"line_id": r["line_id"], "split": r["split"], "score": round(float(s), 4),
                                 "pred": int(s >= threshold), "model": name}) + "\n")
-    torch.save({"state_dict": model.state_dict(), "base": args.base, "max_len": args.max_len,
+    torch.save({"state_dict": model.state_dict(), "base": args.base, "base_revision": args.base_revision,
+                "max_len": args.max_len,
                 "simple_mean": mean.tolist(), "simple_std": std.tolist(), "threshold": threshold, "config": config},
                out / "model.pt")
     val_errors = [{"line_id": r["line_id"], "company": r["company"], "heading": r["section_heading"],

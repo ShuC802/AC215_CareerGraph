@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data/labels/lines"
 DATA_FILES = ("lines.jsonl", "extra_lines.jsonl", "labels_llm.jsonl",
               "labels_llm_fix.jsonl", "test_draft.csv")
+BASE_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 
 
 def training_command(model: str, output: Path, smoke: bool) -> list[str]:
@@ -33,7 +34,8 @@ def training_command(model: str, output: Path, smoke: bool) -> list[str]:
                 "--out", str(output)]
     if model == "transformer":
         command = [common[0], common[1] + "/train_transformer.py", "--extra", "300",
-                   "--epochs", "5", "--seed", "1", "--out", str(output)]
+                   "--epochs", "5", "--seed", "1", "--base-revision", BASE_REVISION,
+                   "--out", str(output)]
         if smoke:
             command += ["--limit", "300", "--epochs", "1"]
         return command
@@ -96,6 +98,9 @@ def main() -> int:
     output.mkdir(parents=True)
     manifest = {"run_id": run_id, "source_commit": args.source_commit, "model": args.model,
                 "smoke": args.smoke, "data_sha256": hashes, "output_uri": args.output_uri}
+    if args.model == "transformer":
+        manifest["base_model"] = "BAAI/bge-small-en-v1.5"
+        manifest["base_revision"] = BASE_REVISION
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     load_wandb_key(args.wandb_secret_resource)

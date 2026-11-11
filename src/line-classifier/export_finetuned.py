@@ -28,12 +28,13 @@ def main() -> int:
     from train_transformer import build_model
 
     obj = torch.load(args.model_dir / "model.pt", map_location="cpu", weights_only=False)
-    model = build_model(obj["base"], 6)
+    model = build_model(obj["base"], 6, revision=obj.get("base_revision"))
     model.load_state_dict(obj["state_dict"])
     enc_dir = args.model_dir / "encoder"
     model.encoder.save_pretrained(enc_dir)
-    AutoTokenizer.from_pretrained(obj["base"]).save_pretrained(enc_dir)
-    torch.save({"head": model.head.state_dict(), "base": obj["base"], "max_len": obj["max_len"],
+    AutoTokenizer.from_pretrained(obj["base"], revision=obj.get("base_revision")).save_pretrained(enc_dir)
+    torch.save({"head": model.head.state_dict(), "base": obj["base"],
+                "base_revision": obj.get("base_revision"), "max_len": obj["max_len"],
                 "simple_mean": obj["simple_mean"], "simple_std": obj["simple_std"], "threshold": obj["threshold"],
                 "config": obj["config"]}, args.model_dir / "head.pt")
     print(f"Wrote {enc_dir}/ and {args.model_dir / 'head.pt'}; serve with classify.LineClassifier('{args.model_dir}')")

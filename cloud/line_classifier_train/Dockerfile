@@ -1,6 +1,7 @@
 FROM python:3.11-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_PROJECT_ENVIRONMENT=/app/.venv
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_PROJECT_ENVIRONMENT=/app/.venv \
+    LD_LIBRARY_PATH=/usr/local/nvidia/lib64
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
