@@ -31,6 +31,15 @@ run as a run of the fixed image. The base model's upstream `main` revision is
 the historical run supplied the model name without an explicit revision. The recipe below
 pins that revision for future runs.
 
+The fixed image was built from commit `a1a26918fdf5dc2577460840cb66fdd1d93a193d`
+as `us-central1-docker.pkg.dev/ms3-run-513900/ms3/line-classifier-train@sha256:1c00c2d7aa9b9f67c6b4b71782ea5526dccc69ae9dc11bc21dfe05b1fb04234f`.
+Its GPU smoke CustomJob `3524621214465130496` succeeded without a command override.
+The log reports `device: cuda`; its GCS `manifest.json` contains five data hashes and the
+pinned BGE revision. The one-epoch smoke [W&B run](https://forge.coreweave.com/wandb/jasperrrliu-harvard-university/ms3-run/runs/bipojskm)
+synced successfully. Its outputs are under
+`gs://ms3_data_ingestion/careergraph/ml/line-classifier/runs/20261111T222950Z-transformer-repro-smoke/`.
+This smoke verifies the new recipe, not the historical full-run test score.
+
 ## Run from a clean checkout
 
 Prerequisites: permission to create Vertex CustomJobs and act as
