@@ -9,7 +9,8 @@ was trained on, and returns one score per line plus keep = score >= the model's 
     lines = clf.classify(job["description_text"])   # [{"line_no", "text", "section_heading", "is_heading", "score", "keep"}, ...]
     kept = [l["text"] for l in lines if l["keep"]]
 
-Model folders: model 1 and 2 contain model.joblib, model 3 contains model.pt (needs the "nn" extra).
+Model folders: model 1 and 2 contain model.joblib; model 3 contains model.pt, or after export_finetuned.py
+encoder/ + head.pt, which load without any download (needs the "nn" extra: torch + transformers).
 Command line (prints JSON lines):
     uv run --project src/line-classifier python src/line-classifier/classify.py out/line-classifier/<name> --file jd.txt
 """
@@ -62,7 +63,7 @@ def split_lines(description_text: str) -> list[dict]:
 class LineClassifier:
     def __init__(self, model_dir: str | Path, device: str | None = None):
         self.dir = Path(model_dir)
-        if (self.dir / "model.pt").exists():
+        if (self.dir / "head.pt").exists() or (self.dir / "model.pt").exists():
             self._load_finetuned(device)
         elif (self.dir / "model.joblib").exists():
             import joblib
@@ -81,12 +82,19 @@ class LineClassifier:
         import torch
         from transformers import AutoTokenizer
         from train_transformer import Data, build_model
-        obj = torch.load(self.dir / "model.pt", map_location="cpu", weights_only=False)
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
-        self.model = build_model(obj["base"], 6)
-        self.model.load_state_dict(obj["state_dict"])
+        if (self.dir / "head.pt").exists():        # exported by export_finetuned.py: no download needed
+            obj = torch.load(self.dir / "head.pt", map_location="cpu", weights_only=False)
+            source = str(self.dir / "encoder")
+            self.model = build_model(source, 6)
+            self.model.head.load_state_dict(obj["head"])
+        else:                                      # training output: rebuilds from the base model, then loads weights
+            obj = torch.load(self.dir / "model.pt", map_location="cpu", weights_only=False)
+            source = obj["base"]
+            self.model = build_model(source, 6)
+            self.model.load_state_dict(obj["state_dict"])
         self.model.to(self.device).eval()
-        self.data = Data(AutoTokenizer.from_pretrained(obj["base"]), obj["max_len"],
+        self.data = Data(AutoTokenizer.from_pretrained(source), obj["max_len"],
                          np.array(obj["simple_mean"], dtype=np.float32), np.array(obj["simple_std"], dtype=np.float32))
         self.kind, self.threshold = "finetune", float(obj["threshold"])
 
