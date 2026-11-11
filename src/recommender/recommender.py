@@ -19,12 +19,12 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path[:0] = [str(REPO / "schemas"), str(REPO / "shared"), str(REPO / "src" / "matcher")]
 
-from judge import is_soft  # noqa: E402  (same soft-skill rule as the matcher)
+from judge import NO_JUDGMENT, is_soft  # noqa: E402  (same soft-skill rule as the matcher)
 from models import JDRequirements, MatchResult, RecommendationReport, ResumeProfile  # noqa: E402
 from normalize import Normalizer  # noqa: E402
 from recommend import ACTION_ORDER  # noqa: E402  (same action order as the matcher)
 
-RECOMMENDER_VERSION = "recommender-v0.4"
+RECOMMENDER_VERSION = "recommender-v0.5"
 MAX_NOTES = 6
 
 # Lower number = shown first.
@@ -99,15 +99,25 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
         return " or ".join(a["raw"] for a in alts)
 
     groups: dict[str, list] = {}
+    gates = {"not_met": [], "unknown": []}
+    unchecked = []
     for r in match["results"]:
         q = req[r["requirement_id"]]
         if r["priority"] == "eligibility":
-            if r["status"] == "not_met":
-                add("eligibility_not_met", "review", f"Not eligible: {r['reason']}", [r["requirement_id"]])
-            elif r["status"] == "unknown":
-                add("eligibility_unknown", "review", f"Please confirm — {r['reason']}", [r["requirement_id"]] + r["evidence_ids"])
+            if r["status"] in gates:
+                gates[r["status"]].append(r)
             continue
         groups.setdefault(q["source_quote"], []).append(r)
+
+    # One eligibility note per card. A blocker makes the conditions still to confirm moot.
+    rs, key, lead = ((gates["not_met"], "eligibility_not_met", "Not eligible: ") if gates["not_met"]
+                     else (gates["unknown"], "eligibility_unknown", "Please confirm — "))
+    if rs:
+        reasons = dict.fromkeys(r["reason"].rstrip(". ") for r in rs)
+        add(key, "review", lead + "; ".join(reasons) + ".",
+            [x for r in rs for x in [r["requirement_id"]] + r["evidence_ids"]])
+    if gates["not_met"]:
+        groups = {}                                     # not eligible: gap advice for this job is moot
 
     for quote, rs in groups.items():
         rs = sorted(rs, key=lambda r: r["method"] != "alias")          # skills first, then the rest of the line
@@ -129,6 +139,9 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
                     kinds.add("build"); parts.append(f"{name}: missing")
                 cites += [rid] + ids
             else:
+                if r["reason"] == NO_JUDGMENT:                      # counted once below, never quoted
+                    unchecked.append(r)
+                    continue
                 if st == "supported":
                     continue
                 if st == "partial":
@@ -150,8 +163,17 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
         kind = "build" if "build" in kinds else "reframe" if "reframe" in kinds else "review"
         add(f"{prio}_{kind}", kind, f"{name} — " + "; ".join(x.rstrip(". ") for x in parts) + ".", cites)
 
+    if unchecked:
+        n, prio = len(unchecked), "required" if any(r["priority"] == "required" for r in unchecked) else "preferred"
+        add(f"{prio}_review", "review", f"{n} requirement{'s' if n > 1 else ''} could not be checked automatically; "
+                                        f"read {'them' if n > 1 else 'it'} in the posting.",
+            [r["requirement_id"] for r in unchecked])
     notes.sort(key=lambda n: n["_key"])
-    return notes
+    unique = {}                                         # same text twice -> shown once, citing both
+    for n in notes:
+        first = unique.setdefault(n["text"], n)
+        first["cites"] = list(dict.fromkeys(first["cites"] + n["cites"]))
+    return list(unique.values())
 
 
 def required_coverage(match: dict, jd: dict) -> float | None:

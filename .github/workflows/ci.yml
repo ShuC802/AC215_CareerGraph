@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, integrated]
+    branches: [main, integrated, rag, milestone2]
   push:
-    branches: [main, integrated]
+    branches: [main, integrated, rag, milestone2]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +19,20 @@ jobs:
     name: Offline tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      pgvector:
+        image: pgvector/pgvector:0.8.2-pg17
+        env:
+          POSTGRES_DB: careergraph
+          POSTGRES_USER: careergraph
+          POSTGRES_PASSWORD: careergraph
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U careergraph -d careergraph"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      RETRIEVAL_TEST_DATABASE_URL: postgresql://careergraph:careergraph@127.0.0.1:5432/careergraph
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,7 +49,7 @@ jobs:
         run: |
           test_status=0
           # Separate processes avoid collisions between component module names.
-          for suite in api-service job-pipeline resume-extractor matcher recommender; do
+          for suite in api-service job-pipeline resume-extractor jd-parser matcher recommender; do
             uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
           done
           exit "$test_status"

@@ -182,7 +182,8 @@ def bm25(query: str, documents: list[str]) -> list[float]:
 
 
 def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX,
-              jobs_path: Path | None = None, jds_path: Path | None = None) -> dict:
+              jobs_path: Path | None = None, jds_path: Path | None = None,
+              database_url: str | None = None) -> dict:
     """Return candidate IDs and trace. Each selected role gets its own 30%/20 cap."""
     project = project_id()
     jobs, jds = load_catalog(jobs_path, jds_path) if jobs_path or jds_path else load_catalog()
@@ -222,13 +223,32 @@ def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX,
         selected.extend(row["job_id"] for row in winners)
         groups.append({"role_family": role, "pool_count": len(pool), "rerank_count": len(top),
                        "candidate_count": k, "candidates": winners})
-    return {"job_ids": selected, "pool_count": len(chosen), "groups": groups,
-            "embedding": {"model": MODEL, "region": REGION, "dimensions": DIMENSIONS,
-                          "text_version": TEXT_VERSION, "query_sha256": text_hash(query), **stats}}
+    result = {"job_ids": selected, "pool_count": len(chosen), "groups": groups,
+              "embedding": {"model": MODEL, "region": REGION, "dimensions": DIMENSIONS,
+                            "text_version": TEXT_VERSION, "query_sha256": text_hash(query), **stats}}
+    database_url = database_url or os.environ.get("RETRIEVAL_DATABASE_URL")
+    if database_url:
+        import chunk_store
+
+        # Add original-JD context after ranking; reuse this request's one query embedding.
+        result["context"] = chunk_store.retrieve(database_url, jobs, selected, vector)
+    return result
+
+
+def prepare_rag() -> dict:
+    """Prepare the separate chunk index without rewriting existing job vectors."""
+    import chunk_store
+
+    database_url = os.environ.get("RETRIEVAL_DATABASE_URL")
+    if not database_url:
+        raise ValueError("Set RETRIEVAL_DATABASE_URL to prepare the pgvector chunk index")
+    jobs, _ = load_catalog()
+    return chunk_store.prepare(database_url, jobs, lambda text, title:
+                               embed(text, "RETRIEVAL_DOCUMENT", project_id(), title)[0])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["prepare"])
+    parser.add_argument("command", choices=["prepare", "prepare-rag"])
     args = parser.parse_args()
-    print(json.dumps(prepare_index(), indent=2))
+    print(json.dumps(prepare_rag() if args.command == "prepare-rag" else prepare_index(), indent=2))

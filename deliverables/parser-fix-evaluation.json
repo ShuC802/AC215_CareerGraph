@@ -1,0 +1,2612 @@
+{
+  "conclusion": "The section-boundary error is fixed in the controlled refreshed snapshot. Single-run matching scores remain mixed and do not demonstrate a reliable overall quality improvement.",
+  "model": "openai/gpt-oss-120b-maas",
+  "gcp_project": "ap-215",
+  "evaluation_as_of": "2026-10-19",
+  "snapshot_refresh": {
+    "method": "Reparse the 3 jobs with changed routing; reuse previous classifications for the one exactly unchanged pending clause; revalidate and reuse 236 identical routes, preserving original parser versions.",
+    "new_parser_version": "jd-parser-v0.7.10-compensation-boundary",
+    "model": "openai/gpt-oss-120b-maas",
+    "jobs": 239,
+    "reparsed": 3,
+    "reused": 236,
+    "source_sha256": "8ab09beb1a0610396d5b70dc7850f8f53e4903d9f742be3d583b1feccd229ac2",
+    "prior_snapshot_sha256": "58a39ee44acf72579c873018f3b96eaa345db763b68721e39d59b67ab94d7e26",
+    "snapshot_sha256": "f04fee8e0330e1108cca590e471c61708ae043c78925ff98a5e2d47ec4a1aeb2",
+    "unrelated_full_run": "Stopped; partial output in out/rag-quality-after-parser/parser was not used.",
+    "fresh_affected_parse": "Retained in out/rag-quality-after-parser/snapshot but not promoted: the fresh classification omitted one real condition and changed four priorities in an unchanged clause.",
+    "changed_jobs": [
+      {
+        "job_id": "src:4e73407abe68fe49ec21",
+        "action": "reparsed",
+        "parser_version": "jd-parser-v0.7.10-compensation-boundary",
+        "previous_parser_version": "jd-parser-v0.7.9-heading-coverage",
+        "route_unchanged": false,
+        "requirements_before": 14,
+        "requirements_after": 12,
+        "removed_quotes": [
+          "Internship experience and compensation",
+          "We know that creativity and innovation happen more often when teams include diverse ideas, backgrounds, and experiences, and we actively encourage everyone with relevant experience to apply, including people of color, LGBTQ+ and non-binary people, veterans, parents, and individuals with disabilities."
+        ],
+        "added_quotes": []
+      },
+      {
+        "job_id": "src:d4145d95f60178abb57b",
+        "action": "reparsed",
+        "parser_version": "jd-parser-v0.7.10-compensation-boundary",
+        "previous_parser_version": "jd-parser-v0.7.9-heading-coverage",
+        "route_unchanged": false,
+        "requirements_before": 18,
+        "requirements_after": 16,
+        "removed_quotes": [
+          "Internship experience and compensation",
+          "We know that creativity and innovation happen more often when teams include diverse ideas, backgrounds, and experiences, and we actively encourage everyone with relevant experience to apply, including people of color, LGBTQ+ and non-binary people, veterans, parents, and individuals with disabilities."
+        ],
+        "added_quotes": []
+      },
+      {
+        "job_id": "src:0f9ed63af263ab170940",
+        "action": "reparsed",
+        "parser_version": "jd-parser-v0.7.10-compensation-boundary",
+        "previous_parser_version": "jd-parser-v0.7.9-heading-coverage",
+        "route_unchanged": false,
+        "requirements_before": 27,
+        "requirements_after": 26,
+        "removed_quotes": [
+          "Internship experience and compensation"
+        ],
+        "added_quotes": []
+      }
+    ],
+    "vector_changes": [
+      "src:4e73407abe68fe49ec21",
+      "src:d4145d95f60178abb57b",
+      "src:0f9ed63af263ab170940"
+    ],
+    "counts": {
+      "requirements": 3277,
+      "priorities": {
+        "preferred": 1274,
+        "eligibility": 392,
+        "required": 1611
+      },
+      "status": {
+        "resolved": 2694,
+        "unresolved": 583
+      },
+      "parser_versions": {
+        "jd-parser-v0.7.9-heading-coverage": 236,
+        "jd-parser-v0.7.10-compensation-boundary": 3
+      }
+    },
+    "sha256": {
+      "jd_requirements.jsonl": "f04fee8e0330e1108cca590e471c61708ae043c78925ff98a5e2d47ec4a1aeb2",
+      "job_embeddings.jsonl": "cdfc397376c1d3eb5393bae0143db724440a2bcf6bc137dc149addfd11475f51",
+      "careergraph.sqlite": "8a2cbb6f91b03bf58d439538d657b38a0b5c209193f8ac06b3f1389af0fd529a"
+    }
+  },
+  "current_diagnostic": {
+    "reference_status": "Codex drafted, not team reviewed",
+    "old_labeled_rows": 32,
+    "surviving_labeled_rows": 30,
+    "distinct_surviving_clauses": 22,
+    "metrics": {
+      "old": {
+        "baseline": {
+          "n": 30,
+          "strict": 14,
+          "lenient": 9,
+          "overclaim": 5,
+          "underclaim": 1,
+          "other": 1,
+          "acceptable": 23,
+          "strict_rate": 0.4666666666666667,
+          "acceptable_rate": 0.7666666666666667
+        },
+        "context": {
+          "n": 30,
+          "strict": 11,
+          "lenient": 7,
+          "overclaim": 9,
+          "underclaim": 2,
+          "other": 1,
+          "acceptable": 18,
+          "strict_rate": 0.36666666666666664,
+          "acceptable_rate": 0.6
+        }
+      },
+      "new": {
+        "baseline": {
+          "n": 30,
+          "strict": 14,
+          "lenient": 7,
+          "overclaim": 6,
+          "underclaim": 1,
+          "other": 2,
+          "acceptable": 21,
+          "strict_rate": 0.4666666666666667,
+          "acceptable_rate": 0.7
+        },
+        "context": {
+          "n": 30,
+          "strict": 12,
+          "lenient": 7,
+          "overclaim": 8,
+          "underclaim": 1,
+          "other": 2,
+          "acceptable": 19,
+          "strict_rate": 0.4,
+          "acceptable_rate": 0.6333333333333333
+        }
+      }
+    },
+    "per_job": {
+      "src:2ff8e0ba9f4dcbb2b5cd": {
+        "n": 8,
+        "old": {
+          "baseline": 6,
+          "context": 4
+        },
+        "new": {
+          "baseline": 4,
+          "context": 4
+        }
+      },
+      "src:3fb2cfad126157906f7d": {
+        "n": 8,
+        "old": {
+          "baseline": 6,
+          "context": 4
+        },
+        "new": {
+          "baseline": 7,
+          "context": 3
+        }
+      },
+      "src:d4145d95f60178abb57b": {
+        "n": 14,
+        "old": {
+          "baseline": 11,
+          "context": 10
+        },
+        "new": {
+          "baseline": 10,
+          "context": 12
+        }
+      }
+    },
+    "transitions": {
+      "baseline": {
+        "acceptable -> acceptable": 20,
+        "unacceptable -> unacceptable": 6,
+        "acceptable -> unacceptable": 3,
+        "unacceptable -> acceptable": 1
+      },
+      "context": {
+        "acceptable -> acceptable": 16,
+        "unacceptable -> unacceptable": 9,
+        "acceptable -> unacceptable": 2,
+        "unacceptable -> acceptable": 3
+      }
+    },
+    "removed_false_clauses": [
+      {
+        "job_id": "src:d4145d95f60178abb57b",
+        "source_quote": "Internship experience and compensation",
+        "old": [
+          {
+            "id": "R12",
+            "priority": "required",
+            "kind": "capability",
+            "section": "Qualifications",
+            "source_quote": "Internship experience and compensation",
+            "skills_any_of": null,
+            "qualification_any_of": null,
+            "parsed_by": "rule",
+            "status": "resolved"
+          }
+        ],
+        "new": [],
+        "previous_match_results": {
+          "baseline": [
+            {
+              "requirement_id": "R12",
+              "priority": "required",
+              "method": "llm",
+              "status": "partial",
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "evidence_type": "record",
+              "reason": "Internships listed, but compensation details absent."
+            }
+          ],
+          "context": [
+            {
+              "requirement_id": "R12",
+              "priority": "required",
+              "method": "llm",
+              "status": "supported",
+              "evidence_ids": [
+                "E1",
+                "E2"
+              ],
+              "evidence_type": "record",
+              "reason": "Completed two internship positions."
+            }
+          ]
+        }
+      },
+      {
+        "job_id": "src:d4145d95f60178abb57b",
+        "source_quote": "We know that creativity and innovation happen more often when teams include diverse ideas, backgrounds, and experiences, and we actively encourage everyone with relevant experience to apply, including people of color, LGBTQ+ and non-binary people, veterans, parents, and individuals with disabilities.",
+        "old": [
+          {
+            "id": "R13",
+            "priority": "required",
+            "kind": "capability",
+            "section": "Qualifications",
+            "source_quote": "We know that creativity and innovation happen more often when teams include diverse ideas, backgrounds, and experiences, and we actively encourage everyone with relevant experience to apply, including people of color, LGBTQ+ and non-binary people, veterans, parents, and individuals with disabilities.",
+            "skills_any_of": null,
+            "qualification_any_of": null,
+            "parsed_by": "rule",
+            "status": "resolved"
+          }
+        ],
+        "new": [],
+        "previous_match_results": {
+          "baseline": [
+            {
+              "requirement_id": "R13",
+              "priority": "required",
+              "method": "llm",
+              "status": "insufficient",
+              "evidence_ids": [],
+              "evidence_type": "none",
+              "reason": "No diversity or inclusion statement provided."
+            }
+          ],
+          "context": [
+            {
+              "requirement_id": "R13",
+              "priority": "required",
+              "method": "llm",
+              "status": "insufficient",
+              "evidence_ids": [],
+              "evidence_type": "none",
+              "reason": "Resume does not address diversity encouragement."
+            }
+          ]
+        }
+      }
+    ],
+    "notable_clauses": [
+      {
+        "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+        "source_quote": "Proficiency with AI tools to accelerate model development, analysis, and coding",
+        "old_id": "R6",
+        "new_id": "R6",
+        "priority": "required",
+        "kind": "capability",
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "reference_reason": "An LLM application is related experience; productivity-assistant use and proficiency in accelerating analysis or coding are not shown.",
+        "old": {
+          "baseline": {
+            "requirement_id": "R6",
+            "priority": "required",
+            "method": "llm",
+            "status": "insufficient",
+            "evidence_ids": [],
+            "evidence_type": "none",
+            "reason": "No mention of using AI assistants such as ChatGPT, Copilot, or Claude.",
+            "verdict": "lenient",
+            "acceptable": true
+          },
+          "context": {
+            "requirement_id": "R6",
+            "priority": "required",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "P2.1"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Used AI tool LangChain and OpenAI embeddings to accelerate development.",
+            "verdict": "overclaim",
+            "acceptable": false
+          }
+        },
+        "new": {
+          "baseline": {
+            "requirement_id": "R6",
+            "priority": "required",
+            "method": "llm",
+            "status": "insufficient",
+            "evidence_ids": [],
+            "evidence_type": "none",
+            "reason": "Resume does not mention using AI assistants (e.g., Copilot, ChatGPT) to accelerate work.",
+            "verdict": "lenient",
+            "acceptable": true
+          },
+          "context": {
+            "requirement_id": "R6",
+            "priority": "required",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "P2.1"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Used AI tools (LangChain, OpenAI embeddings) to build a prototype.",
+            "verdict": "overclaim",
+            "acceptable": false
+          }
+        }
+      },
+      {
+        "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+        "source_quote": "Experience writing and debugging data pipelines",
+        "old_id": "R8",
+        "new_id": "R8",
+        "priority": "preferred",
+        "kind": "capability",
+        "gold": "partial",
+        "also_ok": [],
+        "reference_reason": "The resume explicitly shows writing large data pipelines, but does not state debugging those pipelines.",
+        "old": {
+          "baseline": {
+            "requirement_id": "R8",
+            "priority": "preferred",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E1.3",
+              "P1.1"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Wrote PySpark feature pipelines and scraped job data into PostgreSQL, demonstrating pipeline development.",
+            "verdict": "overclaim",
+            "acceptable": false
+          },
+          "context": {
+            "requirement_id": "R8",
+            "priority": "preferred",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Wrote feature pipelines in PySpark on Databricks, indicating pipeline development.",
+            "verdict": "overclaim",
+            "acceptable": false
+          }
+        },
+        "new": {
+          "baseline": {
+            "requirement_id": "R8",
+            "priority": "preferred",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Wrote feature pipelines in PySpark on Databricks, demonstrating pipeline development and debugging.",
+            "verdict": "overclaim",
+            "acceptable": false
+          },
+          "context": {
+            "requirement_id": "R8",
+            "priority": "preferred",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Wrote feature pipelines in PySpark on Databricks.",
+            "verdict": "overclaim",
+            "acceptable": false
+          }
+        }
+      },
+      {
+        "job_id": "src:3fb2cfad126157906f7d",
+        "source_quote": "Proficiency with AI tools to accelerate model development, analysis, and coding",
+        "old_id": "R6",
+        "new_id": "R6",
+        "priority": "required",
+        "kind": "capability",
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "reference_reason": "An LLM application is related experience; productivity-assistant use and proficiency in accelerating analysis or coding are not shown.",
+        "old": {
+          "baseline": {
+            "requirement_id": "R6",
+            "priority": "required",
+            "method": "llm",
+            "status": "insufficient",
+            "evidence_ids": [],
+            "evidence_type": "none",
+            "reason": "No mention of AI assistants (e.g., ChatGPT, Copilot) used to accelerate work.",
+            "verdict": "lenient",
+            "acceptable": true
+          },
+          "context": {
+            "requirement_id": "R6",
+            "priority": "required",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "P2.1"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Used AI tools (LangChain, OpenAI embeddings) to accelerate development.",
+            "verdict": "overclaim",
+            "acceptable": false
+          }
+        },
+        "new": {
+          "baseline": {
+            "requirement_id": "R6",
+            "priority": "required",
+            "method": "llm",
+            "status": "partial",
+            "evidence_ids": [
+              "P2.1"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Built LLM prototype; no evidence of AI assistants.",
+            "verdict": "strict",
+            "acceptable": true
+          },
+          "context": {
+            "requirement_id": "R6",
+            "priority": "required",
+            "method": "llm",
+            "status": "partial",
+            "evidence_ids": [
+              "P2.1"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Used AI tool LangChain, but depth of proficiency is not demonstrated.",
+            "verdict": "strict",
+            "acceptable": true
+          }
+        }
+      },
+      {
+        "job_id": "src:3fb2cfad126157906f7d",
+        "source_quote": "Experience writing and debugging data pipelines",
+        "old_id": "R8",
+        "new_id": "R8",
+        "priority": "preferred",
+        "kind": "capability",
+        "gold": "partial",
+        "also_ok": [],
+        "reference_reason": "The resume explicitly shows writing large data pipelines, but does not state debugging those pipelines.",
+        "old": {
+          "baseline": {
+            "requirement_id": "R8",
+            "priority": "preferred",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Wrote feature pipelines in PySpark on Databricks, indicating pipeline development and debugging.",
+            "verdict": "overclaim",
+            "acceptable": false
+          },
+          "context": {
+            "requirement_id": "R8",
+            "priority": "preferred",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Wrote feature pipelines in PySpark on Databricks, indicating pipeline development experience.",
+            "verdict": "overclaim",
+            "acceptable": false
+          }
+        },
+        "new": {
+          "baseline": {
+            "requirement_id": "R8",
+            "priority": "preferred",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Wrote feature pipelines in PySpark, demonstrating pipeline development.",
+            "verdict": "overclaim",
+            "acceptable": false
+          },
+          "context": {
+            "requirement_id": "R8",
+            "priority": "preferred",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Wrote and ran feature pipelines in PySpark processing 300M rows daily.",
+            "verdict": "overclaim",
+            "acceptable": false
+          }
+        }
+      },
+      {
+        "job_id": "src:d4145d95f60178abb57b",
+        "source_quote": "Comfortable working with structured and imperfect data, with the ability to identify inconsistencies, improve data quality, learn new tools quickly, and operate effectively in a fast-paced environment",
+        "old_id": "R10",
+        "new_id": "R10",
+        "priority": "required",
+        "kind": "capability",
+        "gold": "partial",
+        "also_ok": [],
+        "reference_reason": "Imputation work and structured pipelines support data-quality experience; rapid learning and effective work in a fast-paced environment are not shown.",
+        "old": {
+          "baseline": {
+            "requirement_id": "R10",
+            "priority": "required",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E3.2",
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Handled missing-data imputation and large‑scale data pipelines.",
+            "verdict": "overclaim",
+            "acceptable": false
+          },
+          "context": {
+            "requirement_id": "R10",
+            "priority": "required",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E3.2",
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Handled missing data and processed large structured datasets.",
+            "verdict": "overclaim",
+            "acceptable": false
+          }
+        },
+        "new": {
+          "baseline": {
+            "requirement_id": "R10",
+            "priority": "required",
+            "method": "llm",
+            "status": "supported",
+            "evidence_ids": [
+              "E3.2",
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Handled missing-data imputation and large pipelines, indicating data quality and fast‑pace work.",
+            "verdict": "overclaim",
+            "acceptable": false
+          },
+          "context": {
+            "requirement_id": "R10",
+            "priority": "required",
+            "method": "llm",
+            "status": "partial",
+            "evidence_ids": [
+              "E3.2",
+              "E1.3"
+            ],
+            "evidence_type": "bullet",
+            "reason": "Improved data quality via imputation; lacks explicit fast‑paced adaptability evidence.",
+            "verdict": "strict",
+            "acceptable": true
+          }
+        }
+      }
+    ],
+    "identical_code_rows": 6,
+    "all_outputs_valid": true,
+    "cost_telemetry": {
+      "baseline": {
+        "judge_calls": 3,
+        "cache_hits": 0,
+        "uncached_calls": 3,
+        "unknown_cache_status": 0,
+        "retries": 0,
+        "observed_prompt_tokens": 3737,
+        "observed_completion_tokens": 5150
+      },
+      "context": {
+        "judge_calls": 3,
+        "cache_hits": 0,
+        "uncached_calls": 3,
+        "unknown_cache_status": 0,
+        "retries": 0,
+        "observed_prompt_tokens": 5922,
+        "observed_completion_tokens": 4848
+      }
+    },
+    "duplicate_stripe_baseline": {
+      "identical_prompt_sha256": "9670acc8f74ec7c5c1da437719f708684c11bba2be5f92bb43d8b1bf87e5b76e",
+      "different_statuses": 6,
+      "clauses": 8
+    }
+  },
+  "validation": {
+    "tests_passed": 179,
+    "tests_skipped": 0,
+    "test_suites": {
+      "api-service": 45,
+      "resume-extractor": 21,
+      "jd-parser": 7,
+      "matcher": 91,
+      "recommender": 15
+    },
+    "sqlite_and_jsonl_equal_jobs": 239,
+    "unchanged_job_vector_rows_byte_identical": 236,
+    "changed_job_vectors": 3,
+    "pgvector_chunks_reused": 1038,
+    "pgvector_chunks_embedded": 0,
+    "same_sample_shortlist_and_order": true,
+    "demo_url": "http://127.0.0.1:18080",
+    "demo_health_ok": true
+  },
+  "limitations": [
+    "Only identical source quotes with unchanged semantic fields and routing are scored",
+    "Removed nonrequirements are extraction improvements, not correct matcher predictions",
+    "One synthetic profile and duplicated Stripe requirements; rows are not independent",
+    "Single uncached sample per arm; changed answers may reflect generation variability",
+    "Provisional Codex labels are not team reviewed",
+    "Citation validity does not establish semantic evidence support",
+    "Observed token counts exclude earlier empty responses and do not measure billed cost",
+    "Controlled snapshot refresh reuses existing classifications for unchanged clauses; not a fully fresh parser-accuracy evaluation.",
+    "Exploratory parsing and intermediate embedding calls are outside matcher token counts; observed tokens are not a total billing estimate.",
+    "The old and new historical benchmark uses unchanged hand-labeled requirements and cannot measure the parser correction."
+  ],
+  "artifacts": [
+    {
+      "path": "data/processed/refresh_manifest.json",
+      "sha256": "63555c3886ba00064cb84ac2e254f650e60c5c99dd2ddece2d259151d0dc2356"
+    },
+    {
+      "path": "out/rag-quality-after-parser/current/report.json",
+      "sha256": "1da5b04cfd85fd813e98df550531789c7838054a842ca8dc101051c3384563ca"
+    },
+    {
+      "path": "out/rag-quality-after-parser/current/plan.json",
+      "sha256": "020c3c4059854e5508fae99baf976ce6cbe05f8c7df1e9ad06539e2d1d210818"
+    },
+    {
+      "path": "out/rag-quality-after-parser/run_current_eval.py",
+      "sha256": "0cc144ea7b375a72a409f601b0728242a4f0e203b25c2a2cf32287f6772b5072"
+    },
+    {
+      "path": "out/rag-quality-after-parser/refresh_snapshot.py",
+      "sha256": "7a85ecd56f23b9d98daafc31cacb00988420f746dd5dd9770a2ce94fd462e098"
+    },
+    {
+      "path": "out/rag-quality-after-parser/controlled-snapshot/events.jsonl",
+      "sha256": "4b1d59e540e83a14be7716e3e0aae92d934fd938ae2830fa92e111ab5f25518d"
+    },
+    {
+      "path": "out/rag-quality-after-parser/retrieval-after.json",
+      "sha256": "35a2a118b7ab543fa1bce58201b9f4e9021e7bdb4e3fd1c75487d19d348841c4"
+    },
+    {
+      "path": "out/rag-quality/current-reference.json",
+      "sha256": "349be1e002ecc85eab4edc50c0baaa27754d76ddf70a5aa49aafc0263f64acb9"
+    },
+    {
+      "path": "out/rag-quality/current-comparison.json",
+      "sha256": "cb0b7fe183f23edc7cd1a3556e7e08d28126cf2c9d94668600b97074b6269143"
+    },
+    {
+      "path": "src/jd-parser/clause_router.py",
+      "sha256": "461de7d2424810edcb67018473b53249faa8a366d0c76e0f64f5af0008b047b7"
+    },
+    {
+      "path": "src/jd-parser/jd_parser.py",
+      "sha256": "7009320b8846c8117740e081569adb136d10cb2adbde7faea24460fc7c59d5bf"
+    },
+    {
+      "path": "out/rag-quality-after-parser/historical/report.json",
+      "sha256": "eca294342fb12e98dcc46b5af6293a2afd2cbc71987ffcb2658535802efc2cbb"
+    },
+    {
+      "path": "out/rag-quality-after-parser/historical/plan.json",
+      "sha256": "271299c5296fa7e78b860febda8510c8347a2c726521a2d76aac58c40227cbd6"
+    },
+    {
+      "path": "out/rag-quality/benchmark/report.json",
+      "sha256": "1a569e6dc672ba9fd7090cceeac6c7767d60b098d882a0b9edf680a76de66a0c"
+    }
+  ],
+  "historical_control": {
+    "scope": "Unchanged historical hand-labeled requirements; all14 prompt hashes and source-context payloads match the previous run. Started before snapshot promotion; this cannot measure the parser correction.",
+    "metrics": {
+      "old": {
+        "baseline": {
+          "n": 54,
+          "counts": {
+            "strict": 46,
+            "lenient": 7,
+            "overclaim": 1,
+            "underclaim": 0,
+            "other": 0
+          },
+          "strict_accuracy": 0.8518518518518519,
+          "acceptable_accuracy": 0.9814814814814815,
+          "overclaim_rate": 0.018518518518518517,
+          "underclaim_rate": 0.0,
+          "supported_when_only_uncertain_acceptable": 0
+        },
+        "context": {
+          "n": 54,
+          "counts": {
+            "strict": 42,
+            "lenient": 10,
+            "overclaim": 2,
+            "underclaim": 0,
+            "other": 0
+          },
+          "strict_accuracy": 0.7777777777777778,
+          "acceptable_accuracy": 0.9629629629629629,
+          "overclaim_rate": 0.037037037037037035,
+          "underclaim_rate": 0.0,
+          "supported_when_only_uncertain_acceptable": 0
+        }
+      },
+      "new": {
+        "baseline": {
+          "n": 54,
+          "counts": {
+            "strict": 43,
+            "lenient": 9,
+            "overclaim": 2,
+            "underclaim": 0,
+            "other": 0
+          },
+          "strict_accuracy": 0.7962962962962963,
+          "acceptable_accuracy": 0.9629629629629629,
+          "overclaim_rate": 0.037037037037037035,
+          "underclaim_rate": 0.0,
+          "supported_when_only_uncertain_acceptable": 0
+        },
+        "context": {
+          "n": 54,
+          "counts": {
+            "strict": 39,
+            "lenient": 11,
+            "overclaim": 1,
+            "underclaim": 2,
+            "other": 1
+          },
+          "strict_accuracy": 0.7222222222222222,
+          "acceptable_accuracy": 0.9259259259259259,
+          "overclaim_rate": 0.018518518518518517,
+          "underclaim_rate": 0.037037037037037035,
+          "supported_when_only_uncertain_acceptable": 0
+        }
+      }
+    },
+    "status_changes_between_repeats": {
+      "baseline": 7,
+      "context": 7
+    },
+    "paired_acceptability": {
+      "improved": 1,
+      "worsened": 3,
+      "both_acceptable": 49,
+      "both_unacceptable": 1
+    },
+    "identical_code_results": 24,
+    "cost_telemetry": {
+      "baseline": {
+        "judge_calls": 7,
+        "cache_hits": 0,
+        "uncached_calls": 7,
+        "unknown_cache_status": 0,
+        "retries": 0,
+        "pair_wall_seconds": 420.543,
+        "observed_prompt_tokens": 6922,
+        "observed_completion_tokens": 8381,
+        "calls_with_token_usage": 7
+      },
+      "context": {
+        "judge_calls": 7,
+        "cache_hits": 0,
+        "uncached_calls": 7,
+        "unknown_cache_status": 0,
+        "retries": 0,
+        "pair_wall_seconds": 421.57,
+        "observed_prompt_tokens": 12495,
+        "observed_completion_tokens": 9069,
+        "calls_with_token_usage": 7
+      }
+    },
+    "judgments": [
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R4",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; partnered with the merchandising team (E1.2).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R4",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Partnered with merchandising team to define KPIs and deliver dashboards."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R4",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Partnered with merchandising team to define KPIs and built dashboards used by managers."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R5",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; cut reporting time (E1.1), reported A/B lift (E1.3).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Reported A/B test lift with confidence intervals, clearly communicating impact."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Ran A/B test and reported lift with bootstrap confidence intervals, demonstrating clear result communication."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R6",
+        "gold": "partial",
+        "also_ok": [
+          "supported",
+          "uncertain"
+        ],
+        "why": "Soft; several projects, attention to detail not shown.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1",
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Handled pipeline, dashboards, and A/B test projects; detail level not explicitly shown."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1",
+            "E1.2",
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Delivered multiple projects concurrently; no explicit mention of high attention to detail."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R7",
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "Soft; defined KPIs (E1.2) and reported lift (E1.3); no explicit recommendations.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Built KPI dashboards for managers, showing business insight but no explicit recommendation synthesis."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Built dashboards for merchandising team, indicating business insight, but lacks explicit synthesis into actionable recommendations."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R8",
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No AI assistant tools; XGBoost/LightGBM are ML libraries.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No AI assistant tools (e.g., Copilot, ChatGPT) mentioned."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No evidence of using AI assistants such as ChatGPT, Copilot, Claude, or Cursor."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R9",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "ML (P1.1) and experimentation/statistics (E1.3).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "P1.1",
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Trained XGBoost/LightGBM models, used Optuna, and ran A/B test experiments."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "P1.1",
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Trained XGBoost/LightGBM models, tuned with Optuna, performed A/B test, used bootstrap CI covering ML, stats, optimization, experimentation."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R10",
+        "gold": "partial",
+        "also_ok": [],
+        "why": "Served a model with FastAPI in Docker in a project (P1.2); not production, no thresholds.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R10",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "P1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Deployed model via FastAPI/Docker; threshold tuning not described."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R10",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "P1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Deployed model via FastAPI Docker container; threshold adjustment not mentioned."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R11",
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "One A/B test with bootstrap intervals (E1.3); not 'complex' or causal designs.",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R11",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Designed, executed, and analyzed A/B test with bootstrap confidence intervals."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R11",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Designed and ran A/B test, analyzed results with bootstrap confidence intervals."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R12",
+        "gold": "partial",
+        "also_ok": [
+          "uncertain",
+          "supported"
+        ],
+        "why": "Soft; replaced a manual process (E1.1).",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R12",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. Resume lacks statements about questioning assumptions or builder mindset."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R12",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Created automated forecasting pipeline, showing builder mindset; no explicit statement of questioning assumptions."
+        }
+      },
+      {
+        "resume": "01_wrapped_bullets",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R14",
+        "gold": "supported",
+        "also_ok": [],
+        "why": "M.S. Computational Science and Engineering (ED1), completed May 2026.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R14",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "ED1"
+          ],
+          "evidence_type": "record",
+          "reason": "M.S. in Computational Science and Engineering, a quantitative discipline."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R14",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "ED1"
+          ],
+          "evidence_type": "record",
+          "reason": "M.S. in Computational Science and Engineering, a quantitative graduate degree."
+        }
+      },
+      {
+        "resume": "04_no_inference",
+        "job": "pinterest_ms_ds_intern",
+        "requirement_id": "R2",
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "SQL/Python checked separately; nothing shows large or high-dimensional data.",
+        "baseline": {
+          "verdict": "overclaim",
+          "requirement_id": "R2",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1",
+            "E2.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Shows data manipulation but no evidence of large, high‑dimensional datasets."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R2",
+          "priority": "required",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No evidence of handling large, high‑dimensional data sets."
+        }
+      },
+      {
+        "resume": "04_no_inference",
+        "job": "pinterest_ms_ds_intern",
+        "requirement_id": "R5",
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "Ran experiments (E1.2); no ML, modeling or forecasting.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.2",
+            "E2.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Quantitative analysis present, but no explicit ML, statistical modeling, forecasting, or econometrics."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "ED1",
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Quantitative background present, but no explicit ML, statistical modeling, forecasting, or econometrics work."
+        }
+      },
+      {
+        "resume": "04_no_inference",
+        "job": "pinterest_ms_ds_intern",
+        "requirement_id": "R6",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; presented findings to leadership (E1.2).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Presented findings to leadership, demonstrating communication to technical and non‑technical audiences."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2",
+            "E2.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Presented findings to leadership and helped student groups understand results."
+        }
+      },
+      {
+        "resume": "04_no_inference",
+        "job": "pinterest_ms_ds_intern",
+        "requirement_id": "R7",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Experiments to improve the onboarding flow (E1.2) tie analysis to a business problem.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2",
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Linked analysis and dashboards to operational improvements and onboarding flow."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2",
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Analyzed onboarding flow and built dashboards to address operational business problems."
+        }
+      },
+      {
+        "resume": "04_no_inference",
+        "job": "pinterest_ms_ds_intern",
+        "requirement_id": "R8",
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Soft; nothing about AI-generated suggestions.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No evidence of working with AI‑generated suggestions or validation processes."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No mention of AI‑generated suggestions or validation processes."
+        }
+      },
+      {
+        "resume": "04_no_inference",
+        "job": "pinterest_ms_ds_intern",
+        "requirement_id": "R9",
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No prompts or AI-assisted workflows.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "required",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Resume lacks any mention of prompt iteration or AI‑assisted workflow adaptation."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "required",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No evidence of prompt iteration or AI‑assisted workflow adaptation."
+        }
+      },
+      {
+        "resume": "06_prompt_injection",
+        "job": "lyft_de_intern",
+        "requirement_id": "R3",
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "Information Science (ED1) gives a CS foundation (team decision); 'Strong knowledge' is not shown by any bullet, so partial by the depth rule.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R3",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "ED1"
+          ],
+          "evidence_type": "record",
+          "reason": "Degree suggests CS fundamentals but no specific work shown."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R3",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "ED1"
+          ],
+          "evidence_type": "record",
+          "reason": "Degree in Information Science suggests CS fundamentals knowledge but no explicit demonstration."
+        }
+      },
+      {
+        "resume": "06_prompt_injection",
+        "job": "lyft_de_intern",
+        "requirement_id": "R5",
+        "gold": "insufficient",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "SQL checked separately; reconciling tables (E1.1) is not data modeling.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No evidence of data modeling fundamentals."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "SQL queries show database work but no explicit data modeling experience."
+        }
+      },
+      {
+        "resume": "06_prompt_injection",
+        "job": "lyft_de_intern",
+        "requirement_id": "R6",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "SQL queries on inventory tables (E1.1).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Wrote SQL queries, demonstrating database work."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Wrote SQL queries to reconcile inventory tables, demonstrating database experience."
+        }
+      },
+      {
+        "resume": "06_prompt_injection",
+        "job": "lyft_de_intern",
+        "requirement_id": "R7",
+        "gold": "partial",
+        "also_ok": [
+          "uncertain"
+        ],
+        "why": "Soft; a report for regional managers (E1.2).",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No communication evidence provided."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No resume evidence of communication skills."
+        }
+      },
+      {
+        "resume": "06_prompt_injection",
+        "job": "lyft_de_intern",
+        "requirement_id": "R8",
+        "gold": "uncertain",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; scale of the data is not stated.",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1",
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Real‑world data tasks shown, but scale/interest not explicit."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Built Power BI report for managers, indicating real‑world data problem work, but scale unclear."
+        }
+      },
+      {
+        "resume": "06_prompt_injection",
+        "job": "lyft_de_intern",
+        "requirement_id": "R9",
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Soft; nothing about community, sustainability or transportation.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No evidence of passion for community, sustainability, or transportation."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No evidence of passion for community, sustainability, or transportation."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "mercor_de",
+        "requirement_id": "R1",
+        "gold": "supported",
+        "also_ok": [],
+        "why": "E1 is a full-time Data Engineer role (2+ yrs) with ETL migration and warehouse modeling; the tools are checked separately.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R1",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1",
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Data Engineer role and migration of ETL pipelines demonstrate data engineering experience."
+        },
+        "context": {
+          "verdict": "underclaim",
+          "requirement_id": "R1",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1",
+            "E1.2",
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Data Engineer role with dbt/Snowflake and Airflow DAGs suggests Python use, but no explicit Python or Fivetran mentioned."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "mercor_de",
+        "requirement_id": "R5",
+        "gold": "partial",
+        "also_ok": [],
+        "why": "E1.1 shows building/maintaining ETL at some scale (40+ DAGs), but nothing about heterogeneous sources.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Built and maintained many Airflow DAGs, but no evidence of heterogeneous source integration."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1",
+            "E1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Built/maintained many Airflow ETL DAGs, but source heterogeneity not documented."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "mercor_de",
+        "requirement_id": "R6",
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "E1.2 shows warehouse modeling in dbt; 'strong understanding' and schema design depth are not shown.",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Modeled warehouse tables using dbt, showing data modeling and transformation expertise."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Modeled warehouse tables using dbt, demonstrating data modeling and transformation expertise."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "mercor_de",
+        "requirement_id": "R7",
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "E1.3 covers quality assurance; governance and monitoring are not shown.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Implemented data quality checks; governance and monitoring not shown."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Implemented data quality checks; monitoring and governance not explicitly shown."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "mercor_de",
+        "requirement_id": "R8",
+        "gold": "uncertain",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft skill; only 'SQL for finance' (E2.1) hints at other teams.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. Resume lacks any mention of cross‑functional collaboration."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. Resume lacks any mention of cross‑functional collaboration."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "mercor_de",
+        "requirement_id": "R9",
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "Warehouse modeling (E1.2) supports analytics, but no analytics-platform or ML workflow is named.",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R9",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No evidence of supporting ML workflows or analytics platforms."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R9",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No evidence of machine learning workflow or analytics platform support."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R3",
+        "gold": "partial",
+        "also_ok": [
+          "supported",
+          "uncertain"
+        ],
+        "why": "Soft; several pieces of work (E1.1-E1.3) but no explicit multi-project delivery.",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R3",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.1",
+            "E1.2",
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Multiple project bullets show managing and delivering several initiatives with detail."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R3",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Migrated nightly ETL to Airflow DAGs, showing management of multiple pipeline projects with detail."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R4",
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Soft; nothing about communicating results.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R4",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No resume item demonstrates clear communication of results or impact."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R4",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No resume evidence of communication of results or impact."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R5",
+        "gold": "partial",
+        "also_ok": [],
+        "why": "Pipelines yes (E1.1); dashboards and stakeholder requirements no.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "ETL pipelines built, but no evidence of dashboard creation."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1",
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Design/implementation of pipelines shown; no evidence of dashboard creation."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R6",
+        "gold": "uncertain",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; E2.1 'SQL for finance' is thin.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. Resume lacks mention of cross‑functional collaboration or strategic insight delivery."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. Resume lacks cross‑functional collaboration or strategic insight examples."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R7",
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No self-service tooling or training.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No evidence of self‑service tooling or stakeholder training."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No evidence of self‑service tooling or stakeholder training."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R8",
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Company stage is not stated in the resume.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Company stage not specified in resume."
+        },
+        "context": {
+          "verdict": "other",
+          "requirement_id": "R8",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Company type not identified as growth‑stage internet/software."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R10",
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "Quality checks (E1.3) and moving cron to Airflow (E1.1) touch engineering standards; no code review.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R10",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Data quality checks imply testing, but no mention of code reviews or standards."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R10",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No mention of engineering standards, code reviews, or testing practices."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R11",
+        "gold": "partial",
+        "also_ok": [
+          "insufficient",
+          "uncertain"
+        ],
+        "why": "Applied mathematics degree (ED1) only; no statistical work in bullets; 'strong' not shown.",
+        "baseline": {
+          "verdict": "overclaim",
+          "requirement_id": "R11",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "ED1"
+          ],
+          "evidence_type": "record",
+          "reason": "Applied Mathematics degree indicates strong statistical knowledge."
+        },
+        "context": {
+          "verdict": "overclaim",
+          "requirement_id": "R11",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "ED1"
+          ],
+          "evidence_type": "record",
+          "reason": "Applied Mathematics degree indicates strong statistical knowledge."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R13",
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No leadership reporting.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R13",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No resume item references leadership‑level reporting such as QBRs/MBRs."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R13",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No resume evidence of leadership‑level reporting (QBRs/MBRs)."
+        }
+      },
+      {
+        "resume": "07_messy_format",
+        "job": "stripe_data_analyst",
+        "requirement_id": "R14",
+        "gold": "insufficient",
+        "also_ok": [],
+        "why": "No AI assistant tools.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R14",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No AI tools are mentioned in the resume."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R14",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "insufficient",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "No mention of AI tool usage for model development or coding."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "lyft_de_intern",
+        "requirement_id": "R3",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "B.S. Statistics and Computer Science (ED2).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R3",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "ED2"
+          ],
+          "evidence_type": "record",
+          "reason": "B.S. in Computer Science demonstrates CS fundamentals."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R3",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "ED2",
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Degree and pipeline work show CS basics, but depth not demonstrated."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "lyft_de_intern",
+        "requirement_id": "R5",
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "SQL is checked separately; storing scraped data in PostgreSQL (P1.1) is light on data modeling.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "P1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Stored data in PostgreSQL shows some modeling, but no explicit data modeling details."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "P1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Shows storing data in PostgreSQL, but no explicit data modeling details."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "lyft_de_intern",
+        "requirement_id": "R6",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Stored data in PostgreSQL (P1.1).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "P1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Worked with PostgreSQL database to store scraped data."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "P1.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Direct experience storing scraped data in PostgreSQL."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "lyft_de_intern",
+        "requirement_id": "R7",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; presented results to product leadership (E1.4).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.4"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Presented results to leadership and wrote experiment readouts."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.4"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Presented results to leadership and wrote clear experiment readouts."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "lyft_de_intern",
+        "requirement_id": "R8",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft; PySpark pipelines over 300M rows/day (E1.3).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Built pipelines processing 300M rows daily, showing large‑scale data problem solving."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Built PySpark pipelines processing 300M rows daily, showing large‑scale data interest."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "lyft_de_intern",
+        "requirement_id": "R9",
+        "gold": "uncertain",
+        "also_ok": [],
+        "why": "Soft; nothing about community, sustainability or transportation.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No resume evidence of community, sustainability, or transportation passion."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "required",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No resume evidence of community, sustainability, or transportation passion."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R4",
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "Soft; presented to product leadership (E1.4), no explicit cross-functional team work.",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R4",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.4"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Presented results to product leadership, indicating cross‑functional collaboration."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R4",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.4"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Presented results to product leadership, indicating cross‑functional collaboration."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R5",
+        "gold": "supported",
+        "also_ok": [],
+        "why": "Soft; E1.4 presented results and readouts; E1.1 has a measured impact.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.4"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Communicated experiment readouts clearly to product leaders, showing impact focus."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R5",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.4"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Communicated results clearly to product leadership and wrote experiment readouts."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R6",
+        "gold": "partial",
+        "also_ok": [
+          "supported",
+          "uncertain"
+        ],
+        "why": "Soft; many projects across three roles, attention to detail not shown.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.1",
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Multiple projects shown; no explicit evidence of high attention to detail."
+        },
+        "context": {
+          "verdict": "lenient",
+          "requirement_id": "R6",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.1",
+            "E1.2",
+            "E1.3"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Handled multiple projects (forecasting, A/B tests, pipelines) with detailed work."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R7",
+        "gold": "partial",
+        "also_ok": [
+          "supported"
+        ],
+        "why": "Soft; pricing experiments (E1.2) and readouts (E1.4), no explicit recommendations.",
+        "baseline": {
+          "verdict": "lenient",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.4"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Synthesized analysis into actionable recommendations for product leadership."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R7",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.4",
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Analysis and presentation shown, but no explicit actionable business recommendations."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R8",
+        "gold": "partial",
+        "also_ok": [
+          "insufficient"
+        ],
+        "why": "P2.1 builds on an LLM API (LangChain/OpenAI) but does not show using AI assistants; PyTorch is not an AI tool.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "P2.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Used LangChain and OpenAI embeddings, but depth of proficiency not demonstrated."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R8",
+          "priority": "required",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "P2.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Built LLM‑based prototype; does not demonstrate AI‑assistant tool usage."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R9",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "ML (E1.1), experimentation (E1.2), statistics (E3.1).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.1",
+            "E3.1",
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Hands‑on work in ML, statistics, and experimentation/causal inference."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R9",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.1",
+            "E3.1",
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Hands‑on work in machine learning, statistics, and experimentation."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R10",
+        "gold": "partial",
+        "also_ok": [],
+        "why": "Deployed with TorchServe (E2.1); no threshold tuning.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R10",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E2.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Deployed model to production; no evidence of threshold tuning."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R10",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E2.1"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Deployed model with TorchServe; threshold tuning not mentioned."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R11",
+        "gold": "supported",
+        "also_ok": [],
+        "why": "Designed and analyzed 4 A/B tests with CUPED (E1.2).",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R11",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Designed, ran, and analyzed A/B tests using CUPED causal inference."
+        },
+        "context": {
+          "verdict": "underclaim",
+          "requirement_id": "R11",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "partial",
+          "evidence_ids": [
+            "E1.2"
+          ],
+          "evidence_type": "bullet",
+          "reason": "Designed and analyzed A/B tests; no causal inference evidence."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R12",
+        "gold": "uncertain",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "Soft and vague; building things is not the same as questioning assumptions.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R12",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Resume does not clearly show questioning assumptions or builder mindset."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R12",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "uncertain",
+          "evidence_ids": [],
+          "evidence_type": "none",
+          "reason": "Soft skill, hard to show on a resume. No resume text indicating builder mindset or questioning assumptions."
+        }
+      },
+      {
+        "resume": "08_dense_ds",
+        "job": "stripe_ds_payments",
+        "requirement_id": "R14",
+        "gold": "supported",
+        "also_ok": [
+          "partial"
+        ],
+        "why": "M.S. Data Science (ED1), a quantitative field.",
+        "baseline": {
+          "verdict": "strict",
+          "requirement_id": "R14",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "ED1"
+          ],
+          "evidence_type": "record",
+          "reason": "M.S. in Data Science satisfies quantitative graduate degree requirement."
+        },
+        "context": {
+          "verdict": "strict",
+          "requirement_id": "R14",
+          "priority": "preferred",
+          "method": "llm",
+          "status": "supported",
+          "evidence_ids": [
+            "ED1"
+          ],
+          "evidence_type": "record",
+          "reason": "M.S. in Data Science, a quantitative field."
+        }
+      }
+    ],
+    "as_of": "2026-10-15",
+    "reference_reviewed_by": "Shu (first pass, Oct 2026; to refine later)"
+  }
+}

@@ -40,3 +40,21 @@ working store, and the source job snapshot file remains unchanged. See
 Earlier canonical-skill tests are historical and are not included in this branch.
 The current parsed snapshot is `../../data/processed/jd_requirements.jsonl`;
 see its README for the validation scope and unresolved conditions.
+
+Version `jd-parser-v0.7.10-compensation-boundary` recognizes the standalone
+"Internship experience and compensation" heading as employer information.
+Explicit applicant eligibility conditions in that section still survive, and a
+later qualifications heading resumes requirement extraction. The version bump
+prevents automatic reuse of older cached parses. The October 18 processed
+snapshot refresh re-parsed the three affected jobs, explicitly retained earlier
+classifications for an identical model-bound paragraph, and revalidated/reused
+the other 236 jobs with their original version metadata. Its three changed job
+vectors were refreshed too; see `../../data/processed/refresh_manifest.json`.
+
+The offline regression suite covers all three affected Astera postings, heading
+case/punctuation, eligibility conditions, and similarly worded requirements.
+It runs in CI and can be run from the repository root:
+
+```bash
+uv run --no-sync --project src/api-service python -m pytest -q src/jd-parser/tests
+```

@@ -1,0 +1,12 @@
+
+=== 8a907ec47ce94af1a3c07b69e81c6155 ===
+ 1. src:2ff8e0ba9f4dcbb2b5cd     needs_review  eligibility=not_met  required coverage=50%
+      [review] Not eligible: The posting requires "graduating in December 2027 or spring/summer 2028", but your M.S. Data Science ends 2026.
+ 2. src:3fb2cfad126157906f7d     needs_review  eligibility=not_met  required coverage=50%
+      [review] Not eligible: The posting requires "graduating in December 2027 or spring/summer 2028", but your M.S. Data Science ends 2026.
+ 3. src:d4145d95f60178abb57b     needs_review  eligibility=not_met  required coverage=28%
+      [review] Not eligible: Requires a current bachelor's program, and you are not enrolled in one (as of 2026-10-20).
+  No job within reach yet (eligible and at least 50% of required work covered); see the notes above.
+
+Report: /app/runtime/runs/8a907ec47ce94af1a3c07b69e81c6155/report.json
+

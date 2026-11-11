@@ -1,0 +1,82 @@
+{
+  "method": "Reparse the 3 jobs with changed routing; reuse previous classifications for the one exactly unchanged pending clause; revalidate and reuse 236 identical routes, preserving original parser versions.",
+  "new_parser_version": "jd-parser-v0.7.10-compensation-boundary",
+  "model": "openai/gpt-oss-120b-maas",
+  "jobs": 239,
+  "reparsed": 3,
+  "reused": 236,
+  "source_sha256": "8ab09beb1a0610396d5b70dc7850f8f53e4903d9f742be3d583b1feccd229ac2",
+  "prior_snapshot_sha256": "58a39ee44acf72579c873018f3b96eaa345db763b68721e39d59b67ab94d7e26",
+  "snapshot_sha256": "f04fee8e0330e1108cca590e471c61708ae043c78925ff98a5e2d47ec4a1aeb2",
+  "unrelated_full_run": "Stopped; partial output in out/rag-quality-after-parser/parser was not used.",
+  "fresh_affected_parse": "Retained in out/rag-quality-after-parser/snapshot but not promoted: the fresh classification omitted one real condition and changed four priorities in an unchanged clause.",
+  "changed_jobs": [
+    {
+      "job_id": "src:4e73407abe68fe49ec21",
+      "action": "reparsed",
+      "parser_version": "jd-parser-v0.7.10-compensation-boundary",
+      "previous_parser_version": "jd-parser-v0.7.9-heading-coverage",
+      "route_unchanged": false,
+      "requirements_before": 14,
+      "requirements_after": 12,
+      "removed_quotes": [
+        "Internship experience and compensation",
+        "We know that creativity and innovation happen more often when teams include diverse ideas, backgrounds, and experiences, and we actively encourage everyone with relevant experience to apply, including people of color, LGBTQ+ and non-binary people, veterans, parents, and individuals with disabilities."
+      ],
+      "added_quotes": []
+    },
+    {
+      "job_id": "src:d4145d95f60178abb57b",
+      "action": "reparsed",
+      "parser_version": "jd-parser-v0.7.10-compensation-boundary",
+      "previous_parser_version": "jd-parser-v0.7.9-heading-coverage",
+      "route_unchanged": false,
+      "requirements_before": 18,
+      "requirements_after": 16,
+      "removed_quotes": [
+        "Internship experience and compensation",
+        "We know that creativity and innovation happen more often when teams include diverse ideas, backgrounds, and experiences, and we actively encourage everyone with relevant experience to apply, including people of color, LGBTQ+ and non-binary people, veterans, parents, and individuals with disabilities."
+      ],
+      "added_quotes": []
+    },
+    {
+      "job_id": "src:0f9ed63af263ab170940",
+      "action": "reparsed",
+      "parser_version": "jd-parser-v0.7.10-compensation-boundary",
+      "previous_parser_version": "jd-parser-v0.7.9-heading-coverage",
+      "route_unchanged": false,
+      "requirements_before": 27,
+      "requirements_after": 26,
+      "removed_quotes": [
+        "Internship experience and compensation"
+      ],
+      "added_quotes": []
+    }
+  ],
+  "vector_changes": [
+    "src:4e73407abe68fe49ec21",
+    "src:d4145d95f60178abb57b",
+    "src:0f9ed63af263ab170940"
+  ],
+  "counts": {
+    "requirements": 3277,
+    "priorities": {
+      "preferred": 1274,
+      "eligibility": 392,
+      "required": 1611
+    },
+    "status": {
+      "resolved": 2694,
+      "unresolved": 583
+    },
+    "parser_versions": {
+      "jd-parser-v0.7.9-heading-coverage": 236,
+      "jd-parser-v0.7.10-compensation-boundary": 3
+    }
+  },
+  "sha256": {
+    "jd_requirements.jsonl": "f04fee8e0330e1108cca590e471c61708ae043c78925ff98a5e2d47ec4a1aeb2",
+    "job_embeddings.jsonl": "cdfc397376c1d3eb5393bae0143db724440a2bcf6bc137dc149addfd11475f51",
+    "careergraph.sqlite": "8a2cbb6f91b03bf58d439538d657b38a0b5c209193f8ac06b3f1389af0fd529a"
+  }
+}

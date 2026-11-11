@@ -93,6 +93,8 @@ def _heading(line: str) -> str | None:
     # For example "Bonus: prior experience ..." is a preferred condition.
     if ":" in s and s.split(":", 1)[1].strip():
         return None
+    if s == "internship experience and compensation":
+        return "discard"
     if re.search(r"^(?:minimum|basic|required|essential|must[- ]have)\b.*(?:qualification|requirement|skill|experience)|^education and experience required$|^(?:requirements?|qualifications?|experiences?|key qualifications|job qualifications|skills & experience|ideal candidate)$|^you are in the right place if$|^what you (?:bring|need)$|^what you.ll need$|^what do you bring to the table$|^what we(?:(?:.re)|(?: are))? looking for$|^who we(?:.re)? looking for$|^who are we looking for$|^what are we looking for$|^we.d love to hear from you if you have$|^we.re excited about you because you have$|^you should have$|^you may be a fit if you have$|^the ideal candidate will have the following skills and experience$|^what you should show up ready to teach anyone on your first day$|^what we (?:require|value)$|^in addition you have$|^who you are$|^about you$|^all about you$|^you have$", s):
         return "required"
     if re.search(r"^(?:preferred|desired|bonus|nice[- ]to[- ]haves?|good to have|would be a plus|highly desired skills|you could be an especially great fit|you might thrive in this role if)\b|^bonus point$|^we prefer$|^qualifications/nice to have$", s):

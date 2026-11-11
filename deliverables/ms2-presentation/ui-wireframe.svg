@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title description">
+  <title id="title">CareerGraph application wireframe</title>
+  <desc id="description">Three schematic screens show resume input, job preferences, and evidence-linked match results. This is a wireframe of the implemented flow, not a screenshot.</desc>
+  <rect width="1280" height="720" fill="#f6f8f7"/>
+  <g font-family="Arial, sans-serif" fill="#122a3a">
+    <text x="64" y="96" font-size="44" font-weight="700">Application wireframe</text>
+    <text x="64" y="156" font-size="26" fill="#526671">Resume input, job preferences, evidence-linked results</text>
+    <g fill="none" stroke="#526671" stroke-width="2">
+      <rect x="64" y="216" width="352" height="348"/>
+      <rect x="464" y="216" width="352" height="348"/>
+      <rect x="864" y="216" width="352" height="348"/>
+      <rect x="86" y="311" width="308" height="63"/>
+      <rect x="86" y="409" width="308" height="63"/>
+      <rect x="486" y="311" width="308" height="63"/>
+      <rect x="486" y="409" width="308" height="63"/>
+      <path d="M428 390 H451 M444 383 L451 390 L444 397 M828 390 H851 M844 383 L851 390 L844 397"/>
+    </g>
+    <text x="86" y="267" font-size="29" font-weight="700">1. Resume</text>
+    <text x="104" y="352" font-size="25">Upload PDF / DOCX</text>
+    <text x="104" y="450" font-size="25">Use synthetic sample</text>
+    <text x="86" y="529" font-size="24" fill="#047c78">Continue</text>
+    <text x="486" y="267" font-size="29" font-weight="700">2. Preferences</text>
+    <text x="504" y="352" font-size="25">Role: Data Analyst</text>
+    <text x="504" y="450" font-size="25">Level: Internship</text>
+    <text x="486" y="529" font-size="24" fill="#047c78">View matches</text>
+    <text x="886" y="267" font-size="29" font-weight="700">3. Matches</text>
+    <text x="886" y="334" font-size="25">Job and match status</text>
+    <text x="886" y="394" font-size="25">Requirement quote</text>
+    <text x="886" y="454" font-size="25">Resume evidence</text>
+    <text x="886" y="529" font-size="24" fill="#047c78">Open details / source</text>
+    <text x="64" y="638" font-size="24" fill="#526671">Schematic of the implemented interaction. Matching results appear progressively.</text>
+  </g>
+</svg>

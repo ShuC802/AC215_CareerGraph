@@ -82,7 +82,24 @@ def test_one_jd_line_gives_one_note_with_bullet_text():
 def test_eligibility_notes_come_first():
     notes = notes_for("01_wrapped_bullets", "lyft_de_intern")
     assert notes[0]["text"].startswith("Not eligible")
-    assert notes[1]["text"].startswith("Please confirm")
+    # A blocker is the only note: conditions to confirm and gap advice are moot for this job.
+    assert len(notes) == 1
+
+
+def test_open_conditions_merge_into_one_quoted_note_and_judge_failures_are_not_quoted():
+    from judge import NO_JUDGMENT
+    jd = {"requirements": [{"id": rid, "priority": p, "source_quote": q} for rid, p, q in [
+        ("R1", "eligibility", "Location: Toronto"), ("R2", "eligibility", "Available summer 2027"),
+        ("R3", "eligibility", "Location: Toronto"), ("R4", "required", "Hiring process notice")]]}
+    gate = {"priority": "eligibility", "method": "rule", "status": "unknown", "evidence_ids": []}
+    match = {"results": [{**gate, "requirement_id": "R1", "reason": '"Location: Toronto"'},
+                         {**gate, "requirement_id": "R2", "reason": '"Available summer 2027"'},
+                         {**gate, "requirement_id": "R3", "reason": '"Location: Toronto"'},      # same line twice
+                         {"requirement_id": "R4", "priority": "required", "method": "llm", "status": "uncertain",
+                          "evidence_ids": [], "reason": NO_JUDGMENT}]}
+    notes = R.job_notes(match, jd, {"evidence": [], "experience": [], "education": []})
+    assert [n["text"] for n in notes] == ['Please confirm — "Location: Toronto"; "Available summer 2027".',
+                                          "1 requirement could not be checked automatically; read it in the posting."]
 
 
 def test_llm_partial_and_soft_skill_notes():
@@ -175,7 +192,12 @@ def test_capability_gaps_merge_identical_jd_text_and_skip_soft_skills():
 
 def test_shared_line_capability_says_what_it_excludes():
     judge = make_judge(["data modeling"])
-    report, _ = R.build_report(PROFILES["09_ms_stats_student"], pairs_for("09_ms_stats_student", judge))
+    # Graduating inside Lyft's Dec 2027 - Summer 2028 window keeps the job within reach.
+    profile = copy.deepcopy(PROFILES["09_ms_stats_student"])
+    profile["education"][0]["end_date"] = "May 2028"
+    pairs = [(M.match_one(profile, JOBS[j], normalizer=NORM, as_of=AS_OF, judge_call=judge, model="m")[0], JOBS[j])
+             for j in JOBS]
+    report, _ = R.build_report(profile, pairs)
     names = [g["name"] for g in report["to_build"]]
     # Lyft R5 shares its line with R4 (SQL, supported for 09): the gap must not read as "SQL missing"
     assert "Knowledge of SQL and data modeling fundamentals (besides SQL)" in names

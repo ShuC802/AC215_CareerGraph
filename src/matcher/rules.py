@@ -305,77 +305,259 @@ def match_degree_years(req: dict, resume: dict, as_of: date) -> Result:
 
 # ---------------------------------------------------------------- unresolved eligibility
 
-ENROLLED = re.compile(r"\b(currently pursuing|pursuing an?|currently enrolled|enrolled in|current student|"
-                      r"currently a student|rising (junior|senior))\b", re.I)
-DEGREE_WORDS = [("phd", r"\b(ph\.?d|doctora)"), ("master", r"\b(master|m\.?s\.?|msc|mba)\b"),
-                ("bachelor", r"\b(bachelor|b\.?s\.?|b\.?a\.?|undergrad)")]
+DEGREE_WORDS = [
+    ("phd", r"\b(ph\.?\s?d|doctora\w*|(post-?)?graduate (degree|program|students?)|post-?graduate)\b"),
+    ("master", r"\b((?<!scrum )masters?\b(?!\s+(the|a|an|our|your|new|it|this|data)\b)|mba|"   # not "master the"
+               r"(post-?)?graduate (degree|program|students?)|post-?graduate|"
+               r"m\.?s\.?c?\b(?!\s*(office|excel|word|teams|access|sql|project|powerpoint|outlook|dynamics|azure)\b))"),
+    ("bachelor", r"\b(bachelors?|b\.?s\.?c?|b\.?a\.?|undergrad\w*)\b"),
+]
+ENROLLED = re.compile(r"\b(currently pursuing|pursuing|currently enrolled|enrolled in|enrollment in|"
+                      r"working towards?|current student|currently a student|rising (junior|senior)|"
+                      r"(penultimate|pre-?final|final|last)(\s*/\s*\w+)?[- ]year\b|"
+                      r"(undergraduate|graduate|master['’]?s|ph\.?d|doctoral|current) students?)\b", re.I)
+SCHOOL = re.compile(r"\b(degree|program|university|college|school|studies|students?)\b", re.I)
+NEGATED = re.compile(r"\b(not eligible|ineligible|not be considered|excluded|not required|not necessary|not open|"
+                     r"no \w+( degree)? required|not a requirement)\b", re.I)
+# A way in besides the stated degree: never rule the user out on such a line.
+ALTERNATIVE = re.compile(r"\bor\s+(an?\s+)?((\d+\+?|one|two|three)\s+years?\s+of\s+|equivalent\s+years?\s+of\s+)?"
+                         r"((equivalent|equal|comparable|relevant|related|practical|professional|work|industry|research|"
+                         r"hands-on)\s+){0,3}(experience|work|grounding|background)\b|"
+                         r"\b(equivalent|equal|comparable|self-taught)\b", re.I)
+# "3.0 GPA or equivalent" is about the grade, not another way in. Removed before looking for one.
+GPA_EQUIVALENT = re.compile(r"\b(gpa|grade point average|grades?)\b([^.;]|\.\d)*?\bequivalent\b"   # "3.0" is not a sentence end
+                            r"(?!\s+(\w+\s+)?(experience|work|background|education|training|qualifications?|degree))", re.I)
+# A preference adds nothing required: it never rules anyone out and never keeps a line open.
+PREFERRED = re.compile(r"\b(prefer\w*|desired|desirable|a plus|ideal\w*|nice to have|bonus)\b", re.I)
+# "completed" opens another way in ("completed or pursuing a degree"), except for prerequisites
+# such as "have completed at least 2 years of studies" or "completed 60 credits".
+OTHER_PATH = re.compile(r"\b(recent(ly)?|alumni|graduated|graduates|new grad\w*|professionals?|"
+                        r"(or|and)\s+(an?\s+)?(recent\s+|new\s+|fresh\s+)?graduate\b(?!\s+(degree|program|school|students?|studies|level))|"
+                        r"completed(?!,?\s+(at least|a minimum|\d+|(one|two|three|four|five|six)\s+(full\s+)?"
+                        r"(years?|semesters?|quarters?|terms?)|(the|their|your|his|her)\s+first|first|credits?|courses?|"
+                        r"coursework|years?|semesters?|an internship|internships?)\b)|"
+                        r"possess\w*|holders? of|or (hold|have)|or currently|"
+                        r"or working|or pursuing|associate\S*|post-?secondary|high school|diploma)\b", re.I)
+# "enrolled in a minimum of a BS/BA", "a bachelor's or higher": a higher level also counts.
+OR_HIGHER = re.compile(r"\b(or higher|or above|(minimum of|at least) (an? )?(bs|ba|b\.s|b\.a|bachelor|master|ms|undergrad))\b",
+                       re.I)
+# "graduate degree program" names a degree level, not a graduation date.
+NOT_A_DATE = r"\b(?!\s+(?:degree|program|school|students?|studies|level))"
 # Conditions a resume cannot answer: the user has to confirm them.
-UNCHECKABLE = re.compile(r"\b(graduat\w*|located|location|relocat\w*|authoriz\w*|sponsor\w*|citizen\w*|visa|"
-                         r"available|availability|university in|related (fields?|majors?)|in (statistics|computer|"
-                         r"mathematics|economics))\b", re.I)
+UNCHECKABLE = re.compile(r"\b(graduat\w*" + NOT_A_DATE + r"|class of|located|location|relocat\w*|authoriz\w*|sponsor\w*|"
+                         r"citizen\w*|visa|available|availability|university in|related (fields?|majors?|disciplines?|areas?)|"
+                         r"in (statistics|computer|mathematics|economics))\b", re.I)
+GRAD_CLAUSE = re.compile(r"\b(graduat\w*" + NOT_A_DATE + r"|class of)[^.;]*", re.I)
+# "December 2027", "spring/summer 2028", "May or June 2027", "2027"
+WINDOW_DATE = re.compile(r"\b((?:[a-z]+\s*(?:/|\bor\b)\s*)*[a-z]+)?[\s,]*(20\d\d)\b", re.I)
+# "Winter 2027" can mean January or December 2027: too vague to rule anyone out.
+VAGUE_WINDOW = re.compile(r"\b(not|ineligible|earlier|beyond|potentially|possibly|ideally|preferabl\w*|typically|"
+                          r"winter)\b|20\d\d\s*[-–/]\s*\d\d\b", re.I)
+# "0-3 years", "2+ years", "two years": any years-of-experience condition. Lower bound 0 means none is needed.
+YEARS = re.compile(r"\b(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)\s*\+?\s*"
+                   r"(?:(?:-|–|to)\s*\d+\s*\+?\s*)?years?\b", re.I)
+# Anything besides degree level and field: code does not check it, so the line stays open for the user.
+OTHER_CONDITION = re.compile(r"\b(with|within|while|gpa|grades?|academic|coursework|months?|experience|expert\w*|"
+                             r"(penultimate|pre-?final|final|last)(\s*/\s*\w+)?[- ]year|"   # year of study: not checked
+                             r"proficien\w*|knowledge|skills?|full[- ]time|strong|top|(?<!a )plus|"
+                             r"spike|track|from|only|accredited|foreign|first year|standing|sophomore|"
+                             r"junior|new grad\w*|understanding)\b", re.I)
+STUDENTISH = re.compile(r"\b(students?|pursu\w*|current(ly)?|enrol\w*)\b", re.I)
 # Fields of study a JD may list. If the candidate's field contains one that the JD lists, the
 # field condition is met; "or related field" alone cannot be checked by code.
 FIELDS = ["statistics", "mathematics", "math", "economics", "computer science", "data science", "applied science",
           "engineering", "physics", "operations research", "information science", "computational"]
-FIELD_TERMS = re.compile(r"^(related (fields?|majors?)|in (statistics|computer|mathematics|economics))$")
+FIELD_TERMS = re.compile(r"^(related (fields?|majors?|disciplines?|areas?)|in (statistics|computer|mathematics|economics))$")
+# "Bachelor's degree in Biology", "MS in Statistics": a field is named, so it must match the resume.
+# "a quantitative field", "technical or quantitative discipline": no field named, any listed field fits.
+GENERIC_FIELD = re.compile(r"\b(quantitative|technical|stem|analytical)\s+(\w+\s+){0,2}?"
+                           r"(fields?|disciplines?|degrees?|majors?|backgrounds?|areas?|subjects?)\b(?!\s+in\b)", re.I)
+FIELD_CLAUSE = re.compile(r"\b(degree|bachelor\S*|master\S*|ph\.?d\S*|[bm]\.?[as]\.?)\s+(degree\s+)?in\s+|"
+                          + GENERIC_FIELD.pattern, re.I)
 
 
 def field_listed(quote: str, field: str | None) -> bool:
     if not field:
         return False
     q, f = quote.lower(), field.lower()
-    return any(w in q and w in f for w in FIELDS)
+    named = [w for w in FIELDS if w in f]
+    if any(w in q for w in named):
+        return True
+    # "a related quantitative field" fits any listed field; economics only when the posting names it.
+    # Not when the generic words sit in a preference ("; quantitative background a plus"), or when
+    # "related" points back at a non-quantitative list ("Biology, Chemistry, or a related STEM field").
+    q = re.sub(r"[;(,][^;()]*" + PREFERRED.pattern + r"[^;()]*\)?", " ", q)
+    generic = GENERIC_FIELD.search(q)
+    if generic is None or (re.search(r"\brelated\s+$", q[:generic.start()]) and not any(w in q for w in FIELDS)):
+        return False
+    return any(w != "economics" for w in named)
 
 
-FRIENDLY = [(r"graduat", "graduation date"), (r"university in", "where your university is"),
-            (r"related|^in ", "field of study"), (r"availab", "availability dates"),
-            (r"locat|relocat", "location"), (r"authoriz|sponsor|citizen|visa", "work authorization")]
+def clip(text: str, n: int = 240) -> str:
+    text = " ".join(text.split()).rstrip(". ")
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
 
 
-def friendly(extra: list[str]) -> str:
-    names = []
-    for x in extra:
-        name = next((n for pat, n in FRIENDLY if re.search(pat, x)), x)
-        if name not in names:
-            names.append(name)
-    return ", ".join(names)
+def degree_levels(quote: str) -> list[str]:
+    return [lvl for lvl, pat in DEGREE_WORDS if re.search(pat, quote, re.I)]
+
+
+def degree_name(ed: dict) -> str:
+    """'M.S. Data Science' from 'M.S. Data Science, Example University, 2024 - 2026'; built from the
+    degree and field when that first piece does not name the field."""
+    head = (ed.get("source_text") or "").split(",")[0].strip()
+    field = ed.get("field") or ""
+    if head and (not field or field.lower() in head.lower()):
+        return head
+    return f"{DEGREE_NAME.get(ed['degree'], '')} degree in {field}".strip() if field else head or "degree"
+
+
+def _before(a, b):
+    """Is date a strictly before date b? None when they share a year and either has no month."""
+    if a[0] != b[0]:
+        return a[0] < b[0]
+    return None if a[1] is None or b[1] is None else a[1] < b[1]
+
+
+def _span(words: str | None, year: str, as_of: date):
+    """('spring/summer', '2028') -> earliest start and latest end of the named terms, e.g. ((2028, 1), (2028, 8))."""
+    terms = [w for w in re.split(r"\s*(?:/|\bor\b)\s*", words or "") if w[:3].lower() in MONTHS or w.lower() in SEASON]
+    starts = [parse_date(f"{w} {year}", as_of) for w in terms] or [(int(year), None)]
+    ends = [parse_date(f"{w} {year}", as_of, end=True) for w in terms] or [(int(year), None)]
+    return min(starts, key=lambda d: (d[0], d[1] or 0)), max(ends, key=lambda d: (d[0], d[1] or 13))
+
+
+def graduation_check(quote: str, eds: list[dict], as_of: date) -> tuple[str, str]:
+    """Compare a graduation window in the line ('graduating in December 2027 or spring/summer 2028')
+    with the degrees' end dates. Returns ('none', '') when the line names no date, ('in', '') when a
+    degree ends inside the window, ('out', reason) when every degree surely ends outside it, and
+    ('unclear', '') when it cannot tell: negations, vague or extra dates, 'Present', a season or a
+    bare year that straddles a bound. Unclear is never a reason to rule anyone out."""
+    m = GRAD_CLAUSE.search(re.sub(r"\b(jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.", r"\1", quote, flags=re.I))
+    found = WINDOW_DATE.findall(m.group(0)) if m else []
+    if not found:
+        return "none", ""
+    clause = " ".join(m.group(0).split())
+    if VAGUE_WINDOW.search(clause) or len(found) > 2 or not eds:
+        return "unclear", ""
+    lo, hi = _span(*found[0], as_of)[0], _span(*found[-1], as_of)[1]
+    if re.search(r"\b(by|before|no later than|prior to)\b", clause, re.I):
+        lo = None
+    elif re.search(r"\b(after|or later|since|onwards?)\b", clause, re.I):
+        hi = None
+    if lo and hi and _before(hi, lo):
+        return "unclear", ""
+    states = []
+    for e in eds:
+        raw = (e.get("end_date") or "").strip()
+        first, last = parse_date(raw, as_of), parse_date(raw, as_of, end=True)
+        if raw.lower() in PRESENT or not first or "winter" in raw.lower():
+            return "unclear", ""
+        if (lo and _before(last, lo) is True) or (hi and _before(hi, first) is True):
+            states.append("out")
+        elif (lo and _before(first, lo) is not False) or (hi and _before(hi, last) is not False):
+            states.append("unclear")
+        else:
+            states.append("in")
+    if "in" in states or "unclear" in states:
+        return ("in" if "in" in states else "unclear"), ""
+    e = eds[0]
+    return "out", f'The posting requires "{clip(clause, 100)}", but your {degree_name(e)} ends {e.get("end_date")}.'
+
+
+def match_degree_text(req: dict, resume: dict, as_of: date, extra: list[str]) -> Result:
+    """A degree or years line the parser left unresolved ("Bachelor's in Statistics or CS", "0-3 years").
+    Decided only when the line is about degree level and field alone; anything else is quoted for the user.
+    ponytail: positive years stay 'unknown' (full-time year counting lives in match_degree_years)."""
+    quote = req["source_quote"]
+    base = dict(requirement_id=req["id"], priority=req["priority"], method="rule")
+    open_ = Result(**base, status="unknown", reason=f'"{clip(quote)}"')
+    levels = degree_levels(quote)
+    wants_degree = bool(levels) or re.search(r"\bdegree\b(?!\s+of\b)", quote, re.I) is not None
+    years = [m.group(1).lower() for m in YEARS.finditer(ALTERNATIVE.sub(" ", quote))]   # "or 1+ year" is a way in
+    if not wants_degree:
+        records = [e["id"] for e in resume["education"] + resume["experience"]][:3]
+        if years and all(y in ("0", "zero") for y in years) and not extra and records:
+            return Result(**base, status="met", evidence_ids=records, evidence_type="record",
+                          reason="No minimum years of experience.")
+        return open_
+    if any(y not in ("0", "zero") for y in years) or OTHER_CONDITION.search(ALTERNATIVE.sub(" ", quote)) \
+            or STUDENTISH.search(quote):
+        return open_
+    need = min(DEGREE_RANK[x] for x in levels) if levels else DEGREE_RANK["bachelor"]
+    possible = [e for e in resume["education"] if DEGREE_RANK.get(e["degree"], 0) >= need]
+    held = [e for e in possible if education_status(e, as_of) == "completed"]
+    soft = PREFERRED.search(quote) or PREFERRED.search(req.get("section") or "")   # a wish list never rules anyone out
+    if levels and not possible and not (ALTERNATIVE.search(GPA_EQUIVALENT.sub(" ", quote)) or OTHER_PATH.search(quote) or soft):
+        names = " or ".join(DEGREE_NAME[x] for x in levels)
+        return Result(**base, status="not_met", reason=f"Requires a {names} degree, and your resume lists none at that level.")
+    state, _ = graduation_check(quote, held or possible, as_of)
+    if state in ("out", "unclear"):                     # a date on a degree line: let the user judge it
+        return open_
+    fields_named = FIELD_CLAUSE.search(quote) is not None or any(w in quote.lower() for w in FIELDS)
+    fit = [e for e in held if not fields_named or field_listed(quote, e.get("field"))]
+    other = [x for x in extra if not (fields_named and FIELD_TERMS.match(x))
+             and not (x == "graduated" or (state == "in" and x.startswith("graduat")))]
+    if fit and not other:
+        return Result(**base, status="met", evidence_ids=[fit[0]["id"]], evidence_type="record",
+                      reason=f"Meets: {degree_name(fit[0])}.")
+    return open_
 
 
 def match_unresolved_eligibility(req: dict, resume: dict, as_of: date) -> Result:
     quote = req["source_quote"]
     base = dict(requirement_id=req["id"], priority=req["priority"], method="rule")
+    open_ = Result(**base, status="unknown", reason=f'"{clip(quote)}"')
     extra = sorted({m.group(0).lower() for m in UNCHECKABLE.finditer(quote)})
-    if not ENROLLED.search(quote):
-        what = friendly(extra) or "this condition"
-        return Result(**base, status="unknown", reason=f"A resume cannot show {what}.")
+    levels = degree_levels(quote)
+    if NEGATED.search(quote):                           # "students who graduate before June are not eligible"
+        return open_
+    if not ENROLLED.search(quote) or not (levels or SCHOOL.search(quote)):
+        return match_degree_text(req, resume, as_of, extra)
 
-    levels = [lvl for lvl, pat in DEGREE_WORDS if re.search(pat, quote, re.I)]
     current = [(e, education_status(e, as_of)) for e in resume["education"]]
     in_progress = [e for e, st in current if st == "in_progress"]
     unclear = [e for e, st in current if st == "unknown"]
-    if levels:
-        in_progress_ok = [e for e in in_progress if e["degree"] in levels]
-        unclear_ok = [e for e in unclear if e["degree"] in levels]
-    else:
-        in_progress_ok, unclear_ok = in_progress, unclear
-    need = " or ".join(DEGREE_NAME[x] for x in levels) if levels else "degree"
+    floor = min(DEGREE_RANK[x] for x in levels) if levels and OR_HIGHER.search(quote) else None
 
+    def level_ok(e):
+        return not levels or e["degree"] in levels or (floor is not None and DEGREE_RANK.get(e["degree"], 0) >= floor)
+    in_progress_ok = [e for e in in_progress if level_ok(e)]
+    unclear_ok = [e for e in unclear if level_ok(e)]
+    need = " or ".join(DEGREE_NAME[x] for x in levels) if levels else "degree"
+    escape = (ALTERNATIVE.search(GPA_EQUIVALENT.sub(" ", quote)) or OTHER_PATH.search(quote)    # "or equivalent experience"
+              or PREFERRED.search(quote) or PREFERRED.search(req.get("section") or ""))
+
+    state, why = graduation_check(quote, in_progress_ok or unclear_ok, as_of)
+    if state == "out" and not escape:
+        return Result(**base, status="not_met", reason=why)
+    if state == "in":
+        extra = [x for x in extra if not x.startswith(("graduat", "class of"))]   # graduation window is met
     if in_progress_ok:
         ids = [e["id"] for e in in_progress_ok]
-        if any(field_listed(quote, e.get("field")) for e in in_progress_ok):
-            extra = [x for x in extra if not FIELD_TERMS.match(x)]      # field condition is met
-        if extra:
+        names = ", ".join(degree_name(e) for e in in_progress_ok)
+        fields_named = FIELD_CLAUSE.search(quote) is not None or any(w in quote.lower() for w in FIELDS)
+        field_ok = any(field_listed(quote, e.get("field")) for e in in_progress_ok)
+        if field_ok:
+            extra = [x for x in extra if not FIELD_TERMS.match(x)]          # field condition is met
+        if extra or (fields_named and not field_ok) or OTHER_CONDITION.search(ALTERNATIVE.sub(" ", quote)):
             return Result(**base, status="unknown", evidence_ids=ids, evidence_type="record",
-                          reason=f"You are enrolled ({', '.join(ids)}); a resume cannot show the other conditions: {friendly(extra)}.")
+                          reason=f'You are enrolled ({names}), but confirm "{clip(quote)}"')
         return Result(**base, status="met", evidence_ids=ids, evidence_type="record",
-                      reason=f"You are enrolled ({', '.join(ids)}).")
+                      reason=f"You are enrolled ({names}).")
     if unclear_ok:
         ids = [e["id"] for e in unclear_ok]
-        return Result(**base, status="unknown", evidence_ids=ids, evidence_type="record",
-                      reason=f"Your degree {', '.join(ids)} ends this year, so you may no longer be enrolled when the job starts.")
+        e = unclear_ok[0]
+        end = parse_date(e.get("end_date"), as_of, end=True)
+        reason = (f"Your {degree_name(e)} ends {e.get('end_date')}, so you may no longer be enrolled when the job starts."
+                  if end and end[0] == as_of.year else
+                  f'Your resume gives no readable end date for your {degree_name(e)}; confirm "{clip(quote)}"')
+        return Result(**base, status="unknown", evidence_ids=ids, evidence_type="record", reason=reason)
+    if escape or any(e["degree"] == "other" for e in in_progress):
+        return open_                                    # another way in, or a degree code cannot rank
     if in_progress:
         e = in_progress[0]
         return Result(**base, status="not_met",
-                      reason=f"Requires a current {need} program; you are enrolled in a {DEGREE_NAME[e['degree']]} program.")
+                      reason=f"Requires a current {need} program, but you are enrolled in a {DEGREE_NAME[e['degree']]} program.")
     return Result(**base, status="not_met",
-                  reason=f"Requires a current {need} program; your degrees are finished (as of {as_of.isoformat()}).")
+                  reason=f"Requires a current {need} program, and you are not enrolled in one (as of {as_of.isoformat()}).")

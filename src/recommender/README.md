@@ -1,4 +1,4 @@
-# Recommender (MS2, v0.4)
+# Recommender (MS2, v0.5)
 
 The matcher's results for one resume (one `match_result.json` per job), the `jd_requirements`, and the `resume_profile` become one **recommendation report** (`schemas/models.py::RecommendationReport`). The report has:
 
@@ -15,10 +15,12 @@ All code, no LLM. The action itself is decided once, by the matcher (`src/matche
 |---|---|---|
 | `reframe` | `partial`: the skill is only in the skills list, it is used but the JD asks for depth, or the LLM saw part of a capability | Proven experience in data engineering, with strong… — SQL is used in E2.1 "wrote ad-hoc SQL for finance" → add scale or results (the job asks for depth); Python is only in your skills list → add a bullet that uses it; dbt ✓ (E1.2). |
 | `build` | `insufficient`: no resume line shows it | Distributed data frameworks like Spark (nice to have) — Spark: missing. |
-| `review` | eligibility `not_met` or `unknown`, `uncertain` results, soft skills | Please confirm: You are enrolled (ED1). Also required, check yourself: graduation date, where your university is. |
+| `review` | eligibility `not_met` or `unknown`, `uncertain` results, soft skills | Please confirm — "Location: San Jose, California"; Your M.S. Data Science ends 2026, so you may no longer be enrolled when the job starts. |
 
 - **One note per JD line.** The parser may cut one sentence into several requirements (skills plus the rest of the sentence). Their results become a single note, so the same sentence is never shown twice. Parts that are fine are marked ✓.
 - **Action first.** The note starts with a short label for the requirement (the full text is in the cited requirement), then says what to do, and quotes the resume line.
+- **One eligibility note per card.** Every `not_met` reason goes into one "Not eligible" note, and the card shows nothing else (open conditions and gap advice are moot); otherwise every `unknown` reason goes into one "Please confirm" note that quotes the posting.
+- **No repeats, no judge failures.** A note text appears once per card; requirements the LLM judge failed on are counted in one "could not be checked automatically" note instead of quoting the failure.
 - **Order:**
   1. eligibility
   2. required build, then required reframe, then required review
@@ -57,7 +59,7 @@ All code, no LLM. The action itself is decided once, by the matcher (`src/matche
 
 ```bash
 cd src/recommender
-uv run --extra dev pytest -q              # 15 offline tests
+uv run --extra dev pytest -q              # 16 offline tests
 uv run run_fixtures.py --offline          # 13 test resumes x 5 labeled jobs, matcher without LLM
 uv run run_fixtures.py                    # uses the matcher's live results in ../matcher/out/fixtures
 

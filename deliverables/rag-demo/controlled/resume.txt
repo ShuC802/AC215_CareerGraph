@@ -1,0 +1,35 @@
+Morgan Patel
+morgan.patel@example.com | linkedin.com/in/morgan-example
+
+EDUCATION
+M.S. Data Science, Example University, 2024 - 2026
+B.S. Statistics and Computer Science, Sample University, 2020 - 2024
+
+EXPERIENCE
+Data Scientist Intern, Relecloud | Seattle, WA | May 2025 - Aug 2025
+- Built a demand forecasting model with Prophet and LightGBM, reducing MAPE by 18%.
+- Designed and analyzed 4 A/B tests on pricing pages using CUPED variance reduction.
+- Wrote feature pipelines in PySpark on Databricks processing 300M rows per day.
+- Presented results to product leadership and wrote experiment readouts.
+
+Machine Learning Intern, Graphic Design Institute | Remote | Jun 2024 - Aug 2024
+- Fine-tuned a ResNet-50 in PyTorch for image tagging; deployed with TorchServe.
+- Built an evaluation harness with pytest and tracked experiments in Weights & Biases.
+
+Undergraduate Research Assistant, Sample University Stats Lab | Sep 2022 - May 2024
+- Implemented survival analysis models in R (survival, glmnet) for a clinical dataset.
+- Co-authored a poster on missing-data imputation using MICE.
+
+PROJECTS
+Job Market Skill Tracker
+- Scraped 20k job postings with Python requests and BeautifulSoup and stored them in PostgreSQL.
+- Extracted skills with spaCy and built a Streamlit dashboard of weekly trends.
+
+LLM Retrieval Demo
+- Built a RAG prototype with LangChain, OpenAI embeddings and FAISS over course notes.
+
+SKILLS
+Programming: Python, R, SQL
+ML: scikit-learn, LightGBM, Prophet, PyTorch, spaCy
+Data: PySpark, Databricks, PostgreSQL
+Tools: Git, Docker, Weights & Biases, Streamlit

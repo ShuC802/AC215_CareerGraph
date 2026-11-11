@@ -1,0 +1,120 @@
+{
+ "run_id": "8a907ec47ce94af1a3c07b69e81c6155",
+ "request_origin": "Browser UI: built-in fictional sample, DA role family, intern level, submitted through frontend to API.",
+ "completed_at": "2026-10-20T16:48:53.041247Z",
+ "fresh_application_request": true,
+ "code_state": {
+  "git": "branch milestone2, commit 8b445c9 plus uncommitted working-tree changes",
+  "matcher_version": "matcher-v0.4+judge-prompt-v0.3+aliases-v0.5-conservative+judge-context-v1",
+  "recommender_version": "recommender-v0.5+aliases-v0.5-conservative",
+  "extractor_version": "resume-extractor-v0.4-raw",
+  "note": "The evidence was produced by these working-tree changes before they were committed; they are committed together with this bundle. Later source edits change only a comment in src/resume-extractor/build.py and one resume-extractor test fixture."
+ },
+ "cache_policy": "Existing application model caches were retained, but the current judge prompt had no cached answers, so the matching log records 3 fresh provider calls (7 s, 1971 prompt and 1494 completion tokens; 10 s, 1963 prompt and 1393 completion tokens; 12 s, 2300 prompt and 1822 completion tokens). Resume parsing logged no fresh provider call (its cached extraction was reused). The query embedding was computed fresh. This is not an uncached-model benchmark.",
+ "input_synthetic": true,
+ "query_sha256": "428b00bf50e39c28d97d0870076f6b514ba401f887462e4ab90cd59e6b17cb28",
+ "query_generation": "Same resume_text reconstruction as controlled/query.txt; no appended trailing newline.",
+ "snapshot_sha256": {
+  "data/jobs/job.json": "8ab09beb1a0610396d5b70dc7850f8f53e4903d9f742be3d583b1feccd229ac2",
+  "data/processed/jd_requirements.jsonl": "f04fee8e0330e1108cca590e471c61708ae043c78925ff98a5e2d47ec4a1aeb2",
+  "data/processed/job_embeddings.jsonl": "cdfc397376c1d3eb5393bae0143db724440a2bcf6bc137dc149addfd11475f51",
+  "data/processed/refresh_manifest.json": "63555c3886ba00064cb84ac2e254f650e60c5c99dd2ddece2d259151d0dc2356"
+ },
+ "counts": {
+  "preference_pool": 8,
+  "selected_jobs": 3,
+  "chunks": 6,
+  "requirements": 36
+ },
+ "copied_artifacts": {
+  "report.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/report.json",
+   "sha256": "fb27c6d610e682030e00448bcb94f818ad12da8d9fe093230533f904373d148b"
+  },
+  "result.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/result.json",
+   "sha256": "53d95accf540188a62be2ee040ddd698f29010b3c4715bd2ce4f2b339ad1ed4f"
+  },
+  "resume.txt": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/resume.txt",
+   "sha256": "a5f9ea31aaa95ba563165a76a1964fcd15803fd9072b1ce3ad774ba34b1ec500"
+  },
+  "matching.txt": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/matching.log",
+   "sha256": "5ebf3d79b17b079e7592cb7e21ef216303e1587052aeea5fe44e8602694a3559"
+  },
+  "context.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/context.json",
+   "sha256": "ea7eba6b988f65163135c26a1a176872ad50ffe88d4bf806813762daa9e0acd6"
+  },
+  "preliminary.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/preliminary.json",
+   "sha256": "532d9675c09f6af1784cf2496f2cd677e6a26f9eff103bf48103b58775223fb2"
+  },
+  "shortlist.jsonl": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/shortlist.jsonl",
+   "sha256": "6a2362ca7d351b5f74a490acf2c95cc911ce27cad3c7e36d7bbd68757abfa831"
+  },
+  "recommendation.txt": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/recommendation.log",
+   "sha256": "c93396eb05b54a66c921d182483693eef7dd90394f2daf12a3ef821c9e08cdfb"
+  },
+  "status.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/status.json",
+   "sha256": "3f2bab4ea26de9fa21d6f5b92c85c6204dcb6a92e133416e4bbe10cfa358b3c9"
+  },
+  "retrieval_mode.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/retrieval_mode.json",
+   "sha256": "5be10c47a18aeda5e3d28064011b1e6cbd5f2ea62b07c3187df0d99654b9fbc9"
+  },
+  "preferences.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/preferences.json",
+   "sha256": "4463f5be5047c370a03ef56f85cf4e3d0f177d07cc86c912692bc6e0691e6b14"
+  },
+  "resume_parsing.txt": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/resume_parsing.log",
+   "sha256": "e6b5f3601121f0d3faa1bd630a1c03d12718ea2cc8cab83fe7901ccb4d8736cd"
+  },
+  "retrieval.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/retrieval.json",
+   "sha256": "def4857531154672a4ae0d993b503abb803b469eea679ec076e5b60a3440fa86"
+  },
+  "matches/ranking.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/matches/ranking.json",
+   "sha256": "9558701dffef7654da8087c15665ef41f102ac95efd787e79e09601f3d199226"
+  },
+  "matches/src_2ff8e0ba9f4dcbb2b5cd.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/matches/src_2ff8e0ba9f4dcbb2b5cd.json",
+   "sha256": "c1a57a12b89dbd303b4969636fe76a569a149e892195661db20df11415fefa0a"
+  },
+  "matches/src_3fb2cfad126157906f7d.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/matches/src_3fb2cfad126157906f7d.json",
+   "sha256": "3c54b3d804725b59bec63305e8fea8a0a0ba4b7e86ccb9830b228afe61398749"
+  },
+  "matches/src_d4145d95f60178abb57b.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/matches/src_d4145d95f60178abb57b.json",
+   "sha256": "57c69aefdb12fb9bf7173fbb98f72db20eeb5b93b5b90d540cc2afe4801b6cbe"
+  },
+  "profile/extraction_report.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/profile/extraction_report.json",
+   "sha256": "f4015b53fa752fec979244d3ed8e4669bde9a83dafa463552e4c0ea137df336f"
+  },
+  "profile/resume_profile.json": {
+   "source": "out/ms2-submission/run/8a907ec47ce94af1a3c07b69e81c6155/profile/resume_profile.json",
+   "sha256": "7a254f285b039094fc771288b58e25961cdea5858c27e453e441c82b635d1e13"
+  }
+ },
+ "generated_artifacts": {
+  "query.txt": {
+   "sha256": "428b00bf50e39c28d97d0870076f6b514ba401f887462e4ab90cd59e6b17cb28",
+   "method": "Deterministic reconstruction from parsed profile; matches saved retrieval query hash."
+  }
+ },
+ "validation": {
+  "chunk_text_equals_raw_source_span": true,
+  "shortlist_equals_current_processed_records": true,
+  "all_36_requirements_have_one_result": true,
+  "all_resume_citation_ids_exist": true
+ },
+ "quality_limit": "Valid citation IDs do not prove that the cited evidence entails the judgment; see ../parser-fix-evaluation.md."
+}
