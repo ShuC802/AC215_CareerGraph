@@ -22,6 +22,21 @@ entrypoint with the HTTP server. The model files are staged at
 `cloud/line_classifier_serve/model/` only for the build and are Git-ignored.
 Do not commit model weights.
 
+Verified serving image (November 11, 2026):
+
+```text
+us-central1-docker.pkg.dev/ms3-run-513900/ms3/line-classifier-serve@sha256:abb14b817a206a5c4a7222f36a7ebf2f18fbfdedc1b90d327d009e624c0b01db
+```
+
+Cloud Build `37566473-170d-43d1-9078-5ccef2886d04` built it successfully
+from serving source commit `f5ce56631baa3424b721e05a9c35015b0ca1a87c`
+and the exported full-run model. A second Cloud Build
+`0b829b94-df24-47d9-9921-cba550706822` used this exact image digest and
+passed a real-model HTTP smoke: `/health` returned `ok`, and `/predict` returned
+two scored lines for a sample JD. The requirement line scored `0.9956` with
+`keep=true`. This proves serving works in the built image; it is not a Cloud Run
+deployment or a JD parsing integration.
+
 In Cloud Shell, from a clean `ms3-jasper` checkout:
 
 ```bash
@@ -60,8 +75,7 @@ curl -sS -X POST http://127.0.0.1:8080/predict \
 
 1. Open **Cloud Run > Services > Deploy container** in project
    `ms3-run-513900`; choose **Deploy one revision from an existing container
-   image**. Select the `line-classifier-serve` image above, preferably by its
-   immutable digest.
+   image**. Select the verified `line-classifier-serve` digest above.
 2. Use service name `careergraph-line-classifier`, region `us-central1`,
    2 CPUs, 4 GiB memory, container port `8080`, and concurrency `1`. Leave
    minimum instances at `0` for an on-demand class demo. Choose public access
