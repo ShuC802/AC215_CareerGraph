@@ -126,7 +126,7 @@ def predict(model, data: Data, rows, batch_size: int, device) -> np.ndarray:
     return np.array([out[pos[first[k]]] for k in keys])
 
 
-def train_once(train_rows, val_rows, args, device, log=print):
+def train_once(train_rows, val_rows, args, device, log=print, on_epoch=None):
     """Fine-tune on train_rows; if val_rows is given, keep the epoch with the best val F1 (threshold 0.5)."""
     import torch
     from transformers import AutoTokenizer, get_linear_schedule_with_warmup
@@ -181,6 +181,8 @@ def train_once(train_rows, val_rows, args, device, log=print):
                 best = {"epoch": epoch, "val_f1": entry["val_f1@0.5"],
                         "state": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}}
         history.append(entry)
+        if on_epoch:
+            on_epoch(entry)
         log(f"epoch {epoch}: {entry}")
     if best["state"] is not None:
         model.load_state_dict(best["state"])
@@ -249,8 +251,14 @@ def main() -> int:
         print(f"Wrote {out / 'cv.json'}")
         return 0
 
+    run = None
+    if args.wandb:   # started before training, so the per-epoch curves appear live in W&B
+        import wandb
+        run = wandb.init(project=os.environ.get("WANDB_PROJECT", "careergraph-line-classifier"),
+                         name=args.name or base_name, config=config, job_type="train")
     started = time.time()
-    model, data, history, best_epoch, (mean, std) = train_once(train, val, args, device)
+    model, data, history, best_epoch, (mean, std) = train_once(
+        train, val, args, device, on_epoch=(lambda e: run.log(e, step=e["epoch"])) if run else None)
     train_minutes = round((time.time() - started) / 60, 1)
     print(f"best epoch by val F1: {best_epoch}")
 
@@ -286,14 +294,11 @@ def main() -> int:
     print(f"val errors: {len(val_errors)} (listed in metrics.json); training took {train_minutes} min")
     print(f"\nWrote {out}/model.pt, predictions.jsonl, metrics.json")
 
-    if args.wandb:
-        import wandb
-        run = wandb.init(project=os.environ.get("WANDB_PROJECT", "careergraph-line-classifier"),
-                         name=name, config=config, job_type="train")
-        for h in history:
-            run.log(h)
+    if run:
         run.summary.update({"val/precision": val_metrics["precision"], "val/recall": val_metrics["recall"],
-                            "val/f1": val_metrics["f1"], "threshold": threshold, "best_epoch": best_epoch})
+                            "val/f1": val_metrics["f1"], "val/f1_at_0.5": val_at_05["f1"], "threshold": threshold,
+                            "best_epoch": best_epoch, "train_minutes": train_minutes})
+        run.save(str(out / "metrics.json"), base_path=str(out))
         run.finish()
     return 0
 
