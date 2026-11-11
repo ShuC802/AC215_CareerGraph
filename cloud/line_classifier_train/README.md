@@ -84,8 +84,18 @@ gcloud ai custom-jobs create --project="$PROJECT" --region="$REGION" \
 ```
 
 Inspect the Vertex Job log for `device: cuda` and `JOB_STATE_SUCCEEDED`, the GCS
-`manifest.json`, and the W&B run. A **full five-epoch run** uses the same command
-with a new `RUN_ID` ending in `-transformer-full` and omits `--smoke` from `--args`.
+`manifest.json`, and the W&B run. When a new **full five-epoch run** is needed,
+use a fresh output directory and the same pinned image:
+
+```bash
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-transformer-full"
+gcloud ai custom-jobs create --project="$PROJECT" --region="$REGION" \
+  --display-name="line-classifier-${RUN_ID}" \
+  --service-account="$TRAINER_SERVICE_ACCOUNT" \
+  --worker-pool-spec="machine-type=n1-standard-4,accelerator-type=NVIDIA_TESLA_T4,accelerator-count=1,replica-count=1,container-image-uri=$PINNED_IMAGE" \
+  --args="--model,transformer,--output-uri,gs://ms3_data_ingestion/careergraph/ml/line-classifier/runs/${RUN_ID},--wandb-secret-resource,projects/${PROJECT}/secrets/wandb-api-key/versions/latest,--source-commit,${SOURCE_COMMIT}"
+```
+
 The training wrapper refuses a full transformer run if CUDA is unavailable. The
 Dockerfile adds `/usr/local/nvidia/lib64` to `LD_LIBRARY_PATH` so PyTorch can find
 the driver libraries mounted by Vertex AI. The BGE base model is loaded at the
