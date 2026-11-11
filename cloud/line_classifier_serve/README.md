@@ -36,7 +36,7 @@ test -f "$MODEL_STAGE/encoder/config.json"
 test -f "$MODEL_STAGE/head.pt"
 sha256sum "$MODEL_STAGE/head.pt" "$MODEL_STAGE/encoder/model.safetensors"
 IMAGE="us-central1-docker.pkg.dev/$PROJECT/ms3/line-classifier-serve:${SOURCE_COMMIT}-full-20261111"
-gcloud builds submit . --project="$PROJECT" \
+gcloud builds submit cloud/line_classifier_serve --project="$PROJECT" \
   --config=cloud/line_classifier_serve/cloudbuild.yaml \
   --substitutions="_IMAGE=$IMAGE"
 gcloud artifacts docker images describe "$IMAGE" --project="$PROJECT" \

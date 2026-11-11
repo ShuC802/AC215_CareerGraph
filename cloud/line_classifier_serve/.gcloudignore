@@ -1,0 +1,5 @@
+# This build context deliberately includes model/ from the completed full run.
+README.md
+test_server.py
+__pycache__/
+*.pyc

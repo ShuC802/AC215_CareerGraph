@@ -1,5 +1,5 @@
 steps:
   - name: gcr.io/cloud-builders/docker
-    args: [build, --file, cloud/line_classifier_serve/Dockerfile, --tag, "${_IMAGE}", .]
+    args: [build, --file, Dockerfile, --tag, "${_IMAGE}", .]
 images:
   - "${_IMAGE}"
