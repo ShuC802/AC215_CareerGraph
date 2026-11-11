@@ -1,0 +1,28 @@
+[project]
+name = "line-classifier"
+version = "0.1.0"
+description = "CareerGraph: classify JD lines as worth checking against a resume (training + evaluation)"
+requires-python = ">=3.11"
+dependencies = [
+    "scikit-learn>=1.4",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "joblib>=1.3",
+    "wandb>=0.17",
+    # for label_llm.py / export_lines.py (shared LLM client and schemas)
+    "pydantic>=2.6",
+    "openai>=1.40",
+    "google-auth>=2.30",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+# models 2 and 3 (embedding + LR, fine-tuned transformer): uv run --project src/line-classifier --extra nn ...
+nn = [
+    "sentence-transformers>=3.0",
+    "torch>=2.4",
+    "transformers>=4.40",
+]
+
+[tool.uv]
+package = false
