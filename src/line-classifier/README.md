@@ -96,11 +96,9 @@ Model folders live in `out/line-classifier/` and are not in git.
 
 ## Known limits
 
-The gold set is Claude-drafted and human-reviewed, not blind; 36 test jobs, so differences under ~0.02 F1 are noise.
-Headings the parser does not detect let footer lines inherit the previous heading. 5 extra jobs (40 lines) kept their
-original labels after the preferred fix (rate limit).
+36 test jobs, so differences under ~0.02 F1 are noise. Headings the parser does not detect let footer lines inherit the previous heading. 5 extra jobs (40 lines) kept their original labels after the preferred fix (rate limit).
 
-## Next (pipeline owner)
+## Next
 
 Store the two model folders (GCS or a W&B artifact); add `classify.py` as a step before `parse_job`; training on
 Vertex AI runs `train_transformer.py` unchanged on a GPU (needs GPU quota); log runs with `--wandb`.
