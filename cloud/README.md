@@ -94,7 +94,7 @@ were `run_id=run_tracker-2026-11-12`,
 `tracker_run_id=tracker-2026-11-12`, and
 `store=gs://ms3_data_ingestion/careergraph`. The runtime service account was
 `ingestion-pipeline@ms3-run-513900.iam.gserviceaccount.com`.
-The [Vertex run screenshot](../docs/ms3-evidence/vertex-preprocess-success.png)
+The [Vertex run screenshot](../deliverables/vertex-preprocess-success.png)
 shows the six green components and run summary. It confirms workflow
 completion; it does not by itself validate the contents of the resulting
 `summary.json` or `parse_queue.jsonl` objects.
