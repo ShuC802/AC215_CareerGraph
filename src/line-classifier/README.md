@@ -2,12 +2,13 @@
 
 **Task:** for each line of a job description, decide whether it should be checked against a resume (1) or not (0).
 The rule JD parser passes many non-requirements to the matcher (45% of the lines it keeps on our test set: headings,
-benefits, legal text, values, soft skills). The classifier filters lines before parsing and matching.
+benefits, legal text, values, soft skills). The classifier is intended to filter lines before parsing and matching;
+the deployed API has not yet been connected to the JD parsing pipeline.
 `keep = true` means "a concrete requirement that resume evidence can confirm", not "anything that is not boilerplate":
 duties ("you'll build dashboards") and soft skills ("communicate clearly", "attention to detail") are dropped on purpose,
 even under a "Minimum requirements" heading, because the matcher cannot verify them and they create false gaps.
 
-## Results (held-out test set, evaluated once)
+## Original experiment results (held-out test set)
 
 36 jobs, 1,441 lines, 331 positive. Gold labels drafted by Claude and reviewed line by line by a team member.
 95% intervals by resampling jobs.
@@ -24,6 +25,12 @@ even under a "Minimum requirements" heading, because the matcher cannot verify t
 Paired differences in F1 (95% CI): model 3 − model 1 +0.024 [+0.002, +0.047]; model 3 − model 2 +0.024 [+0.009, +0.040];
 model 1 − baseline +0.245 [+0.195, +0.294]. Model 3 keeps 92% fewer non-requirements than the parser, misses fewer
 requirements, and is within 0.01 F1 of its LLM teacher with no API calls.
+
+The table preserves the original experiment. Later W&B reruns are separate
+records: Model 1 with C=4 reached test F1 0.9048; Model 2's new CV search
+selected alpha=0.1 and reached 0.8919; a separate fixed alpha=1 reproduction
+reached 0.9096. The alpha=1 score was not the result of the new parameter
+search. Do not choose between these runs by comparing their held-out test scores.
 
 ## Data and labels (`data/labels/lines/`)
 
@@ -98,7 +105,11 @@ Model folders live in `out/line-classifier/` and are not in git.
 
 36 test jobs, so differences under ~0.02 F1 are noise. Headings the parser does not detect let footer lines inherit the previous heading. 5 extra jobs (40 lines) kept their original labels after the preferred fix (rate limit).
 
-## Next
+## Current deployment and next integration
 
-Store the two model folders (GCS or a W&B artifact); add `classify.py` as a step before `parse_job`; training on
-Vertex AI runs `train_transformer.py` unchanged on a GPU (needs GPU quota); log runs with `--wandb`.
+Model 3 completed its five-epoch Vertex AI training run, was logged to W&B,
+and is served by the `ms3-model` Cloud Run API. See the
+[training guide](../../cloud/line_classifier_train/README.md) and
+[serving guide](../../cloud/line_classifier_serve/README.md). The preprocessing
+pipeline produces a JD parse queue, but the classifier and JD parser are not
+connected to that queue yet.
