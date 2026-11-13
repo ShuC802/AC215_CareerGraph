@@ -8,15 +8,69 @@ The MS3 line-classifier model 3 has a completed five-epoch Vertex AI training
 run with W&B metrics and a model artifact. The [training reproduction guide](cloud/line_classifier_train/README.md)
 records the successful Job, input hashes, fixed GPU container configuration,
 and commands for a new run. This training workflow is separate from the
-preprocessing pipeline; the model is not yet deployed as a prediction endpoint.
+preprocessing pipeline. The completed model is deployed to Cloud Run as the
+`ms3-model` line-classification API; JD parsing has not been connected to it.
 The [line-classifier serving guide](cloud/line_classifier_serve/README.md)
-documents the exported full-run model, HTTP API, container build, and Cloud Run
-deployment steps.
+documents the exported full-run model, HTTP API, container build, deployment,
+and a verified `/predict` request.
 
 CareerGraph matches one uploaded resume and selected job preferences against a
 fixed snapshot of 239 early-career DA, DS, MLE, and DE jobs. The demo shows
 retrieved candidates while detailed matching runs, then displays up to eight
 evidence-linked recommendations.
+
+## Milestone 3 deliverables
+
+Compared with Milestone 2's local Docker Compose demo and fixed 239-job
+snapshot, this branch adds a Tracker-export preprocessing pipeline on Vertex AI,
+three JD-line classifier experiments tracked in W&B, a completed five-epoch
+Vertex training run for Model 3, and a Cloud Run prediction API. The
+preprocessing queue is **not yet connected** to the classifier or JD parser;
+the deployed API classifies JD lines but does not parse a full JD into
+structured requirements.
+
+| Deliverable | Reproduction or access |
+| --- | --- |
+| Training and experiment tracking | [Vertex/W&B reproduction guide](cloud/line_classifier_train/README.md): build the locked training image, record its digest, submit a GPU CustomJob with the pinned BGE revision and W&B Secret Manager key. The completed five-epoch job is `4745518925947600896`; [its W&B run](https://forge.coreweave.com/wandb/jasperrrliu-harvard-university/ms3-run/runs/rbj0y7z7) records metrics and a model artifact. [Classifier experiments](src/line-classifier/README.md) distinguish original results from later reruns. |
+| Vertex ML pipeline | [Preprocessing run guide](cloud/README.md#first-vertex-preprocessing-run): publish the six-task image and spec from `ms3-jasper`, then submit the spec in `us-central1` using the documented GCS paths, service account, and parameters. The workflow does not automatically submit a Vertex run. |
+| Cloud Run deployment | [Serving guide](cloud/line_classifier_serve/README.md#deploy-in-the-google-cloud-console): stage the exported five-epoch model, build the image with Cloud Build, and deploy its pinned digest with 2 CPUs, 4 GiB memory, port 8080, concurrency 1. The deployed service is `ms3-model` in `us-central1`. |
+| API | `GET /health` checks readiness; `POST /predict` accepts JSON with `description_text` and returns each line's score and `keep` decision. The request below uses the deployed service. |
+| Monitoring | Cloud Run sends HTTP request logs, prediction line count and duration, and prediction exceptions to Cloud Logging. In Google Cloud Console, open **Cloud Run > ms3-model > Observability > Logs**; filter to the service or revision to inspect requests and errors. The server does not log the JD body. |
+| API tests | Run `python -m unittest discover -s cloud/line_classifier_serve -p test_server.py -v` for the request contract; the deployed `/predict` response below is the live integration check. |
+
+```bash
+curl -sS -X POST 'https://ms3-model-553070656067.us-central1.run.app/predict' \
+  -H 'Content-Type: application/json' \
+  -d '{"description_text":"Requirements:\nExperience with Python and SQL"}'
+```
+
+The response is JSON with `model` and a `lines` array. Each line contains
+`line_no`, `text`, `section_heading`, `is_heading` (`0` or `1`), `score`
+(a value from 0 to 1), and `keep` (a Boolean based on the model's selected
+threshold). For example, abbreviated scores from a live request:
+
+```json
+{
+  "model": "careergraph-line-classifier-v1",
+  "lines": [
+    {"line_no": 1, "text": "Requirements:", "section_heading": "", "is_heading": 1, "score": 0.0044, "keep": false},
+    {"line_no": 2, "text": "Experience with Python and SQL", "section_heading": "Requirements:", "is_heading": 0, "score": 0.9952, "keep": true}
+  ]
+}
+```
+
+`curl -sS 'https://ms3-model-553070656067.us-central1.run.app/health'`
+returns `{"status":"ok"}` when the model is loaded. Invalid JSON or an
+empty description returns HTTP `400`; a non-JSON content type returns `415`.
+
+Submission evidence: [Model 3 training history in W&B](docs/ms3-evidence/wandb-model3-history.png),
+[successful six-step Vertex preprocessing run](docs/ms3-evidence/vertex-preprocess-success.png),
+[healthy Cloud Run revision](docs/ms3-evidence/cloud-run-service.png), and
+[deployed `/predict` response](docs/ms3-evidence/cloud-run-predict.png).
+The Vertex screenshot shows pipeline run
+`careergraph-preprocess-run-tracker-2026-11-12-b135fcc5c3d7` with all six
+steps completed. The deployed-response screenshot shows a real request to the
+Cloud Run URL, not a local container test.
 
 **Milestone 2:** start with the [submission index](deliverables/SUBMISSION.md).
 The [MS2 run guide](docs/RUN_MS2.md) starts the complete pgvector demo with one
