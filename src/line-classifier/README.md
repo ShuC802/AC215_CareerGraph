@@ -19,12 +19,14 @@ even under a "Minimum requirements" heading, because the matcher cannot verify t
 | LLM labels (teacher, with preferred fix) | 0.929 | 0.949 | 0.939 [0.918, 0.959] | 24 | 17 | – |
 | Model 1: TF-IDF + LR | 0.897 | 0.918 | 0.907 [0.888, 0.929] | 35 | 27 | 0.948 |
 | Model 2: frozen embeddings + MLP | 0.899 | 0.915 | 0.907 [0.883, 0.931] | 34 | 28 | 0.963 |
-| **Model 3: fine-tuned transformer** (served, seed 1) | **0.941** | **0.921** | **0.931 [0.910, 0.953]** | **19** | **26** | **0.968** |
+| **Model 3: fine-tuned transformer** (seed 1) | **0.941** | **0.921** | **0.931 [0.910, 0.953]** | **19** | **26** | **0.968** |
 | Model 3, seeds 1-3 | 0.941-0.953 | 0.912-0.921 | 0.931-0.933 | 15-19 | 26-29 | 0.957-0.975 |
 
 Paired differences in F1 (95% CI): model 3 − model 1 +0.024 [+0.002, +0.047]; model 3 − model 2 +0.024 [+0.009, +0.040];
 model 1 − baseline +0.245 [+0.195, +0.294]. Model 3 keeps 92% fewer non-requirements than the parser, misses fewer
 requirements, and is within 0.01 F1 of its LLM teacher with no API calls.
+The deployed model is the Vertex AI five-epoch run of model 3 (same code, data and seed 1); on the held-out set it
+scores the same as the seed-1 row above (precision 0.941, recall 0.921, F1 0.931).
 
 The table preserves the original experiment. Later W&B reruns are separate
 records: Model 1 with C=4 reached test F1 0.9048; Model 2's new CV search
@@ -96,10 +98,8 @@ For model 3, run `export_finetuned.py <model folder>` once; the folder (`encoder
 offline. Model 3 needs torch + transformers (`--extra nn`); model 1 needs only scikit-learn (light fallback).
 Model folders live in `out/line-classifier/` and are not in git.
 
-| Folder (`out/line-classifier/`) | Model |
-|---|---|
-| `colab/finetune-bge-small-en-v1.5-lr3e-05-e5-s1-extra300-pfix/` | model 3, served (exported) |
-| `tfidf-lr-basic-C4.0-extra300-pfix/` | model 1, light fallback |
+The deployed model folder is the exported Vertex run in GCS (path in the
+[serving guide](../../cloud/line_classifier_serve/README.md)); the `ms3-model` Cloud Run service wraps `classify.py`.
 
 ## Known limits
 
