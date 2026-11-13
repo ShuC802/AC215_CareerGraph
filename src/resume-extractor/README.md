@@ -18,7 +18,7 @@ export RESUME_MODEL=openai/gpt-oss-120b-maas
 python extract.py path/to/resume.txt --out out/
 ```
 
-Requires Agent Platform User access on your own GCP project. In PowerShell, set `$env:RESUME_MODEL = "openai/gpt-oss-120b-maas"` instead of using `export`. The extractor prefers `RESUME_MODEL` and falls back to `OPENAI_MODEL` for existing setups. See `../../docs/GCP_SETUP.md` for enabling the model and local ADC.
+Requires Agent Platform User access on your own GCP project. In PowerShell, set `$env:RESUME_MODEL = "openai/gpt-oss-120b-maas"` instead of using `export`. The extractor prefers `RESUME_MODEL` and falls back to `OPENAI_MODEL` for existing setups. See `../../deliverables/MS2-deliverables/docs/GCP_SETUP.md` for enabling the model and local ADC.
 
 Outputs: `resume_profile.json` and `extraction_report.json`. The report includes
 `reading_methods` (`txt`, `docx_text`, `pdf_text`, or `ocr` per page). PDF/DOCX

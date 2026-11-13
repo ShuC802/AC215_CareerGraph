@@ -8,20 +8,75 @@ The MS3 line-classifier model 3 has a completed five-epoch Vertex AI training
 run with W&B metrics and a model artifact. The [training reproduction guide](cloud/line_classifier_train/README.md)
 records the successful Job, input hashes, fixed GPU container configuration,
 and commands for a new run. This training workflow is separate from the
-preprocessing pipeline; the model is not yet deployed as a prediction endpoint.
+preprocessing pipeline. The completed model is deployed to Cloud Run as the
+`ms3-model` line-classification API; JD parsing has not been connected to it.
 The [line-classifier serving guide](cloud/line_classifier_serve/README.md)
-documents the exported full-run model, HTTP API, container build, and Cloud Run
-deployment steps.
+documents the exported full-run model, HTTP API, container build, deployment,
+and a verified `/predict` request.
 
 CareerGraph matches one uploaded resume and selected job preferences against a
 fixed snapshot of 239 early-career DA, DS, MLE, and DE jobs. The demo shows
 retrieved candidates while detailed matching runs, then displays up to eight
 evidence-linked recommendations.
 
-**Milestone 2:** start with the [submission index](deliverables/SUBMISSION.md).
-The [MS2 run guide](docs/RUN_MS2.md) starts the complete pgvector demo with one
+## Milestone 3 deliverables
+
+Compared with Milestone 2's local Docker Compose demo and fixed 239-job
+snapshot, this branch adds a Tracker-export preprocessing pipeline on Vertex AI,
+three JD-line classifier experiments tracked in W&B, a completed five-epoch
+Vertex training run for Model 3, and a Cloud Run prediction API. The
+preprocessing queue is **not yet connected** to the classifier or JD parser;
+the deployed API classifies JD lines but does not parse a full JD into
+structured requirements.
+
+| Deliverable | Reproduction or access |
+| --- | --- |
+| Training and experiment tracking | [Vertex/W&B reproduction guide](cloud/line_classifier_train/README.md): build the locked training image, record its digest, submit a GPU CustomJob with the pinned BGE revision and W&B Secret Manager key. The completed five-epoch job is `4745518925947600896`; [its W&B run](https://forge.coreweave.com/wandb/jasperrrliu-harvard-university/ms3-run/runs/rbj0y7z7) records metrics and a model artifact. [Classifier experiments](src/line-classifier/README.md) distinguish original results from later reruns. |
+| Vertex ML pipeline | [Preprocessing run guide](cloud/README.md#first-vertex-preprocessing-run): publish the six-task image and spec from `ms3-jasper`, then submit the spec in `us-central1` using the documented GCS paths, service account, and parameters. The workflow does not automatically submit a Vertex run. |
+| Cloud Run deployment | [Serving guide](cloud/line_classifier_serve/README.md#deploy-in-the-google-cloud-console): stage the exported five-epoch model, build the image with Cloud Build, and deploy its pinned digest with 2 CPUs, 4 GiB memory, port 8080, concurrency 1. The deployed service is `ms3-model` in `us-central1`. |
+| API | `GET /health` checks readiness; `POST /predict` accepts JSON with `description_text` and returns each line's score and `keep` decision. The request below uses the deployed service. |
+| Monitoring | Cloud Run sends HTTP request logs, prediction line count and duration, and prediction exceptions to Cloud Logging. In Google Cloud Console, open **Cloud Run > ms3-model > Observability > Logs**; filter to the service or revision to inspect requests and errors. The server does not log the JD body. |
+| API tests | Run `python -m unittest discover -s cloud/line_classifier_serve -p test_server.py -v` for the request contract; the deployed `/predict` response below is the live integration check. |
+
+```bash
+curl -sS -X POST 'https://ms3-model-553070656067.us-central1.run.app/predict' \
+  -H 'Content-Type: application/json' \
+  -d '{"description_text":"Requirements:\nExperience with Python and SQL"}'
+```
+
+The response is JSON with `model` and a `lines` array. Each line contains
+`line_no`, `text`, `section_heading`, `is_heading` (`0` or `1`), `score`
+(a value from 0 to 1), and `keep` (a Boolean based on the model's selected
+threshold). For example, abbreviated scores from a live request:
+
+```json
+{
+  "model": "careergraph-line-classifier-v1",
+  "lines": [
+    {"line_no": 1, "text": "Requirements:", "section_heading": "", "is_heading": 1, "score": 0.0044, "keep": false},
+    {"line_no": 2, "text": "Experience with Python and SQL", "section_heading": "Requirements:", "is_heading": 0, "score": 0.9952, "keep": true}
+  ]
+}
+```
+
+`curl -sS 'https://ms3-model-553070656067.us-central1.run.app/health'`
+returns `{"status":"ok"}` when the model is loaded. Invalid JSON or an
+empty description returns HTTP `400`; a non-JSON content type returns `415`.
+
+Submission index and screenshots: [Milestone 3 deliverables](deliverables/README.md).
+Evidence includes [Model 3 training history in W&B](deliverables/wandb-model3-history.png),
+[successful six-step Vertex preprocessing run](deliverables/vertex-preprocess-success.png),
+[healthy Cloud Run revision](deliverables/cloud-run-service.png), and
+[deployed `/predict` response](deliverables/cloud-run-predict.png).
+The Vertex screenshot shows pipeline run
+`careergraph-preprocess-run-tracker-2026-11-12-b135fcc5c3d7` with all six
+steps completed. The deployed-response screenshot shows a real request to the
+Cloud Run URL, not a local container test.
+
+**Milestone 2:** start with the [submission index](deliverables/MS2-deliverables/SUBMISSION.md).
+The [MS2 run guide](deliverables/MS2-deliverables/docs/RUN_MS2.md) starts the complete pgvector demo with one
 command after GCP authentication: `sh scripts/run_ms2.sh`. Review the
-[synthetic retrieval evidence](deliverables/rag-demo/README.md) without cloud
+[synthetic retrieval evidence](deliverables/MS2-deliverables/rag-demo/README.md) without cloud
 access. The instructions below also preserve the original job-only demo.
 
 ## Requirements
@@ -51,7 +106,7 @@ cd careergraph
 ```
 
 The repository is private, so GitHub may ask you to sign in. Each developer
-uses their own GCP project. Create and configure yours with [GCP setup](docs/GCP_SETUP.md)
+uses their own GCP project. Create and configure yours with [GCP setup](deliverables/MS2-deliverables/docs/GCP_SETUP.md)
 before continuing. Never use another team member's project ID for a local run.
 
 ### 2. Configure your local terminal
@@ -123,7 +178,7 @@ docker compose -f compose.yaml -f compose.local.yaml down
 volume. Use `down -v` only when you want to delete those saved demo runs.
 If port 8080 is occupied, free that local port before starting Compose. For a
 403 from Vertex, check the active Google account, project permissions, and
-enabled model service in [GCP setup](docs/GCP_SETUP.md).
+enabled model service in [GCP setup](deliverables/MS2-deliverables/docs/GCP_SETUP.md).
 
 ## Architecture
 
@@ -153,11 +208,11 @@ preserves that shortlist and adds source-passage retrieval from pgvector before 
 
 `schemas/` defines shared data contracts. **`shared/` is required at runtime:**
 it contains the Vertex/LLM client and matching-time alias lookup; its SQLite
-store and connectivity script also support offline data work. `docs/` is **not
-required to run the app**. It holds the [request contract](docs/REQUEST_CONTRACT.md),
-[data versioning](docs/DATA_VERSIONING.md), [GCP setup](docs/GCP_SETUP.md), and
-[optional VM deployment plan](docs/COMPOSE_GCP_VM.md). Keep it in the repository
-for reproducibility and team handoff.
+store and connectivity script also support offline data work. The archived MS2
+documentation is **not required to run the app**. It holds the [request contract](deliverables/MS2-deliverables/docs/REQUEST_CONTRACT.md),
+[data versioning](deliverables/MS2-deliverables/docs/DATA_VERSIONING.md), [GCP setup](deliverables/MS2-deliverables/docs/GCP_SETUP.md), and
+[optional VM deployment plan](deliverables/MS2-deliverables/docs/COMPOSE_GCP_VM.md).
+It remains in the repository for reproducibility and team handoff.
 
 The two original alias candidates remain in `data/alias-candidates/`.
 Extraction keeps raw skills and source quotes; alias lookup occurs during
@@ -178,12 +233,12 @@ matching. User role and level selections are an independent request input.
 The API uses one queued background worker. A first-time run can still take
 minutes, and the demo has no application-level user accounts. VM/Cloud Run
 deployment is not part of this local Compose setup. To enable pgvector on this
-branch, use the [one-command MS2 run guide](docs/RUN_MS2.md).
+branch, use the [one-command MS2 run guide](deliverables/MS2-deliverables/docs/RUN_MS2.md).
 Preparation embeds source chunks through your
 own GCP project, then reuses them. Existing job embeddings and ranking are preserved.
 
-Milestone 2 screenshots and evidence from a completed request are in
-[deliverables](deliverables/README.md).
+Milestone 2 screenshots and evidence from a completed request are in the
+[MS2 archive](deliverables/MS2-deliverables/README.md).
 
 ## Continuous integration
 

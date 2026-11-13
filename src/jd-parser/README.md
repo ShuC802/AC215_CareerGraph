@@ -35,7 +35,7 @@ rerunning the same command after a failure reuses results for the same job,
 description hash, parser version, and model. A failed job is attempted again on
 the next run; there is no automatic retry loop. The SQLite database is a derived
 working store, and the source job snapshot file remains unchanged. See
-`../../docs/DATA_VERSIONING.md`.
+`../../deliverables/MS2-deliverables/docs/DATA_VERSIONING.md`.
 
 Earlier canonical-skill tests are historical and are not included in this branch.
 The current parsed snapshot is `../../data/processed/jd_requirements.jsonl`;

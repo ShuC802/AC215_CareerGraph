@@ -40,5 +40,5 @@ A later phase may add classes (e.g. soft skills, logistics for preference filter
 
 ## Test set
 
-`data/labels/lines/test_draft_claude.csv`: drafted by Claude, reviewed and corrected line by line by a team member.
+`data/labels/lines/test_draft.csv`: drafted by Claude, reviewed and corrected line by line by a team member.
 `label_human` is the final answer; `label_before_v2` keeps the earlier rule for reference.

@@ -85,6 +85,20 @@ search release. A failed company poll carries its previous jobs forward with
 `source_verified=false`; those jobs are not closed or sent to the parser.
 An export with no successful company polls is rejected before a new snapshot.
 
+## Observed Vertex preprocessing run
+
+On November 12, 2026, the `careergraph-preprocess` pipeline run
+`careergraph-preprocess-run-tracker-2026-11-12-b135fcc5c3d7` completed all
+six steps in `us-central1` (15 minutes 37 seconds). Its displayed parameters
+were `run_id=run_tracker-2026-11-12`,
+`tracker_run_id=tracker-2026-11-12`, and
+`store=gs://ms3_data_ingestion/careergraph`. The runtime service account was
+`ingestion-pipeline@ms3-run-513900.iam.gserviceaccount.com`.
+The [Vertex run screenshot](../deliverables/vertex-preprocess-success.png)
+shows the six green components and run summary. It confirms workflow
+completion; it does not by itself validate the contents of the resulting
+`summary.json` or `parse_queue.jsonl` objects.
+
 ## Local verification
 
 The focused tests use two generated Tracker exports, one changed JD, one repaired

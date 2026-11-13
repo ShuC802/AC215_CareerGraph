@@ -34,8 +34,18 @@ and the exported full-run model. A second Cloud Build
 `0b829b94-df24-47d9-9921-cba550706822` used this exact image digest and
 passed a real-model HTTP smoke: `/health` returned `ok`, and `/predict` returned
 two scored lines for a sample JD. The requirement line scored `0.9956` with
-`keep=true`. This proves serving works in the built image; it is not a Cloud Run
-deployment or a JD parsing integration.
+`keep=true`. This proves serving works in the built image. The Cloud Run
+deployment and live request are recorded below; JD parsing integration remains
+separate.
+
+## Current Cloud Run deployment
+
+The `ms3-model` service in project `ms3-run-513900`, region `us-central1`,
+serves the verified image above on port `8080`. Revision `ms3-model-00001-kbj`
+became healthy and received all traffic. A live request to
+`https://ms3-model-553070656067.us-central1.run.app/predict` returned scored
+lines, including `keep=true` for `Experience with Python and SQL`. This checks
+the deployed API, not the downstream JD parser or preprocessing pipeline.
 
 In Cloud Shell, from a clean `ms3-jasper` checkout:
 
@@ -76,7 +86,7 @@ curl -sS -X POST http://127.0.0.1:8080/predict \
 1. Open **Cloud Run > Services > Deploy container** in project
    `ms3-run-513900`; choose **Deploy one revision from an existing container
    image**. Select the verified `line-classifier-serve` digest above.
-2. Use service name `careergraph-line-classifier`, region `us-central1`,
+2. Use service name `ms3-model`, region `us-central1`,
    2 CPUs, 4 GiB memory, container port `8080`, and concurrency `1`. Leave
    minimum instances at `0` for an on-demand class demo. Choose public access
    only if that is the intended teaching-staff access method; otherwise grant
@@ -87,6 +97,20 @@ curl -sS -X POST http://127.0.0.1:8080/predict \
 4. Open the service's **Logs** tab. The server records request status, line
    count, and prediction time, plus exceptions; it does not log JD body text.
    Save the image digest and service URL in the MS3 README before submission.
+
+Equivalent Cloud Shell deployment command after building and recording the
+verified image digest (use the digest, not a mutable tag):
+
+```bash
+gcloud run deploy ms3-model \
+  --project=ms3-run-513900 --region=us-central1 \
+  --image=us-central1-docker.pkg.dev/ms3-run-513900/ms3/line-classifier-serve@sha256:abb14b817a206a5c4a7222f36a7ebf2f18fbfdedc1b90d327d009e624c0b01db \
+  --cpu=2 --memory=4Gi --port=8080 --concurrency=1 \
+  --min-instances=0 --timeout=300 --allow-unauthenticated
+```
+
+The current service was created in the Cloud Console; this command documents
+the same deployment settings for a new project or revision.
 
 The service loads the model once at startup. A first request after scaling from
 zero can wait for model load. `GET /health` reports ready only after load. The
