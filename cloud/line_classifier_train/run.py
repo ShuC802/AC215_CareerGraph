@@ -111,7 +111,7 @@ def main() -> int:
                     config=manifest) as run:
         try:
             subprocess.run(training_command(args.model, output, args.smoke), cwd=ROOT, check=True)
-            model_dirs = [p for p in output.iterdir() if p.is_dir()]
+            model_dirs = [p for p in output.iterdir() if p.is_dir() and (p / "metrics.json").is_file()]
             if len(model_dirs) != 1:
                 raise RuntimeError(f"Expected one model directory, found {len(model_dirs)}")
             model_dir = model_dirs[0]
