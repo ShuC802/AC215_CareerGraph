@@ -17,6 +17,7 @@ COPY src/job-pipeline/careergraph_jobs/ src/job-pipeline/careergraph_jobs/
 COPY src/resume-extractor/ src/resume-extractor/
 COPY src/matcher/ src/matcher/
 COPY src/recommender/ src/recommender/
+COPY src/skill-factor/skill_factor/ src/skill-factor/skill_factor/
 COPY data/jobs/job.json data/jobs/job.json
 COPY data/processed/jd_requirements.jsonl data/processed/jd_requirements.jsonl
 COPY data/processed/job_embeddings.jsonl data/processed/job_embeddings.jsonl

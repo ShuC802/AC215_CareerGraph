@@ -90,6 +90,12 @@ function JobCard({ job }) {
         h('ul', null, job.notes.slice(3).map((note, i) => h('li', { key:i }, note.text))),
         job.more_notes > 0 && h('p', { className:'note' }, `${job.more_notes} additional notes are omitted from this preview.`))
     ),
+    job.related_skills && h('div', { className:'job-notes' },
+      h('h3', null, 'Related skills (experimental)'),
+      h('p', { className:'note' }, `Postings that list ${job.related_skills.listed.join(', ')} often also list: `,
+        h('strong', null, job.related_skills.often_also.map(item =>
+          `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · ')))
+    ),
     h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗')
   );
 }

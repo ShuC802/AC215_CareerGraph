@@ -85,6 +85,12 @@ def compile_skill_patterns(aliases_data: dict[str, Any]) -> dict[str, re.Pattern
     return patterns
 
 
+def mentioned_skills(jd: dict[str, Any], patterns: dict[str, re.Pattern[str]]) -> set[str]:
+    """Skills whose alias patterns match the source quotes of one posting's requirements."""
+    quote_text = "\n".join(req.get("source_quote", "") for req in jd.get("requirements", []))
+    return {skill for skill, pat in patterns.items() if pat.search(quote_text)}
+
+
 def load_deduplicated_records(
     repo_root: Path,
     *,
@@ -119,9 +125,7 @@ def load_deduplicated_records(
         if content_hash in seen_hashes:
             continue
         seen_hashes.add(content_hash)
-        jd = jds_by_id[job["job_id"]]
-        quote_text = "\n".join(req.get("source_quote", "") for req in jd.get("requirements", []))
-        mentions = {skill for skill, pat in patterns.items() if pat.search(quote_text)}
+        mentions = mentioned_skills(jds_by_id[job["job_id"]], patterns)
         deduped.append({
             "job_id": job["job_id"],
             "company": job["company"],

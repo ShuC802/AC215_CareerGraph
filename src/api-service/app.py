@@ -24,6 +24,7 @@ from catalog import Catalog, load_catalog_release  # noqa: E402
 from careergraph_jobs.storage import ObjectStore  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
 from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
+from skill_predictions import related_skills, router as skill_predictions_router  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
@@ -37,6 +38,7 @@ RUN_STORE = ObjectStore(RUN_STORE_ROOT) if RUN_STORE_ROOT else None
 app = FastAPI(title="CareerGraph demo API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
                    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["*"])
+app.include_router(skill_predictions_router)
 
 
 def now() -> str:
@@ -89,6 +91,15 @@ def catalog_rows(catalog: Catalog | None = None):
     return load_catalog(catalog.jobs, catalog.jds) if catalog and catalog.release_id != "legacy_baseline" else load_catalog()
 
 
+def related(jd: dict) -> dict | None:
+    """Related skills for one job card. The experimental line must never break the matches page."""
+    try:
+        return related_skills(jd)
+    except Exception:
+        traceback.print_exc()
+        return None
+
+
 def view(report: dict, catalog: Catalog | None = None) -> dict:
     """Join internal report IDs with job metadata and guard uncertain recommendations."""
     jobs, jds = catalog_rows(catalog)
@@ -112,6 +123,7 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
                       "notes": advice["notes"], "more_notes": advice["more_notes"],
+                      "related_skills": related(jd),
                       "quality_warning": " ".join(warnings) or None})
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
     cards = cards[:8]
