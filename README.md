@@ -81,6 +81,14 @@ The Vertex screenshot shows pipeline run
 steps completed. The deployed-response screenshot shows a real request to the
 Cloud Run URL, not a local container test.
 
+A training run tracked in W&B (Model 3, loss and validation F1 by epoch):
+
+![Model 3 training run tracked in W&B](deliverables/wandb-model3-history.png)
+
+The deployed Cloud Run service answering a `curl` request to `/predict`:
+
+![Deployed predict endpoint answering a curl request](deliverables/cloud-run-predict.png)
+
 **Experimental skill co-occurrence library:** [src/skill-factor](src/skill-factor/README.md)
 ranks the skills that most often appear with the skills a posting lists. In
 employer-grouped cross-validation its masked log loss is `0.2489`, against
