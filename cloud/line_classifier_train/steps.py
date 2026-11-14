@@ -5,6 +5,8 @@ the bucket; on a laptop they are ordinary folders, so every step runs locally:
 
     python cloud/line_classifier_train/steps.py prepare --out /tmp/prepared
     python cloud/line_classifier_train/steps.py train --prepared /tmp/prepared --out /tmp/model
+    python cloud/line_classifier_train/steps.py evaluate --prepared /tmp/prepared --model /tmp/model \
+        --out /tmp/report --min-f1 0.88
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import csv
 import hashlib
 import json
 import subprocess
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -77,6 +80,27 @@ def train(prepared: Path, out: Path) -> None:
     subprocess.run(training_command("tfidf", out, smoke=False), cwd=ROOT, check=True)
 
 
+def evaluate(prepared: Path, model: Path, out: Path, min_f1: float) -> dict:
+    """Score the model on the human-labelled test lines. Fail the run if F1 is below min_f1."""
+    check_data(prepared)
+    predictions = sorted(model.glob("*/predictions.jsonl"))
+    if len(predictions) != 1:
+        raise SystemExit(f"evaluate: expected one model folder in {model}, found {len(predictions)}")
+    out.mkdir(parents=True, exist_ok=True)
+    subprocess.run([sys.executable, str(ROOT / "src/line-classifier/evaluate.py"),
+                    "--models", str(predictions[0]), "--out", str(out)], cwd=ROOT, check=True)
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    result = report["systems"][f"model: {predictions[0].parent.name}"]
+    if result["coverage"] != 1:
+        raise SystemExit("evaluate: the predictions do not cover every test line")
+    # The report is already written, so a failed run can still be inspected.
+    if result["f1"] < min_f1:
+        raise SystemExit(f"evaluate: FAIL, test F1 {result['f1']} is below the required {min_f1}")
+    print(f"evaluate: PASS, test F1 {result['f1']} (required {min_f1}), "
+          f"precision {result['precision']}, recall {result['recall']}", flush=True)
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     steps = parser.add_subparsers(dest="step", required=True)
@@ -84,11 +108,19 @@ def main() -> int:
     step = steps.add_parser("train")
     step.add_argument("--prepared", type=Path, required=True)
     step.add_argument("--out", type=Path, required=True)
+    step = steps.add_parser("evaluate")
+    step.add_argument("--prepared", type=Path, required=True)
+    step.add_argument("--model", type=Path, required=True)
+    step.add_argument("--out", type=Path, required=True)
+    step.add_argument("--min-f1", type=float, required=True,
+                      help="lowest acceptable F1 on the human-labelled test lines")
     args = parser.parse_args()
     if args.step == "prepare":
         prepare(args.out)
-    else:
+    elif args.step == "train":
         train(args.prepared, args.out)
+    else:
+        evaluate(args.prepared, args.model, args.out, args.min_f1)
     return 0
 
 
