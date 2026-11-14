@@ -12,6 +12,7 @@ RUN uv sync --locked --no-dev --project src/api-service
 COPY schemas/ schemas/
 COPY shared/ shared/
 COPY src/api-service/ src/api-service/
+COPY src/skill-factor/skill_factor/ src/skill-factor/skill_factor/
 COPY src/retrieval/ src/retrieval/
 COPY src/job-pipeline/careergraph_jobs/ src/job-pipeline/careergraph_jobs/
 COPY src/resume-extractor/ src/resume-extractor/
@@ -21,6 +22,7 @@ COPY data/jobs/job.json data/jobs/job.json
 COPY data/processed/jd_requirements.jsonl data/processed/jd_requirements.jsonl
 COPY data/processed/job_embeddings.jsonl data/processed/job_embeddings.jsonl
 COPY data/aliases.json data/aliases.json
+COPY data/models/ data/models/
 
 RUN useradd --system --uid 10001 --home-dir /app app \
     && mkdir -p /app/runtime \
@@ -30,4 +32,4 @@ USER app
 ENV PATH=/app/src/api-service/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 LLM_CACHE_DIR=/app/runtime/llm-cache
 EXPOSE 8000
-CMD ["uvicorn", "app:app", "--app-dir", "src/api-service", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["sh", "-c", "exec uvicorn app:app --app-dir src/api-service --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

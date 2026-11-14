@@ -73,6 +73,38 @@ The Vertex screenshot shows pipeline run
 steps completed. The deployed-response screenshot shows a real request to the
 Cloud Run URL, not a local container test.
 
+### Second MS3 workflow: skill prediction
+
+A second, smaller workflow covers the same five MS3 parts for experimental
+skill prediction. Given the skills a posting lists, it ranks the skills that
+most often appear with them, using co-occurrence counts. In cross-validation
+counting beats a frequency baseline (log loss `0.2489` vs. `0.2784`). Two
+factor models were tested and removed because they did not beat counting. The
+workflow runs in a separate GCP project, `ap-215`, because team members do not
+share project access. It does not change résumé ranking and is not connected
+to the line classifier. See the
+[run guide with known limits](docs/ms3/RUN_MS3.md).
+
+| Part | Reproduction or access |
+| --- | --- |
+| Training and experiment tracking | [Training steps](docs/ms3/RUN_MS3.md#5-reproducing-vertex-ai-training--vertex-ai-pipeline-runs): build the training image, then submit a CPU CustomJob with `cloud/skill_factor_train/submit_vertex_job.py`. The completed job is `2142152468304232448`; [its W&B run](https://forge.coreweave.com/wandb/kangpingliu-harvard-university/careergraph-ms3/runs/7x18rjsd) records the metrics and a model artifact. |
+| Vertex ML pipeline | `cloud/skill_factor_pipeline.py` compiles and submits a three-step pipeline (`preprocess`, `train`, `evaluate`) that runs the same image as the job. The completed run is `careergraph-skill-factor-pipeline-20261112123121`. |
+| Cloud Run deployment | [Deploy steps](docs/ms3/RUN_MS3.md#6-deploying--querying-the-cloud-run-api): build the API image and deploy it with `cloud/api_service/deploy_cloud_run.py`. The service is `careergraph-skill-api` in `us-central1`. |
+| API | `GET /experimental/skill-predictions/model` returns the model version and its training record. `POST /experimental/skill-predictions` accepts skills marked present, absent, or unknown and returns a probability for each unknown skill. |
+| Monitoring | Each request writes one JSON log line with the model version, method, status, and duration. The run guide gives [three ways to read the logs](docs/ms3/RUN_MS3.md#7-inspecting-google-cloud-logging). |
+| Tests | `src/skill-factor/tests` (5 tests) and `src/api-service/tests/test_skill_predictions.py` (4 tests). |
+
+```bash
+curl -sS -X POST 'https://careergraph-skill-api-qqadfvuesq-uc.a.run.app/experimental/skill-predictions' \
+  -H 'Content-Type: application/json' \
+  -d '{"observed_present":["python","pytorch"],"unknown":["sql","tensorflow"],"top_k":2}'
+```
+
+Evidence: [W&B run](docs/ms3/wandb-run-7x18rjsd.png),
+[three-step Vertex pipeline run](docs/ms3/vertex-pipeline-run.png),
+[deployed response](docs/ms3/curl-skill-predictions.png), and
+[Cloud Logging entry](docs/ms3/cloud-logging-entries.png).
+
 **Milestone 2:** start with the [submission index](deliverables/MS2-deliverables/SUBMISSION.md).
 The [MS2 run guide](deliverables/MS2-deliverables/docs/RUN_MS2.md) starts the complete pgvector demo with one
 command after GCP authentication: `sh scripts/run_ms2.sh`. Review the
@@ -243,8 +275,8 @@ Milestone 2 screenshots and evidence from a completed request are in the
 ## Continuous integration
 
 [GitHub Actions](.github/workflows/ci.yml) runs on pull requests targeting
-`main`, `integrated`, `rag`, or `milestone2`, pushes to those branches, and manual runs. It checks
-the five offline test suites with Python 3.12 and locked dependencies, and
+`main`, `integrated`, `rag`, `milestone2`, or `milestone3`, pushes to those branches, and manual runs. It checks
+the seven offline test suites with Python 3.12 and locked dependencies, compiles both Vertex pipeline definitions, and
 independently builds both Docker images and checks the frontend and API proxy.
 Any failing test fails CI; every suite still runs so its result is visible.
 
