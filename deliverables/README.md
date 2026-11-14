@@ -11,11 +11,14 @@ changed since MS2 and states the current system boundary.
 | Run the ML preprocessing pipeline | [Six-step Vertex preprocessing guide](../cloud/README.md#first-vertex-preprocessing-run) and the completed run below. |
 | Deploy the service | [Cloud Run serving guide](../cloud/line_classifier_serve/README.md) gives the image build, configuration, and deployment commands for the line-classifier model service. |
 | Access and test the API | [Request contract and example calls](../cloud/line_classifier_serve/README.md) and the [root README example](../README.md#milestone-3-deliverables). The live `/predict` response is shown below. |
+| Train and gate a model in a pipeline | [Three-step Vertex pipeline guide](../cloud/line_classifier_train/README.md#pipeline-prepare-train-evaluate): prepare, train, evaluate for classifier Model 1. The completed run is described below. |
+| Related skills in the app (experimental) | [Skill co-occurrence library](../src/skill-factor/README.md): method, evaluation, the line on each job card, and the API route. A job card is shown below. |
 
 The deployed `ms3-model` service classifies lines in a JD. The preprocessing
 pipeline prepares a job queue; it does not yet invoke the classifier or deploy
-the full JD parser. The screenshots below document those separate completed
-pieces, not a connected end-to-end parsing pipeline.
+the full JD parser. The classifier training pipeline trains Model 1 and is not
+connected to the deployed Model 3 service. The screenshots below document those
+separate completed pieces, not a connected end-to-end parsing pipeline.
 
 ## Running-system evidence
 
@@ -48,3 +51,22 @@ The response came from a request to the deployed Cloud Run `/predict` URL. It
 returns a score and `keep` decision for each JD line.
 
 ![Deployed predict endpoint response](cloud-run-predict.png)
+
+### Classifier training pipeline
+
+The `careergraph-line-classifier` run
+`careergraph-line-classifier-20261113234627` completed its three steps
+(prepare, train, evaluate) in `us-central1` in 8 minutes. It ran in a team
+member's own GCP project (`ap-215`) under a dedicated service account. Model 1
+reached test F1 `0.9048` against a required `0.88`. The
+[pipeline guide](../cloud/line_classifier_train/README.md#completed-run-2026-11-14-0446-utc)
+records the image digest, the source commit, and the output location. There is
+no screenshot of this run in the repository.
+
+### Related skills on a job card
+
+The matches page of the local Compose app, built from this branch, with the
+synthetic sample resume. The last line of the card comes from the skill
+co-occurrence library.
+
+![Job card with a related skills line](related-skills-card.png)

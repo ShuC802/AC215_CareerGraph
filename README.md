@@ -73,8 +73,9 @@ empty description returns HTTP `400`; a non-JSON content type returns `415`.
 Submission index and screenshots: [Milestone 3 deliverables](deliverables/README.md).
 Evidence includes [Model 3 training history in W&B](deliverables/wandb-model3-history.png),
 [successful six-step Vertex preprocessing run](deliverables/vertex-preprocess-success.png),
-[healthy Cloud Run revision](deliverables/cloud-run-service.png), and
-[deployed `/predict` response](deliverables/cloud-run-predict.png).
+[healthy Cloud Run revision](deliverables/cloud-run-service.png),
+[deployed `/predict` response](deliverables/cloud-run-predict.png), and
+[a job card with related skills](deliverables/related-skills-card.png).
 The Vertex screenshot shows pipeline run
 `careergraph-preprocess-run-tracker-2026-11-12-b135fcc5c3d7` with all six
 steps completed. The deployed-response screenshot shows a real request to the
@@ -116,8 +117,8 @@ place an OpenAI API key or a Google service-account key in the repository.
 Run these commands in PowerShell on Windows or Terminal on macOS:
 
 ```sh
-git clone --branch milestone2 https://github.com/ShuC802/careergraph.git
-cd careergraph
+git clone --branch milestone3 https://github.com/ShuC802/AC215_CareerGraph.git
+cd AC215_CareerGraph
 ```
 
 The repository is private, so GitHub may ask you to sign in. Each developer
@@ -179,7 +180,9 @@ Open **http://127.0.0.1:8080**. Upload one PDF/DOCX (up to 10 MiB), or choose
 the synthetic sample resume. Select one or more role families and levels and
 click **View matches**. The first build downloads dependencies. A new detailed
 match may take several minutes; the UI displays preliminary candidates and
-completed job matches as they become available.
+completed job matches as they become available. Each checked job card also has
+a "Related skills (experimental)" line. If the page looks unchanged after an
+update, reload it once.
 
 Useful commands, from the repository root:
 
@@ -204,6 +207,7 @@ Browser (127.0.0.1:8080)
       -> role + level hard filter on the fixed job snapshot
       -> resume embedding, saved JD vectors, BM25 reranking
       -> requirement-level matching -> recommendation report
+      -> related skills for each job card (experimental)
 ```
 
 `src/frontend-app/` contains the React page and nginx configuration.
@@ -211,6 +215,8 @@ Browser (127.0.0.1:8080)
 display cards. `src/resume-extractor/`, `src/retrieval/`, `src/matcher/`, and
 `src/recommender/` implement the steps above. `src/jd-parser/` runs offline when
 the job snapshot changes; it does not parse all JDs on each upload.
+`src/skill-factor/` supplies the experimental "Related skills" line on each job
+card; it does not change which jobs are recommended.
 
 `data/jobs/job.json` is the fixed 239-job source snapshot
 (`snap_2026-10-14`). `data/processed/jd_requirements.jsonl` and
@@ -241,6 +247,8 @@ matching. User role and level selections are an independent request input.
   vectors for the fixed 239 jobs.
 - Hard filtering, embedding/BM25 candidate retrieval, detailed matching, and
   evidence-linked Apply/Reframe/Build/Needs review recommendations.
+- An experimental "Related skills" line on each job card, from skill
+  co-occurrence counts in the job snapshot (added in Milestone 3).
 - A versioned SQLite job/parse snapshot and locked Python dependencies for the
   API container. Local Compose uses the same repository on Windows and macOS
   with OS-specific ADC paths.

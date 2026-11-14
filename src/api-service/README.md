@@ -4,6 +4,8 @@ Local FastAPI gateway for the React demo. It accepts one PDF/DOCX plus independe
 
 `POST /runs` returns a run ID immediately. The single background worker executes resume extraction, embedding/BM25 retrieval, detailed matching on only shortlisted jobs, and the existing deterministic recommendation report. `GET /runs/{id}` exposes stage and status; `GET /runs/{id}/result` exposes the first eight report jobs as display cards. Internal source files, reports, matches, and stage logs are saved under ignored `runtime/runs/{id}/`.
 
+Each display card also carries `related_skills` (experimental): the known skills the posting lists and the three skills that most often appear with them, or `null` when the posting lists no known skill. `POST /experimental/skill-predictions` gives the same ranking for any list of skills, and `GET` on that address lists the skills the model knows. See the [skill co-occurrence README](../skill-factor/README.md#in-the-app).
+
 Run locally from the repository root:
 
 ```powershell
