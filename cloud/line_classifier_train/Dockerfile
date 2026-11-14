@@ -17,5 +17,6 @@ COPY src/jd-parser/clause_router.py /app/src/jd-parser/clause_router.py
 COPY schemas/models.py /app/schemas/models.py
 COPY data/labels/lines /app/data/labels/lines
 COPY cloud/line_classifier_train/run.py /app/cloud/line_classifier_train/run.py
+COPY cloud/line_classifier_train/steps.py /app/cloud/line_classifier_train/steps.py
 
 ENTRYPOINT ["/app/.venv/bin/python", "cloud/line_classifier_train/run.py"]
