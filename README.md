@@ -29,10 +29,17 @@ preprocessing queue is **not yet connected** to the classifier or JD parser;
 the deployed API classifies JD lines but does not parse a full JD into
 structured requirements.
 
+This branch also adds a three-step Vertex AI pipeline (prepare, train,
+evaluate) for classifier Model 1 and an experimental skill co-occurrence
+library. Neither is connected to the deployed Cloud Run API. The local app
+shows the library's output as a "Related skills" line on each job card and
+serves it on one experimental API route.
+
 | Deliverable | Reproduction or access |
 | --- | --- |
 | Training and experiment tracking | [Vertex/W&B reproduction guide](cloud/line_classifier_train/README.md): build the locked training image, record its digest, submit a GPU CustomJob with the pinned BGE revision and W&B Secret Manager key. The completed five-epoch job is `4745518925947600896`; [its W&B run](https://forge.coreweave.com/wandb/jasperrrliu-harvard-university/ms3-run/runs/rbj0y7z7) records metrics and a model artifact. [Classifier experiments](src/line-classifier/README.md) distinguish original results from later reruns. |
 | Vertex ML pipeline | [Preprocessing run guide](cloud/README.md#first-vertex-preprocessing-run): publish the six-task image and spec from `ms3-jasper`, then submit the spec in `us-central1` using the documented GCS paths, service account, and parameters. The workflow does not automatically submit a Vertex run. |
+| Vertex training pipeline | [Pipeline guide](cloud/line_classifier_train/README.md#pipeline-prepare-train-evaluate): three steps check the labelled lines, train Model 1 (TF-IDF and logistic regression), and score it on the human-labelled test lines. The run fails when test F1 is below `0.88`. Run `careergraph-line-classifier-20261113234627` completed in a team member's own GCP project (`ap-215`) with test F1 `0.9048`, under a service account limited to Vertex AI and one bucket. It trains Model 1, not the deployed Model 3, and nothing starts it automatically. |
 | Cloud Run deployment | [Serving guide](cloud/line_classifier_serve/README.md#deploy-in-the-google-cloud-console): stage the exported five-epoch model, build the image with Cloud Build, and deploy its pinned digest with 2 CPUs, 4 GiB memory, port 8080, concurrency 1. The deployed service is `ms3-model` in `us-central1`. |
 | API | `GET /health` checks readiness; `POST /predict` accepts JSON with `description_text` and returns each line's score and `keep` decision. The request below uses the deployed service. |
 | Monitoring | Cloud Run sends HTTP request logs, prediction line count and duration, and prediction exceptions to Cloud Logging. In Google Cloud Console, open **Cloud Run > ms3-model > Observability > Logs**; filter to the service or revision to inspect requests and errors. The server does not log the JD body. |
@@ -72,6 +79,14 @@ The Vertex screenshot shows pipeline run
 `careergraph-preprocess-run-tracker-2026-11-12-b135fcc5c3d7` with all six
 steps completed. The deployed-response screenshot shows a real request to the
 Cloud Run URL, not a local container test.
+
+**Experimental skill co-occurrence library:** [src/skill-factor](src/skill-factor/README.md)
+ranks the skills that most often appear with the skills a posting lists. In
+employer-grouped cross-validation its masked log loss is `0.2489`, against
+`0.2784` for a frequency baseline. The local app shows the result as a
+"Related skills (experimental)" line on each job card and serves it at
+`POST /api/experimental/skill-predictions` ([details and example request](src/skill-factor/README.md#in-the-app)).
+It is not part of the Cloud Run service or of a cloud workflow.
 
 **Milestone 2:** start with the [submission index](deliverables/MS2-deliverables/SUBMISSION.md).
 The [MS2 run guide](deliverables/MS2-deliverables/docs/RUN_MS2.md) starts the complete pgvector demo with one
@@ -243,9 +258,10 @@ Milestone 2 screenshots and evidence from a completed request are in the
 ## Continuous integration
 
 [GitHub Actions](.github/workflows/ci.yml) runs on pull requests targeting
-`main`, `integrated`, `rag`, or `milestone2`, pushes to those branches, and manual runs. It checks
-the five offline test suites with Python 3.12 and locked dependencies, and
-independently builds both Docker images and checks the frontend and API proxy.
+`main`, `integrated`, `rag`, `milestone2`, or `milestone3`, pushes to those branches, and manual runs. It checks
+the eight offline test suites with Python 3.12 and locked dependencies, compiles
+both Vertex AI pipeline definitions, and
+independently builds the Docker images and checks the frontend and API proxy.
 Any failing test fails CI; every suite still runs so its result is visible.
 
 CI does not require GitHub secrets or GCP credentials. It uses a placeholder
@@ -262,7 +278,12 @@ To run the same offline tests locally from the repository root with `uv`:
 
 ```sh
 uv sync --locked --project src/api-service --group dev --python 3.12
+uv sync --locked --project src/job-pipeline --extra test --extra compile --python 3.12
+uv sync --locked --project src/skill-factor --group dev --python 3.12
 test_status=0
+uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests || test_status=1
+uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py || test_status=1
+uv run --no-sync --project src/skill-factor python -m pytest -q src/skill-factor/tests || test_status=1
 for suite in api-service resume-extractor jd-parser matcher recommender; do
   uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
 done
@@ -270,4 +291,4 @@ done
 ```
 
 Keep the suites in separate Python processes because some components reuse
-module names.
+module names. `job-pipeline` and `skill-factor` have their own environments.

@@ -1,8 +1,9 @@
 # Skill co-occurrence (experimental)
 
 Given the skills a job posting lists, this library ranks the other skills that
-most often appear with them. It is a standalone library with tests. It is not
-connected to the app, the API, or any cloud workflow yet.
+most often appear with them. It is a library with tests. The app shows its
+output on each job card and serves it on one experimental API route (see
+"In the app" below). No cloud workflow uses it.
 
 ## Method
 
@@ -54,6 +55,42 @@ PYTHONPATH=src/skill-factor uv run --no-sync --project src/skill-factor python -
 The last command runs the full evaluation in a few seconds and prints the
 numbers above as JSON.
 
+## In the app
+
+**On the matches page.** Each job card has a "Related skills (experimental)"
+line, for example: "Postings that list python, sql, tableau often also list:
+spark 42% · git 35% · aws 31%". The API finds the posting's skills in its
+requirement quotes with `mentioned_skills`, the function that also prepared the
+training data, and adds the three highest-ranked other skills to the card. A
+card whose posting lists none of the model's 26 skills has no such line. If
+this step fails, the card is shown without the line.
+
+**As an API route.** `src/api-service/skill_predictions.py` also adds two
+routes. With the Compose app running, they are under `/api` on the frontend port:
+
+```bash
+curl -sS -X POST http://127.0.0.1:8080/api/experimental/skill-predictions \
+  -H 'Content-Type: application/json' \
+  -d '{"skills": ["Python", "PyTorch"], "top_k": 3}'
+```
+
+```json
+{"experimental": true, "method": "cooccurrence", "skills": ["python", "pytorch"], "ignored": [],
+ "predictions": [{"skill": "tensorflow", "probability": 0.503138},
+                 {"skill": "sql", "probability": 0.448866},
+                 {"skill": "deep learning", "probability": 0.314831}]}
+```
+
+- `skills` in the answer are the request's skills after alias lookup, with the
+  same alias patterns that found skills in the postings.
+- `ignored` lists request entries that are not among the model's 26 skills.
+  A request with no known skill returns HTTP `422`.
+- `GET` on the same address lists the 26 skills and the hashes of the three
+  data files the model was fitted on.
+
+The model is fitted in memory at the first request (under one second), from
+the job snapshot in the API image. No model file is stored.
+
 ## Files
 
 | File | Contents |
@@ -70,5 +107,6 @@ numbers above as JSON.
 - Two logistic factor models were also tested. Neither gave a clear gain over
   counting, so they are not included.
 - The folder name `skill-factor` is left over from that earlier work.
-- A Vertex AI job, a pipeline, and an API route exist for this library in an
-  earlier working version. They are not part of this branch.
+- A Vertex AI job and a pipeline exist for this library in an earlier working
+  version. They are not part of this branch.
+- The route adds NumPy and SciPy to the API image (about 235 MB).
