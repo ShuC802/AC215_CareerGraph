@@ -43,12 +43,15 @@ jobs:
           python-version: "3.12"
           enable-cache: false
       - name: Install locked test dependencies
-        run: uv sync --locked --project src/api-service --group dev
+        run: |
+          uv sync --locked --project src/api-service --group dev
+          uv sync --locked --project src/skill-factor --group dev
       - name: Run every offline suite
         shell: bash
         run: |
           test_status=0
           # Separate processes avoid collisions between component module names.
+          uv run --no-sync --project src/skill-factor python -m pytest -q "src/skill-factor/tests" || test_status=1
           for suite in api-service job-pipeline resume-extractor jd-parser matcher recommender; do
             uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
           done
