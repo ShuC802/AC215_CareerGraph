@@ -48,3 +48,35 @@ The response came from a request to the deployed Cloud Run `/predict` URL. It
 returns a score and `keep` decision for each JD line.
 
 ![Deployed predict endpoint response](cloud-run-predict.png)
+
+## Second workflow: skill prediction (project `ap-215`)
+
+A separate, experimental workflow covers the same requirements for a
+skill-prediction model. It is not connected to the classifier or to résumé
+ranking, and its result is negative. The
+[run guide](../docs/ms3/RUN_MS3.md) has the commands, resource IDs, and known
+limits; the [comparison report](../docs/ms3/SKILL_FACTOR_COMPARISON.md) has the
+results.
+
+| Requirement | Code, instructions, and evidence |
+| --- | --- |
+| Reproduce training and W&B tracking | [Training steps](../docs/ms3/RUN_MS3.md#5-reproducing-vertex-ai-training--vertex-ai-pipeline-runs) and [W&B run `7x18rjsd`](https://forge.coreweave.com/wandb/kangpingliu-harvard-university/careergraph-ms3/runs/7x18rjsd). |
+| Run the ML pipeline | Three steps (`preprocess`, `train`, `evaluate`) in [`cloud/skill_factor_pipeline.py`](../cloud/skill_factor_pipeline.py). |
+| Deploy the service | [Deploy steps](../docs/ms3/RUN_MS3.md#6-deploying--querying-the-cloud-run-api) for the `careergraph-skill-api` Cloud Run service. |
+| Access and test the API | [Example calls](../docs/ms3/RUN_MS3.md#62-test-the-live-deployed-cloud-run-service-no-credentials-needed); tests in `src/skill-factor/tests` and `src/api-service/tests/test_skill_predictions.py`. |
+
+### Training run tracked in W&B
+
+![W&B run page for the skill-factor training run](../docs/ms3/wandb-run-7x18rjsd.png)
+
+### Three-step Vertex pipeline run
+
+![Vertex AI pipeline run with three completed steps](../docs/ms3/vertex-pipeline-run.png)
+
+### Deployed API response
+
+![curl request and JSON response from the deployed skill API](../docs/ms3/curl-skill-predictions.png)
+
+### Cloud Logging entry
+
+![Logs Explorer entry for the skill API](../docs/ms3/cloud-logging-entries.png)

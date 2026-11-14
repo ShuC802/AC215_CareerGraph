@@ -1,0 +1,26 @@
+[project]
+name = "careergraph-skill-factor"
+version = "0.1.0"
+description = "Point-estimate MAP vs Gaussian Variational EM logistic factor models for JD skill prediction"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26,<3",
+    "scipy>=1.12,<2",
+    "wandb>=0.18,<1",
+    "google-cloud-storage>=2.18,<4",
+    "google-cloud-secret-manager>=2.20,<3",
+]
+
+[project.optional-dependencies]
+compile = [
+    "kfp>=2.10,<3",
+    "google-cloud-aiplatform>=1.70,<2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+]
+
+[tool.uv]
+package = false

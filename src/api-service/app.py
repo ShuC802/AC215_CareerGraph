@@ -22,6 +22,7 @@ sys.path.insert(0, str(REPO / "src" / "retrieval"))
 from retrieve import JDS, JOBS, RERANK_VERSION, load_catalog, shortlist  # noqa: E402
 from catalog import Catalog, load_catalog_release  # noqa: E402
 from careergraph_jobs.storage import ObjectStore  # noqa: E402
+import skill_predictions  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
 from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
 
@@ -37,6 +38,7 @@ RUN_STORE = ObjectStore(RUN_STORE_ROOT) if RUN_STORE_ROOT else None
 app = FastAPI(title="CareerGraph demo API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
                    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["*"])
+app.include_router(skill_predictions.router)
 
 
 def now() -> str:
