@@ -4,6 +4,7 @@ A step reads folders and writes one folder. On Vertex AI those folders are in
 the bucket; on a laptop they are ordinary folders, so every step runs locally:
 
     python cloud/line_classifier_train/steps.py prepare --out /tmp/prepared
+    python cloud/line_classifier_train/steps.py train --prepared /tmp/prepared --out /tmp/model
 """
 
 from __future__ import annotations
@@ -12,15 +13,16 @@ import argparse
 import csv
 import hashlib
 import json
-import shutil
+import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from run import DATA, DATA_FILES  # the training job's own list of label files
+# The training job's own data list, hash function and training command.
+from run import DATA, DATA_FILES, ROOT, data_hashes, training_command
 
 
 def prepare(out: Path, data: Path = DATA) -> dict:
-    """Check the labelled lines, then publish them with their hashes for the later steps."""
+    """Check the labelled lines, then record their hashes for the later steps."""
     rows = [json.loads(line) for name in ("lines.jsonl", "extra_lines.jsonl")
             for line in (data / name).read_text(encoding="utf-8").splitlines() if line.strip()]
 
@@ -43,11 +45,10 @@ def prepare(out: Path, data: Path = DATA) -> dict:
         raise SystemExit(f"prepare: {len(stray)} human-labelled lines are not in the test split, "
                          f"for example {stray[0]}")
 
-    # ponytail: the source is the copy of the label files inside the image.
-    # Read new labels from the bucket here when labels stop arriving as commits.
+    # ponytail: train.py reads its label files from a fixed folder inside the
+    # image, so the data is handed over by hash, not by copy. Give train.py a
+    # data-folder option when labels must come from outside the image.
     out.mkdir(parents=True, exist_ok=True)
-    for name in DATA_FILES:
-        shutil.copyfile(data / name, out / name)
     manifest = {
         "data_sha256": {name: hashlib.sha256((data / name).read_bytes()).hexdigest() for name in DATA_FILES},
         "lines_per_split": dict(Counter(row["split"] for row in rows)),
@@ -55,17 +56,39 @@ def prepare(out: Path, data: Path = DATA) -> dict:
         "test_gold_lines": len(gold),
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(f"prepare: wrote {len(DATA_FILES)} files and manifest.json to {out}: "
+    print(f"prepare: checked {len(DATA_FILES)} files, wrote {out}/manifest.json: "
           f"{manifest['lines_per_split']}", flush=True)
     return manifest
+
+
+def check_data(prepared: Path) -> None:
+    """Stop unless the label files in this container are the ones prepare checked."""
+    checked = json.loads((prepared / "manifest.json").read_text(encoding="utf-8"))["data_sha256"]
+    if checked != data_hashes():
+        raise SystemExit("the label files here are not the ones the prepare step checked")
+
+
+def train(prepared: Path, out: Path) -> None:
+    """Fit model 1 (TF-IDF + logistic regression) with the training job's own command."""
+    check_data(prepared)
+    out.mkdir(parents=True, exist_ok=True)
+    # ponytail: model 1 only, because it trains on a CPU. Model 3 needs a GPU
+    # step and export_finetuned.py; add them when this runs in a project with a GPU.
+    subprocess.run(training_command("tfidf", out, smoke=False), cwd=ROOT, check=True)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     steps = parser.add_subparsers(dest="step", required=True)
     steps.add_parser("prepare").add_argument("--out", type=Path, required=True)
+    step = steps.add_parser("train")
+    step.add_argument("--prepared", type=Path, required=True)
+    step.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    prepare(args.out)
+    if args.step == "prepare":
+        prepare(args.out)
+    else:
+        train(args.prepared, args.out)
     return 0
 
 
