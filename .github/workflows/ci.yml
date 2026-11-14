@@ -43,24 +43,30 @@ jobs:
           python-version: "3.12"
           enable-cache: false
       - name: Install locked test dependencies
-        run: uv sync --locked --project src/api-service --group dev
+        run: |
+          uv sync --locked --project src/api-service --group dev
+          uv sync --locked --project src/job-pipeline --extra test --extra compile
       - name: Run every offline suite
         shell: bash
         run: |
           test_status=0
           # Separate processes avoid collisions between component module names.
-          for suite in api-service job-pipeline resume-extractor jd-parser matcher recommender; do
+          # job-pipeline runs in its own environment: its launcher test imports the Vertex AI library.
+          uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests || test_status=1
+          uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py || test_status=1
+          for suite in api-service resume-extractor jd-parser matcher recommender; do
             uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
           done
           exit "$test_status"
 
-      - name: Compile Vertex AI pipeline
+      - name: Compile Vertex AI pipelines
         env:
           JOB_PIPELINE_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+          LINE_CLASSIFIER_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/line-classifier-train:ci
         run: |
-          uv sync --locked --project src/job-pipeline --extra compile
           uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --output /tmp/job_pipeline.json
           python3 -m json.tool /tmp/job_pipeline.json > /dev/null
+          uv run --no-sync --project src/job-pipeline python cloud/line_classifier_pipeline.py --output /tmp/line_classifier_pipeline.yaml
 
   docker:
     name: Docker smoke test
