@@ -60,8 +60,9 @@ The `careergraph-line-classifier` run
 member's own GCP project (`ap-215`) under a dedicated service account. Model 1
 reached test F1 `0.9048` against a required `0.88`. The
 [pipeline guide](../cloud/line_classifier_train/README.md#completed-run-2026-11-14-0446-utc)
-records the image digest, the source commit, and the output location. There is
-no screenshot of this run in the repository.
+records the image digest, the source commit, and the output location.
+
+![Three successful classifier pipeline steps](vertex-classifier-pipeline-success.png)
 
 ### Related skills on a job card
 
@@ -70,3 +71,9 @@ synthetic sample resume. The last line of the card comes from the skill
 co-occurrence library.
 
 ![Job card with a related skills line](related-skills-card.png)
+
+### CI on milestone3
+
+GitHub Actions runs the offline tests and the Docker start check on every push to `milestone3`.
+
+![Successful CI run on milestone3](ci-milestone3-success.png)
