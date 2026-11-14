@@ -46,6 +46,7 @@ jobs:
         run: |
           uv sync --locked --project src/api-service --group dev
           uv sync --locked --project src/job-pipeline --extra test --extra compile
+          uv sync --locked --project src/skill-factor --group dev
       - name: Run every offline suite
         shell: bash
         run: |
@@ -54,6 +55,7 @@ jobs:
           # job-pipeline runs in its own environment: its launcher test imports the Vertex AI library.
           uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests || test_status=1
           uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py || test_status=1
+          uv run --no-sync --project src/skill-factor python -m pytest -q "src/skill-factor/tests" || test_status=1
           for suite in api-service resume-extractor jd-parser matcher recommender; do
             uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
           done
