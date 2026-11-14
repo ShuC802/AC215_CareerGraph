@@ -108,3 +108,124 @@ directory above; the fine-tuned model folder contains `encoder/`, `head.pt`,
 another training run. GPU kernels may produce small numerical differences on a
 new run, so verify the input hashes, configuration, completion status, and
 comparable metrics rather than expecting byte-identical weights.
+
+## Pipeline: prepare, train, evaluate
+
+[`cloud/line_classifier_pipeline.py`](../line_classifier_pipeline.py) defines a three-step
+Vertex AI Pipeline for this classifier. Each step is one container from the training
+image above and runs one command of [`steps.py`](steps.py):
+
+| Step | What it does | Writes |
+| --- | --- | --- |
+| `prepare` | Checks that no posting is in two splits and that every human-labelled line is in the test split. Records the SHA-256 of the five label files. | `manifest.json` |
+| `train` | Stops unless its label files have the recorded hashes. Then runs the same model 1 command as the training wrapper (`training_command("tfidf", ...)`). | model folder |
+| `evaluate` | Runs `evaluate.py` on the human-labelled test lines. Fails the run if test F1 is below `min_f1` (default `0.88`). | `report.json`, `report.md`, error lists |
+
+The pipeline trains **model 1** (TF-IDF + logistic regression), which needs no GPU. It
+does not produce the deployed model 3. The label files are part of the image, so the
+steps pass the hashes of the data, not the data. The order of the steps comes from the
+folders they read: no step names another step.
+
+### Completed run (2026-11-14 04:46 UTC)
+
+| Item | Value |
+| --- | --- |
+| Project / region | `ap-215` / `us-central1` |
+| Pipeline run | `careergraph-line-classifier-20261113234627` (`PIPELINE_STATE_SUCCEEDED`, 8 min 3 s) |
+| Run account | `line-classifier-pipeline@ap-215.iam.gserviceaccount.com` |
+| Source commit | `ac5fa8e56f5755a697467b5949418f57d1af9d9c` |
+| Image | `us-central1-docker.pkg.dev/ap-215/ms3/line-classifier-train@sha256:742f53286a6d192db548d9698a83a6fe0ef72c2d59a3759cf964317ee1ce6021` (Cloud Build `02b8d7e2-145c-4452-934f-b4460b2e8c15`) |
+| Steps | `prepare` 2 min 54 s, `train` 4 min 36 s, `evaluate` 31 s |
+| Result | Test F1 `0.9048`, precision `0.8915`, recall `0.9184` on 1,441 lines; required F1 `0.88` |
+| Output | `gs://ap-215-careergraph-ms3/vertex-pipelines/37952787183/careergraph-line-classifier-20261113234627/` |
+
+The manifest written by `prepare` holds the same five hashes as the label files of the
+source commit. An earlier run of the same spec, `careergraph-line-classifier-20261113231619`,
+used the project's default compute account and gave the same scores.
+
+### Run the steps and tests locally
+
+From the repository root. Git ignores the `out/` folder.
+
+```bash
+python cloud/line_classifier_train/steps.py prepare --out out/prepared
+uv run --project src/line-classifier python cloud/line_classifier_train/steps.py train \
+  --prepared out/prepared --out out/model
+uv run --project src/line-classifier python cloud/line_classifier_train/steps.py evaluate \
+  --prepared out/prepared --model out/model --out out/report --min-f1 0.88
+python -m unittest discover -s cloud/line_classifier_train -p test_steps.py -v
+```
+
+`evaluate` exits with code 1 when F1 is below `--min-f1`; it writes the report first.
+A laptop can give a slightly different score than Vertex AI (test F1 `0.9088` on an
+Apple silicon Mac), because the threshold chosen on the validation lines moved between
+`0.61` and `0.64` across machine types.
+
+### Run on Vertex AI
+
+One-time setup of the run account, already done in `ap-215`. The account can run
+Vertex AI jobs and can read and write objects in one bucket. Wait a few minutes after
+the grants: a run submitted about a minute after them failed with
+`Permission 'aiplatform.metadataStores.get' denied`, and the same run submitted three
+minutes later passed.
+
+```bash
+PROJECT=ap-215
+BUCKET=gs://ap-215-careergraph-ms3
+RUN_ACCOUNT="line-classifier-pipeline@${PROJECT}.iam.gserviceaccount.com"
+gcloud iam service-accounts create line-classifier-pipeline --project="$PROJECT" \
+  --display-name="Line classifier pipeline runs"
+gcloud projects add-iam-policy-binding "$PROJECT" \
+  --member="serviceAccount:${RUN_ACCOUNT}" --role="roles/aiplatform.user" --condition=None
+gcloud storage buckets add-iam-policy-binding "$BUCKET" \
+  --member="serviceAccount:${RUN_ACCOUNT}" --role="roles/storage.objectUser"
+```
+
+Build the image from a clean checkout, compile the spec with the image digest, and
+submit one run. The person who submits needs the Service Account User role on the run
+account; a project owner has it.
+
+```bash
+SOURCE_COMMIT="$(git rev-parse HEAD)"
+IMAGE_REPO="us-central1-docker.pkg.dev/${PROJECT}/ms3/line-classifier-train"
+git status --short
+gcloud builds submit . --project="$PROJECT" --region=us-central1 \
+  --config=cloud/line_classifier_train/cloudbuild.yaml \
+  --substitutions="_IMAGE=${IMAGE_REPO}:${SOURCE_COMMIT}" --timeout=2400
+DIGEST="$(gcloud artifacts docker images describe "${IMAGE_REPO}:${SOURCE_COMMIT}" \
+  --project="$PROJECT" --format='value(image_summary.digest)')"
+
+uv sync --locked --project src/job-pipeline --extra test --extra compile
+LINE_CLASSIFIER_IMAGE="${IMAGE_REPO}@${DIGEST}" uv run --no-sync --project src/job-pipeline \
+  python cloud/line_classifier_pipeline.py --output out/line_classifier_pipeline.yaml
+
+uv run --no-sync --project src/job-pipeline python - <<'PY'
+from google.cloud import aiplatform
+
+aiplatform.init(project="ap-215", location="us-central1")
+aiplatform.PipelineJob(
+    display_name="line-classifier",
+    template_path="out/line_classifier_pipeline.yaml",
+    pipeline_root="gs://ap-215-careergraph-ms3/vertex-pipelines",
+    parameter_values={"min_f1": 0.88},
+    enable_caching=False,
+).submit(service_account="line-classifier-pipeline@ap-215.iam.gserviceaccount.com")
+PY
+```
+
+The Python client signs in with Application Default Credentials
+(`gcloud auth application-default login`). `enable_caching=False` makes every step run
+again; without it, a second run with the same image reuses the first run's results.
+The submit call prints a console link. Each step writes its folder under the pipeline
+root; read the score with `gcloud storage cat <report folder>/report.json`.
+
+### Known limits
+
+- The pipeline trains model 1. Model 3 needs a GPU step and `export_finetuned.py`.
+- New labels reach the pipeline only through a new image, because `train.py` reads its
+  label files from a fixed folder.
+- Most of a run is start-up: each step starts a machine and pulls the 3.2 GB image. The
+  model fit itself takes about 20 seconds.
+- `evaluate` reads the human-labelled test set on every run. Do not tune the model
+  against the bar.
+- Nothing starts the pipeline automatically.
