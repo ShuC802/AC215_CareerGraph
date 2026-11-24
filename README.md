@@ -1,5 +1,11 @@
 # CareerGraph
 
+For the MS4 local classifier-first parsing logic, see
+[src/jd-parser/README.md](src/jd-parser/README.md#ms4-local-classifier-first-logic).
+It consumes saved classifier scores, applies additive rescue to low-score
+lines, and separates candidate requirements, job conditions and technical
+context. This local entry point is not connected to the daily cloud pipeline.
+
 For the MS3 serverless Tracker-to-CareerGraph pipeline, see
 [cloud/README.md](cloud/README.md). The Docker Compose instructions below
 continue to run the fixed 239-job development baseline.
