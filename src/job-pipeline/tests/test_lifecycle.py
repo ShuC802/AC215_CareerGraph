@@ -260,6 +260,36 @@ class PipelineLifecycleRegression(unittest.TestCase):
             self.assertEqual(self.queue(result)[0]["source_verification"], "source_api_fields_collected")
         self.assertEqual([number for number, _, _ in self.calls], [1, 2, 3])
 
+    def test_changed_title_must_still_pass_screening_before_reusing_historical_jd(self) -> None:
+        observed_titles = [
+            ("[CFN] Staff Data Scientist (Credit Strategy)", "excluded_senior"),
+            ("Senior Forward Deployed Data Scientist", "excluded_senior"),
+            ("Contract Student Worker - Program Manager", "excluded_role"),
+            ("Analytics Engineer (F/H/X) - CDI", "excluded_role"),
+            ("Senior Data Scientist, Enterprise Analytics", "excluded_senior"),
+            ("Machine Learning Engineer Manager", "excluded_senior"),
+        ]
+        for index, (title, expected_scope) in enumerate(observed_titles):
+            with self.subTest(title=title):
+                self.store = ObjectStore(str(Path(self.temporary.name) / f"title-{index}"))
+                self.registry, self.calls = {}, []
+                raw = row("a", "Data Scientist", LONG_JD)
+                first = self.execute(1, [raw])
+                original = next(iter(self.ledger(first).values()))
+                second = self.execute(2, [{**raw, "title": title}], unavailable=True)
+                entry = self.ledger(second)[original["job_id"]]
+                self.assertEqual(self.queue(second), [])
+                self.assertEqual(second["lifecycle"]["parse_queue_count"], 0)
+                self.assertEqual(entry["title_scope"], expected_scope)
+                self.assertEqual((entry["status"], entry["queue"], entry["text_source"]), (ACTIVE, "hold", None))
+                self.assertEqual(entry["last_good"], original["last_good"])
+                self.assertNotIn("carried_forward_text", [c["check"] for c in second["quality"]["checks"]])
+                # Returning to a target title can reuse the retained official JD.
+                third = self.execute(3, [raw], unavailable=True)
+                self.assertEqual(len(self.queue(third)), 1)
+                self.assertEqual(self.queue(third)[0]["description_text"], self.queue(first)[0]["description_text"])
+                self.assertEqual(self.ledger(third)[original["job_id"]]["title_scope"], "target")
+
     def test_missing_posting_is_rechecked_on_later_runs_using_ledger_locator(self) -> None:
         raw = row("a", "Data Scientist", LONG_JD)
         other = row("b", "Data Analyst", LONG_JD, company="Other")

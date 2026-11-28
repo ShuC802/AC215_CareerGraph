@@ -69,6 +69,10 @@ An unknown result interrupts consecutive closure confirmations: closed, unknown,
 leaves a job suspect with one confirmation. The ledger retains the complete last-known job
 alongside its last good official text. Existing runs without a ledger are initialized by
 joining their snapshot and source-checked text on `job_id`.
+Queue admission always applies the existing title rules to the latest known title.
+An excluded role or senior title stays in the ledger with `title_scope` recorded and
+`queue=hold`; its historical JD cannot override that exclusion. If its title becomes
+eligible again, its retained JD can be reused within the existing age limit.
 
 Source checks also include previously active/suspect jobs that Tracker now marks closed or
 omits. Those checks bypass the text cache and use the current official response. Source

@@ -188,6 +188,9 @@ def finalize_preprocessing(store: ObjectStore, run_id: str) -> dict:
                                     unresolved_by_id, set(ingest["failed_companies"]), as_of)
     parse_queue = []
     for row in ledger:
+        row["title_scope"] = classify_title(row["job"]["title"])[0]
+        if row["title_scope"] != "target":
+            row["queue"], row["text_source"] = "hold", None
         if row["queue"] != "parse":
             continue
         job = row["job"]
