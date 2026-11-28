@@ -19,6 +19,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote
 from urllib.request import Request, urlopen
 
+from . import lifecycle
 from .contract import sha256
 from .ingest import jsonl, read_jsonl
 from .storage import ObjectStore
@@ -223,9 +224,10 @@ def refresh_source_jds(
     ingest = store.read_json(f"runs/{run_id}/ingest.json")
     jobs = read_jsonl(store.read_bytes(ingest["snapshot_key"]))
     screening = read_jsonl(store.read_bytes(f"runs/{run_id}/title_screening.jsonl"))
-    targets = {row["job_id"] for row in screening if row["scope"] == "target"}
     if len(screening) != len(jobs) or len({row["job_id"] for row in screening}) != len(jobs):
         raise ValueError("Title screening does not cover the snapshot exactly")
+    _, previous_ledger, _ = lifecycle.previous_run(store, run_id)
+    candidates, force_fetch = lifecycle.source_candidates(jobs, screening, previous_ledger)
 
     registry_key = f"runs/{run_id}/source_registry.json"
     if store.exists(registry_key):
@@ -238,12 +240,7 @@ def refresh_source_jds(
         sources = registry
         store.write_json(registry_key, sources)
 
-    previous = {}
-    if store.exists("prepared/current.json"):
-        pointer = store.read_json("prepared/current.json")
-        if pointer.get("source_checked_key"):
-            previous = {row["job_id"]: row for row in
-                        read_jsonl(store.read_bytes(pointer["source_checked_key"]))}
+    previous = {job_id: row["last_good"] for job_id, row in previous_ledger.items() if row["last_good"]}
 
     checked: list[dict] = []
     unresolved: list[dict] = []
@@ -261,11 +258,9 @@ def refresh_source_jds(
                            "tracker_content_hash": job["content_hash"]})
         unresolved_counts[reason] += 1
 
-    for job in jobs:
-        if job["job_id"] not in targets:
-            continue
+    for job in candidates.values():
         prior = previous.get(job["job_id"])
-        if _cache_fresh(prior, job, now):
+        if job["job_id"] not in force_fetch and _cache_fresh(prior, job, now):
             checked.append({**prior, "check_kind": "reused"})
             reused_count += 1
             continue
@@ -325,7 +320,7 @@ def refresh_source_jds(
 
     checked.sort(key=lambda row: row["job_id"])
     unresolved.sort(key=lambda row: row["job_id"])
-    if len(checked) + len(unresolved) != len(targets):
+    if len(checked) + len(unresolved) != len(candidates):
         raise ValueError("Source check does not account for every target job")
     checked_key = f"runs/{run_id}/source_checked_jds.jsonl"
     unresolved_key = f"runs/{run_id}/source_unresolved.jsonl"
@@ -333,7 +328,8 @@ def refresh_source_jds(
     _write_once(store, checked_key, checked_data)
     _write_once(store, unresolved_key, unresolved_data)
     summary = {"run_id": run_id, "tracker_run_id": ingest["tracker_run_id"],
-               "target_count": len(targets), "source_checked_count": len(checked),
+               "checked_at": now.isoformat(),
+               "target_count": len(candidates), "source_checked_count": len(checked),
                "source_fetched_count": sum(fetched_counts.values()), "source_reused_count": reused_count,
                "unresolved_count": len(unresolved), "fetched_by_provider": dict(fetched_counts),
                "unresolved_by_reason": dict(unresolved_counts), "source_checked_key": checked_key,

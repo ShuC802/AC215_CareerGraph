@@ -43,6 +43,7 @@ jobs:
           uv run --no-sync --project src/job-pipeline python -m pytest -q
           src/job-pipeline/tests/test_preprocessing.py
           src/job-pipeline/tests/test_workday_source.py
+          src/job-pipeline/tests/test_lifecycle.py
       - name: Compile and inspect six-task Vertex spec
         run: |
           uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py \

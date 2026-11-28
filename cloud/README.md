@@ -43,14 +43,48 @@ All paths below are under `gs://ms3_data_ingestion/careergraph/`:
 | `runs/<run_id>/diff.jsonl` | One action per stable job ID: new, reopened, closed, changed, unchanged |
 | `runs/<run_id>/title_screening.jsonl` | Title-only scope decision for each snapshot row |
 | `runs/<run_id>/source_registry.json` | Pinned Tracker company-to-ATS token registry for this run |
-| `runs/<run_id>/source_checked_jds.jsonl` | Current official ATS fields for target OPEN jobs, with full-text hash and field provenance |
+| `runs/<run_id>/source_checked_jds.jsonl` | Official ATS fields for current targets and previously live jobs being checked for closure |
 | `runs/<run_id>/source_unresolved.jsonl` | Target jobs whose official JD fields could not be collected |
 | `runs/<run_id>/source_enrichment.json` | Fetch, reuse and unresolved counts by reason |
 | `runs/<run_id>/screening.jsonl` | One final screening decision and reason per snapshot row |
-| `runs/<run_id>/parse_queue.jsonl` | Target OPEN jobs with source-retrieved text for the later JD parser |
+| `runs/<run_id>/parse_queue.jsonl` | Active/suspect target jobs with usable official text, including retained jobs missing from today's snapshot |
 | `runs/<run_id>/refetch_requests.jsonl` | Target job IDs and ATS locator data still needing source repair |
 | `runs/<run_id>/summary.json` | Counts, artifact locations and checksums |
 | `prepared/current.json` | Pointer to the last successfully prepared snapshot; used by the next diff |
+| `runs/<run_id>/job_ledger.jsonl` | Lifecycle state of every tracked target job (see below) |
+| `runs/<run_id>/previous_prepared.json` | The prepared run this run was compared against, pinned for retries |
+
+### Job lifecycle and the quality gate
+
+A failed fetch is never evidence that a job closed. `preprocess-finalize` combines two
+sources per target job: Tracker status (only when that company's poll succeeded) and
+CareerGraph's own official-ATS check. The official posting being live keeps a job active,
+even if Tracker says closed (recorded as a conflict). Both sources saying closed closes it
+at once; one source closes it only after two consecutive runs (`suspect_closed` in between),
+and not when one company loses most of its jobs in a single run (`mass_closure_held`). With
+no usable evidence the status is unchanged; after 7 days without confirmation the job becomes
+`stale` (not closed; it recovers when evidence returns). Live jobs are parsed from fresh
+official text or, while it is at most 7 days old, the last good text (`carried_forward`).
+An unknown result interrupts consecutive closure confirmations: closed, unknown, closed
+leaves a job suspect with one confirmation. The ledger retains the complete last-known job
+alongside its last good official text. Existing runs without a ledger are initialized by
+joining their snapshot and source-checked text on `job_id`.
+
+Source checks also include previously active/suspect jobs that Tracker now marks closed or
+omits. Those checks bypass the text cache and use the current official response. Source
+collection and finalization share the prepared baseline pinned before source checks, so a
+retry uses the same candidates even after the prepared pointer advances.
+
+Each run's `summary.json` has `lifecycle` counts and a `quality` report compared with the
+previous prepared run. A degraded run (parse queue below half of the last run, a jump in
+failed company polls, or a closure spike) writes its artifacts but does **not** advance
+`prepared/current.json`, and the task fails so the Vertex run shows red. After review, rerun
+`preprocess-finalize` with `CAREERGRAPH_ACCEPT_DEGRADED=<run_id>` to accept it. Queue-drop
+checks use the actual `parse_queue.jsonl` row count. `decision_counts` describes snapshot
+screening; use `lifecycle.parse_queue_count` for the final queue, which can include retained
+jobs absent from that snapshot. Historical queue and failed-poll counts from November 6–27
+do not trigger the corresponding two checks; the available artifacts do not support a full
+historical lifecycle or closure-spike replay.
 
 `refresh-source-jds` uses the same field-joining approach tested locally on the
 Tracker export: Greenhouse `content`, Ashby description HTML/plain, Lever
@@ -65,7 +99,8 @@ Oracle HCM, iCIMS, HTML-only and other unsupported ATS jobs remain unresolved an
 do not enter the parser queue.
 `refetch_requests.jsonl` records those cases, not repaired JDs.
 
-Only target OPEN jobs are refreshed; on the manual 36,362-row export, the
+Current target OPEN jobs and previously live jobs needing closure confirmation are refreshed.
+On the manual 36,362-row export, the
 current four-family title rules find 427 OPEN candidates before source-health
 checks. The separate local 3,802-row training pool uses a deliberately wider
 data-related title filter and includes no classifier labels. It is not a parser
@@ -79,8 +114,8 @@ A title such as `Data Scientist` enters the parse queue even if its JD mentions
 three years: the existing JD parser and matcher handle OR qualification paths.
 Mixed-level titles such as `Data Scientist (II-Senior)` are retained rather than
 hard-excluded. The title rules keep all 239 verified October baseline titles.
-The queue includes all currently source-checked target jobs; the later parser
-cache decides which unchanged JDs need another parse.
+The queue includes active/suspect target jobs with current or recent retained official text;
+the later parser cache decides which unchanged JDs need another parse.
 
 The first successful preprocess run advances `prepared/current.json`. The next
 run compares against that pointer, independently of `live/current.json`, so a

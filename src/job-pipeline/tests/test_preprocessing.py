@@ -53,7 +53,7 @@ def preprocess(store: ObjectStore, tracker_run: str, run_id: str) -> dict:
     sources = {job["company"]: {"provider": "greenhouse", "token": job["company"].lower()}
                for job in jobs}
     postings = {(job["company"].lower(), job["source"]["source_job_id"]):
-                {"content": job["description_text"]} for job in jobs}
+                {"content": job["description_text"]} for job in jobs if job["source_status"] == "OPEN"}
 
     def fetcher(provider, token, wanted):
         return {job_id: postings[(token, job_id)] for job_id in wanted
@@ -114,7 +114,7 @@ class PreprocessingTests(unittest.TestCase):
         self.assertFalse(self.store.exists("live/current.json"))
         self.assertFalse(self.store.exists("runs/run2/parse_summary.json"))
 
-    def test_failed_poll_carries_source_without_false_closure_or_parsing(self) -> None:
+    def test_failed_poll_carries_source_without_false_closure(self) -> None:
         original = row("a", "Data Scientist", LONG_JD)
         another = row("b", "Data Analyst", LONG_JD, company="Other")
         export(self.store, "tracker1", [original, another],
@@ -125,7 +125,13 @@ class PreprocessingTests(unittest.TestCase):
         result = preprocess(self.store, "tracker2", "run2")
         self.assertEqual(result["decision_counts"], {"source_unverified": 1, "parse": 1})
         self.assertEqual(result["change_counts"], {"unchanged": 2})
-        self.assertEqual(len(read_jsonl(self.store.read_bytes(result["parse_queue_key"]))), 1)
+        # The failed company's job stays live and is parsed from its last good official text.
+        queue = {job["source"]["source_job_id"]: job
+                 for job in read_jsonl(self.store.read_bytes(result["parse_queue_key"]))}
+        self.assertEqual(queue["a"]["source_verification"], "carried_forward")
+        self.assertEqual(queue["a"]["description_text"], LONG_JD.strip())
+        self.assertEqual(queue["b"]["source_verification"], "source_api_fields_collected")
+        self.assertEqual(result["lifecycle"]["status_counts"], {"active": 2})
         self.assertEqual(read_jsonl(self.store.read_bytes(result["refetch_requests_key"])), [])
 
     def test_corrupt_export_is_rejected_before_any_snapshot(self) -> None:
