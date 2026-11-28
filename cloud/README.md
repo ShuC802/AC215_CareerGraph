@@ -128,7 +128,7 @@ It has no parser or embedding task.
 ## Automatic image and spec publishing from GitHub
 
 The dedicated `.github/workflows/preprocess.yml` workflow runs on pushes to
-`ms3-jasper`. It tests preprocessing, compiles and inspects the six-task Vertex
+`ms4-jasper`. It tests preprocessing and Workday source enrichment, compiles and inspects the six-task Vertex
 graph, and builds the job-pipeline Docker image. The spec and image both refer
 to the full commit SHA. After these checks, GitHub Actions authenticates to
 GCP, pushes the image to Artifact Registry, and uploads both
@@ -146,7 +146,7 @@ as a manual fallback.
 Run the following **once** in this project's Cloud Shell. These are resource
 IDs, not secrets. The repo is `ShuC802/AC215_CareerGraph`, even though Jasper
 is a collaborator. The provider accepts tokens only from that repository's
-`ms3-jasper` branch. The new publisher service account is separate from the
+`ms4-jasper` branch. The publisher service account is separate from the
 Tracker exporter, Vertex runtime, and Cloud Build's default compute account.
 
 ```bash
@@ -165,7 +165,7 @@ gcloud iam workload-identity-pools providers create-oidc careergraph-branch \
   --workload-identity-pool=careergraph-github \
   --issuer-uri="https://token.actions.githubusercontent.com" \
   --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
-  --attribute-condition="assertion.repository == 'ShuC802/AC215_CareerGraph' && assertion.ref == 'refs/heads/ms3-jasper'"
+  --attribute-condition="assertion.repository == 'ShuC802/AC215_CareerGraph' && assertion.ref == 'refs/heads/ms4-jasper'"
 
 gcloud iam service-accounts create careergraph-image-publisher \
   --project="$PROJECT" --display-name="CareerGraph image and spec publisher"
@@ -188,7 +188,24 @@ does not grant permissions on other buckets. The publisher cannot start Vertex
 pipeline runs. Do not add the publisher's permissions to
 `ingestion-pipeline@...` or the old Cloud Build default compute account.
 
-After IAM propagation, push this workflow to `ms3-jasper`. If the first run
+For an existing MS3 provider, migrate its branch condition before pushing the
+MS4 workflow (the command updates only the existing provider's condition):
+
+```bash
+gcloud iam workload-identity-pools providers update-oidc careergraph-branch \
+  --project="$PROJECT" --location=global \
+  --workload-identity-pool=careergraph-github \
+  --attribute-condition="assertion.repository == 'ShuC802/AC215_CareerGraph' && assertion.ref == 'refs/heads/ms4-jasper'"
+```
+
+The repository restriction and the publisher's existing roles stay the same;
+the old MS3 ref no longer passes this provider's condition. Both push and manual
+workflow runs can publish only from `ms4-jasper`; pull requests only validate.
+Publishing the image and specs does not execute Vertex or update the launcher
+service's image. The current Vertex spec points its six tasks at the new image;
+the next submitted preprocessing run uses that spec.
+
+After IAM propagation, push this workflow to `ms4-jasper`. If the first run
 failed because IAM was not ready, use GitHub Actions → Preprocessing CI and
 publish → that run → Re-run all jobs. Check that
 `Validate preprocessing and publish image` succeeds and that its `Push image to

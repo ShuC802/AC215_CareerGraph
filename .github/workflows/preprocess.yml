@@ -2,9 +2,10 @@ name: Preprocessing CI and publish
 
 on:
   pull_request:
-    branches: [ms3-jasper]
+    branches: [ms4-jasper]
   push:
-    branches: [ms3-jasper]
+    branches: [ms4-jasper]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,7 +39,10 @@ jobs:
       - name: Install locked preprocessing dependencies
         run: uv sync --locked --project src/job-pipeline --extra test --extra compile
       - name: Test Tracker ingest and JD screening
-        run: uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests/test_preprocessing.py
+        run: >-
+          uv run --no-sync --project src/job-pipeline python -m pytest -q
+          src/job-pipeline/tests/test_preprocessing.py
+          src/job-pipeline/tests/test_workday_source.py
       - name: Compile and inspect six-task Vertex spec
         run: |
           uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py \
@@ -62,7 +66,7 @@ jobs:
       - name: Verify launcher image can load Pipeline YAML
         run: docker run --rm --entrypoint python "$JOB_PIPELINE_IMAGE" -c "import yaml; from google.cloud import aiplatform; print(yaml.__version__)"
       - name: Authenticate to GCP with GitHub OIDC
-        if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/ms4-jasper' && github.event_name != 'pull_request'
         id: auth
         uses: google-github-actions/auth@v3
         with:
@@ -71,9 +75,9 @@ jobs:
           service_account: careergraph-image-publisher@ms3-run-513900.iam.gserviceaccount.com
           token_format: access_token
       - uses: google-github-actions/setup-gcloud@v3
-        if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/ms4-jasper' && github.event_name != 'pull_request'
       - name: Push image to Artifact Registry
-        if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/ms4-jasper' && github.event_name != 'pull_request'
         env:
           GCP_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
@@ -81,7 +85,7 @@ jobs:
             --password-stdin "https://$ARTIFACT_HOST"
           docker push "$JOB_PIPELINE_IMAGE"
       - name: Upload immutable and current Vertex specs
-        if: github.ref == 'refs/heads/ms3-jasper' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/ms4-jasper' && github.event_name != 'pull_request'
         run: |
           gcloud storage cp /tmp/preprocess_pipeline.yaml \
             "$SPEC_BUCKET/preprocess_pipeline-${GITHUB_SHA}.yaml"
