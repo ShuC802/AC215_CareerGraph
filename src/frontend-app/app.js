@@ -8,7 +8,14 @@ const stages = { queued:'Waiting to start', resume_parsing:'Reading your resume'
   matching:'Checking job requirements', recommendation:'Preparing recommendations' };
 const actions = { apply:'Apply', reframe:'Reframe', build:'Build', needs_review:'Needs review', preliminary:'Candidate' };
 
-function ResumeStep({ resume, onChange, onNext }) {
+function OfflineBanner() {
+  return h('p', { className:'banner', role:'note' },
+    h('strong', null, 'Offline demo mode. '),
+    'No cloud credentials are configured, so the app uses the sample resume, ranks jobs by keywords only, ',
+    'and marks requirements that need the AI judge as “could not be checked”.');
+}
+
+function ResumeStep({ resume, onChange, onNext, offline }) {
   const [error, setError] = useState('');
   function selectFile(event) {
     const file = event.target.files[0];
@@ -23,10 +30,11 @@ function ResumeStep({ resume, onChange, onNext }) {
   return h('section', null,
     h('p', { className:'step' }, 'Step 1 of 2'),
     h('h1', null, 'Upload your resume'),
-    h('label', { className:'upload' },
+    h('label', { className:'upload' + (offline ? ' disabled' : '') },
       h('span', null, 'Choose a file'),
-      h('small', null, 'PDF or DOCX · Up to 10 MB'),
-      h('input', { type:'file', accept:'.pdf,.docx', onChange:selectFile })
+      h('small', null, offline ? 'Uploads need cloud credentials; use the sample resume in offline mode' :
+        'PDF or DOCX · Up to 10 MB'),
+      h('input', { type:'file', accept:'.pdf,.docx', onChange:selectFile, disabled:offline })
     ),
     resume && h('p', { className:'filename' }, resume.name),
     error && h('p', { role:'alert', className:'error' }, error),
@@ -135,6 +143,12 @@ function App() {
   const [result,setResult] = useState(null);
   const [reused,setReused] = useState(false);
   const [error,setError] = useState('');
+  const [mode,setMode] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API}/health`).then(response => response.json())
+      .then(body => setMode(body.mode || 'online')).catch(() => setMode('unreachable'));
+  }, []);
 
   async function readResponse(response) {
     const body = await response.json();
@@ -184,7 +198,11 @@ function App() {
   return h(React.Fragment, null,
     h('header', null, 'CareerGraph', h('span', null, 'Demo')),
     h('main', { className:page === 'matches' ? 'wide' : '' },
-      page === 'resume' && h(ResumeStep, { resume, onChange:setResume, onNext:() => setPage('preferences') }),
+      mode === 'offline' && h(OfflineBanner),
+      mode === 'unreachable' && h('p', { role:'alert', className:'error' },
+        'The CareerGraph API is not reachable. Start it with `docker compose up` and reload this page.'),
+      page === 'resume' && h(ResumeStep, { resume, onChange:setResume, onNext:() => setPage('preferences'),
+        offline:mode === 'offline' }),
       page === 'preferences' && h(PreferencesStep, { preferences, onChange:setPreferences,
         onBack:() => setPage('resume'), onMatch:() => startMatching(false) }),
       page === 'matches' && h(MatchesPage, { onBack:() => setPage('preferences'),

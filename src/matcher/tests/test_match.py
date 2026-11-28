@@ -519,9 +519,9 @@ def test_capability_sharing_a_line_with_skills_gets_skip_hint():
         seen.append(messages[1]["content"])
         return M.offline_judge(messages, model)
     M.match_one(PROFILES["07_messy_format"], jd, normalizer=NORM, as_of=AS_OF, judge_call=spy, model="m")
-    r1 = next(l for l in seen[0].splitlines() if l.startswith("R1:"))
+    r1 = next(ln for ln in seen[0].splitlines() if ln.startswith("R1:"))
     assert r1.endswith("[checked separately: SQL, Python, Fivetran, dbt, Snowflake]")
-    r5 = next(l for l in seen[0].splitlines() if l.startswith("R5:"))
+    r5 = next(ln for ln in seen[0].splitlines() if ln.startswith("R5:"))
     assert "checked separately" not in r5
 
 

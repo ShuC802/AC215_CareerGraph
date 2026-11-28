@@ -18,7 +18,7 @@ from preprocess import number_lines, read_text, redact  # noqa: E402
 
 RAW = read_text(HERE / "example_resume.txt")
 LINES = number_lines(RAW)
-LAYOUT = json.loads((HERE / "example_llm_layout.json").read_text())
+LAYOUT = json.loads((HERE / "example_llm_layout.json").read_text(encoding="utf-8"))
 
 
 def run(layout):
@@ -77,8 +77,8 @@ def test_invented_title_is_dropped():
 
 
 @pytest.mark.parametrize("mutate", [
-    lambda l: l["projects"][0]["bullets"].append({"line": "L99", "skills": []}),   # line does not exist
-    lambda l: l["projects"][0]["bullets"].append({"line": "L8", "skills": []}),    # line used twice
+    lambda layout: layout["projects"][0]["bullets"].append({"line": "L99", "skills": []}),   # line does not exist
+    lambda layout: layout["projects"][0]["bullets"].append({"line": "L8", "skills": []}),    # line used twice
 ])
 def test_bad_line_refs_raise_for_retry(mutate):
     bad = copy.deepcopy(LAYOUT)
@@ -129,7 +129,7 @@ def test_llm_path_retries_after_bad_layout(monkeypatch, tmp_path):
                                       "--out", str(tmp_path)])
     assert extract.main() == 0
     assert len(calls) == 2 and "L99" in calls[1][-1]["content"]
-    ResumeProfile.model_validate(json.loads((tmp_path / "resume_profile.json").read_text()))
+    ResumeProfile.model_validate(json.loads((tmp_path / "resume_profile.json").read_text(encoding="utf-8")))
 
 
 # ---------- v0.2 behaviour ----------

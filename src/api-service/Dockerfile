@@ -22,6 +22,7 @@ COPY data/jobs/job.json data/jobs/job.json
 COPY data/processed/jd_requirements.jsonl data/processed/jd_requirements.jsonl
 COPY data/processed/job_embeddings.jsonl data/processed/job_embeddings.jsonl
 COPY data/aliases.json data/aliases.json
+COPY data/demo/sample_resume_profile.json data/demo/sample_resume_profile.json
 
 RUN useradd --system --uid 10001 --home-dir /app app \
     && mkdir -p /app/runtime \

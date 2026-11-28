@@ -178,7 +178,8 @@ def main() -> int:
             gold = {r["line_id"]: int(r["label_human"]) for r in csv.DictReader(f)}
         both = [i for i in fixes if i in gold]
         if both:
-            acc = lambda key: sum((fixes[i][key] if key == "before" else fixes[i]["label_llm"]) == gold[i] for i in both)
+            def acc(key):
+                return sum((fixes[i][key] if key == "before" else fixes[i]["label_llm"]) == gold[i] for i in both)
             pos = [i for i in both if gold[i] == 1]
             print(f"\nTest check against human gold, {len(both)} preferred-section lines ({len(pos)} gold positive):")
             print(f"  v4 labels   : agree {acc('before')}/{len(both)}, recall {sum(fixes[i]['before'] for i in pos)}/{len(pos)}")

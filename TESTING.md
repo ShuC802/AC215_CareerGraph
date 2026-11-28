@@ -1,0 +1,153 @@
+# Testing and continuous integration
+
+CareerGraph is tested at three levels. Every level runs without Google Cloud
+credentials, so the same checks work on a laptop, on a teammate's machine, and
+in GitHub Actions.
+
+| Level | What it proves | Tool | Where |
+|---|---|---|---|
+| Unit | One function or module behaves correctly on its own | pytest | `*/tests/test_*.py` next to each component, `shared/tests/` |
+| Integration | Components work together through their real interfaces (API → retrieval → matcher subprocess → recommender subprocess → saved run files) | pytest + FastAPI `TestClient` | `src/api-service/tests/test_offline_flow.py`, `test_app.py`, `test_rag_handoff.py` |
+| System (end to end) | A user can finish the main task in a real browser against the real containers | Playwright (Chromium) | `tests/e2e/test_user_flow.py` |
+
+Static checks run before the tests: **ruff** for Python (`ruff.toml`) and
+**ESLint** for the frontend (`src/frontend-app/eslint.config.js`).
+
+## Offline demo mode (why the tests need no credentials)
+
+The live app calls Vertex AI for resume extraction, embeddings, and the LLM
+judge. CI has no credentials and should not spend money, so the API has an
+offline demo mode, controlled by `CAREERGRAPH_OFFLINE`:
+
+| Value | Behavior |
+|---|---|
+| `1` / `true` | Always offline |
+| `auto` (Docker Compose default) | Offline when `GCP_PROJECT_ID` is not set |
+| `0` or unset (plain `uvicorn`) | Normal online mode |
+
+In offline mode the app:
+
+- uses the synthetic sample resume profile in `data/demo/` instead of calling the resume extractor, and refuses uploaded files with a clear message (HTTP 422);
+- shortlists jobs with BM25 keyword ranking only (no embedding call);
+- runs the matcher with `--offline`: deterministic rules still decide requirements, and requirements that need the LLM judge are marked *uncertain*, so cards show **Needs review**;
+- reports `"mode": "offline"` from `GET /health`, and the frontend shows a banner explaining this.
+
+Offline results are for demos and tests. They are not a measure of
+recommendation quality, which still needs the online model.
+
+## What the tests cover
+
+| Area | Main tests |
+|---|---|
+| Resume reading and extraction | `src/resume-extractor/tests/test_document_reader.py` (PDF/DOCX, invalid files, page limit), `test_extract.py` (line references, retry rules) |
+| JD parsing | `src/jd-parser/tests/` (clause routing) |
+| Retrieval | `src/api-service/tests/test_offline_retrieval.py` (role filter, ranking, empty pool, empty resume), `test_rag_handoff.py` (pgvector, runs when a database is available) |
+| Matching and recommendations | `src/matcher/tests/` (146 cases incl. profile fixtures), `src/recommender/tests/` |
+| Shared infrastructure | `shared/tests/test_job_store.py` (snapshot import, hash checks, saved parses), `test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
+| API | `src/api-service/tests/test_app.py` (endpoints, validation, progressive results), `test_offline_flow.py` (full sample run end to end, saved-run reuse, upload refusal, mode switch) |
+| Browser | `tests/e2e/test_user_flow.py`: continue is blocked until a resume is chosen; offline banner shown; role and level are required; the sample resume produces job cards with a valid action badge and job link; going back keeps preferences |
+| Pipelines | `src/job-pipeline/tests/`, `cloud/line_classifier_train/test_steps.py`, `src/skill-factor/tests/`, plus compiling both Vertex AI pipeline definitions |
+
+Tests that need PostgreSQL with pgvector are skipped locally unless
+`RETRIEVAL_TEST_DATABASE_URL` is set; CI starts a pgvector service so they run there.
+
+## Coverage
+
+Coverage is measured over the backend packages listed in `.coveragerc`
+(API service, retrieval, matcher, recommender, resume extractor, JD parser,
+`shared/`, `schemas/`). Test files and offline evaluation scripts are excluded.
+The suites run in separate processes and append to one report. CI fails if total
+coverage drops below **50%**.
+
+Current result: **65%** (3,470 statements). Lowest-covered files are batch and
+evaluation scripts (`run_batch.py`, `evaluate_jd_run.py`) and `jd_parser.py`,
+which is being replaced by the classifier-based parser.
+
+## Run locally
+
+All commands run from the repository root. Install `uv` once
+(<https://docs.astral.sh/uv/>). Commands are the same in PowerShell and bash,
+except loops (both versions shown).
+
+**1. Lint**
+
+```sh
+uvx ruff@0.15.2 check .
+cd src/frontend-app; npm ci; npm run lint; cd ../..
+```
+
+**2. Unit + integration tests with coverage**
+
+```sh
+uv sync --locked --project src/api-service --group dev --python 3.12
+```
+
+bash:
+
+```sh
+rm -f .coverage .coverage.*
+for suite in shared/tests src/api-service/tests src/resume-extractor/tests src/jd-parser/tests src/matcher/tests src/recommender/tests; do
+  uv run --no-sync --project src/api-service python -m pytest -q "$suite" --cov --cov-config=.coveragerc --cov-append --cov-report=
+done
+uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=50
+```
+
+PowerShell:
+
+```powershell
+Remove-Item .coverage, .coverage.* -ErrorAction SilentlyContinue
+foreach ($suite in "shared/tests","src/api-service/tests","src/resume-extractor/tests","src/jd-parser/tests","src/matcher/tests","src/recommender/tests") {
+  uv run --no-sync --project src/api-service python -m pytest -q $suite --cov --cov-config=.coveragerc --cov-append --cov-report=
+}
+uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=50
+```
+
+Add `coverage html --rcfile=.coveragerc` to get a browsable report in `htmlcov/`.
+
+The pipeline suites use their own environments:
+
+```sh
+uv sync --locked --project src/job-pipeline --extra test --extra compile --python 3.12
+uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests
+uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py
+uv sync --locked --project src/skill-factor --group dev --python 3.12
+uv run --no-sync --project src/skill-factor python -m pytest -q src/skill-factor/tests
+```
+
+**3. Browser system tests**
+
+Start the app in offline mode (Docker Desktop running), then run Playwright:
+
+```sh
+docker compose up -d --build --wait
+uv sync --locked --project tests/e2e
+uv run --no-sync --project tests/e2e playwright install chromium
+uv run --no-sync --project tests/e2e python -m pytest -q tests/e2e
+docker compose down
+```
+
+If your `.env` sets `GCP_PROJECT_ID`, Compose starts in online mode; set
+`CAREERGRAPH_OFFLINE=1` first (`$env:CAREERGRAPH_OFFLINE="1"` in PowerShell,
+`export CAREERGRAPH_OFFLINE=1` in bash). To test against the dev servers instead
+of Docker, set `CAREERGRAPH_URL=http://127.0.0.1:5173`. A failing test saves a
+screenshot to `e2e-artifacts/`.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to
+`main`, `integrated`, `rag`, `milestone2`–`milestone4`, and `ms4-*` branches,
+on pull requests into those branches, and manually. It has three parallel jobs:
+
+1. **Lint**: ruff, then `npm ci` and ESLint.
+2. **Unit + integration tests**: starts pgvector, installs locked dependencies,
+   runs every suite (one failing suite does not hide the others), writes the
+   coverage table to the run summary, uploads `coverage.xml` and `htmlcov/` as
+   the `coverage-report` artifact, and fails below 50%. It also compiles both
+   Vertex AI pipeline definitions.
+3. **Docker build + browser system test**: builds all images, starts the app
+   with `CAREERGRAPH_OFFLINE=1`, checks the frontend and `/api/health`, runs the
+   Playwright tests against `http://127.0.0.1:8080`, and uploads screenshots if
+   a browser test fails.
+
+CI uses no GitHub secrets or GCP credentials, does not call models, and does not
+deploy. Live model quality is checked manually with credentials.

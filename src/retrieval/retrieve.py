@@ -183,8 +183,13 @@ def bm25(query: str, documents: list[str]) -> list[float]:
 
 def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX,
               jobs_path: Path | None = None, jds_path: Path | None = None,
-              database_url: str | None = None) -> dict:
-    """Return candidate IDs and trace. Each selected role gets its own 30%/20 cap."""
+              database_url: str | None = None, offline: bool = False) -> dict:
+    """Return candidate IDs and trace. Each selected role gets its own 30%/20 cap.
+
+    offline=True ranks each role's pool with BM25 alone (no embedding call), for the
+    credential-free demo mode and tests; the per-role caps are the same."""
+    if offline:
+        return _shortlist_offline(resume, preferences, jobs_path=jobs_path, jds_path=jds_path)
     project = project_id()
     jobs, jds = load_catalog(jobs_path, jds_path) if jobs_path or jds_path else load_catalog()
     index = load_index(index_path)
@@ -233,6 +238,34 @@ def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX,
         # Add original-JD context after ranking; reuse this request's one query embedding.
         result["context"] = chunk_store.retrieve(database_url, jobs, selected, vector)
     return result
+
+
+def _shortlist_offline(resume: dict, preferences: dict, *, jobs_path: Path | None = None,
+                       jds_path: Path | None = None) -> dict:
+    jobs, jds = load_catalog(jobs_path, jds_path) if jobs_path or jds_path else load_catalog()
+    chosen = [job for job in jobs if job["role_family"] in preferences["role_families"]
+              and job["level"] in preferences["levels"]]
+    if not chosen:
+        return {"job_ids": [], "pool_count": 0, "groups": [], "embedding": None, "mode": "offline-bm25"}
+    query = resume_text(resume)
+    if not query.strip():
+        raise ValueError("Resume profile has no evidence text to rank jobs with")
+    groups, selected = [], []
+    for role in preferences["role_families"]:
+        pool = [job for job in chosen if job["role_family"] == role]
+        if not pool:
+            continue
+        k = min(20, max(1, math.ceil(len(pool) * .30)))
+        scores = bm25(query, [job_text(job, jds[job["job_id"]]) for job in pool])
+        ranked = sorted(({"job_id": job["job_id"], "bm25_score": round(score, 6)}
+                         for job, score in zip(pool, scores)),
+                        key=lambda row: (-row["bm25_score"], row["job_id"]))
+        winners = [{**row, "bm25_rank": rank} for rank, row in enumerate(ranked[:k], 1)]
+        selected.extend(row["job_id"] for row in winners)
+        groups.append({"role_family": role, "pool_count": len(pool), "rerank_count": len(pool),
+                       "candidate_count": k, "candidates": winners})
+    return {"job_ids": selected, "pool_count": len(chosen), "groups": groups,
+            "embedding": None, "mode": "offline-bm25"}
 
 
 def prepare_rag() -> dict:

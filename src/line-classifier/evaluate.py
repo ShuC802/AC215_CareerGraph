@@ -167,7 +167,7 @@ def main() -> int:
     (args.out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     hdr = ("| System | Lines | Precision | Recall | F1 (95% CI by job) | F1 gain vs baseline (95% CI) | "
            "Kept but not a requirement | Missed requirements | Avg precision, threshold-free (95% CI) |")
-    md = [f"# Line classifier evaluation", "",
+    md = ["# Line classifier evaluation", "",
           f"Gold: {len(gold)} lines from {report['gold_jobs']} test jobs, {report['gold_positive']} positive "
           f"(Claude-drafted, reviewed and corrected by a team member; {changed} lines differ from the first draft "
           f"after review and the lenient v2 rule).", "", hdr, "|---|---|---|---|---|---|---|---|---|"]

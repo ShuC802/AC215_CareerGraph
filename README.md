@@ -19,6 +19,24 @@ fixed snapshot of 239 early-career DA, DS, MLE, and DE jobs. The demo shows
 retrieved candidates while detailed matching runs, then displays up to eight
 evidence-linked recommendations.
 
+## Quick start: one command, no setup (Milestone 4)
+
+With Docker Desktop running, from the repository root:
+
+```sh
+docker compose up -d --build
+```
+
+Open **http://127.0.0.1:8080** (API health: http://127.0.0.1:8080/api/health).
+With no Google Cloud project configured, the app starts in **offline demo
+mode**: it uses the synthetic sample resume, ranks jobs by keywords, and marks
+requirements that need the LLM judge as *Needs review*. A banner in the app says
+so. To read your own resume with the live models, follow
+[Run with live models](#run-the-original-job-only-demo-with-docker-compose) below.
+Stop with `docker compose down`.
+
+Testing, coverage, and CI are documented in [TESTING.md](TESTING.md).
+
 ## Milestone 3 deliverables
 
 Compared with Milestone 2's local Docker Compose demo and fixed 239-job
@@ -273,38 +291,10 @@ Milestone 2 screenshots and evidence from a completed request are in the
 
 ## Continuous integration
 
-[GitHub Actions](.github/workflows/ci.yml) runs on pull requests targeting
-`main`, `integrated`, `rag`, `milestone2`, or `milestone3`, pushes to those branches, and manual runs. It checks
-the eight offline test suites with Python 3.12 and locked dependencies, compiles
-both Vertex AI pipeline definitions, and
-independently builds the Docker images and checks the frontend and API proxy.
-Any failing test fails CI; every suite still runs so its result is visible.
-
-CI does not require GitHub secrets or GCP credentials. It uses a placeholder
-project ID for container startup and does not submit resumes or invoke models.
-Live model access and recommendation quality still need a separate manual test.
-There is no deployment or image publishing step.
-
-Both jobs use standard Linux runners, cancel superseded runs, and have time
-limits. No artifacts or dependency caches are uploaded. Private-repository
-runs use the repository owner's included GitHub Actions allowance; overage
-depends on that account's billing settings.
-
-To run the same offline tests locally from the repository root with `uv`:
-
-```sh
-uv sync --locked --project src/api-service --group dev --python 3.12
-uv sync --locked --project src/job-pipeline --extra test --extra compile --python 3.12
-uv sync --locked --project src/skill-factor --group dev --python 3.12
-test_status=0
-uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests || test_status=1
-uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py || test_status=1
-uv run --no-sync --project src/skill-factor python -m pytest -q src/skill-factor/tests || test_status=1
-for suite in api-service resume-extractor jd-parser matcher recommender; do
-  uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
-done
-(exit "$test_status")
-```
-
-Keep the suites in separate Python processes because some components reuse
-module names. `job-pipeline` and `skill-factor` have their own environments.
+[GitHub Actions](.github/workflows/ci.yml) runs three jobs on every push and
+pull request to the main and milestone branches: lint (ruff + ESLint), unit and
+integration tests with a 50% backend coverage gate (currently 65%), and a Docker
+build followed by Playwright browser tests against the running containers in
+offline mode. No secrets or GCP credentials are used. See
+[TESTING.md](TESTING.md) for what each test covers and how to run everything
+locally.

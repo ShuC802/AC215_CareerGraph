@@ -131,12 +131,15 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
                 if st == "supported":
                     parts.append(f"{name} ✓ ({', '.join(ids[:2])})")
                 elif st == "partial" and r["evidence_type"] == "listed_only":
-                    kinds.add("reframe"); parts.append(f"{name} is only in your skills list → add a bullet that uses it")
+                    kinds.add("reframe")
+                    parts.append(f"{name} is only in your skills list → add a bullet that uses it")
                 elif st == "partial":
-                    kinds.add("reframe"); parts.append(f"{name} is used in {quoted(ids)} → the job asks for depth: "
-                                                      f"add scale or results to a work bullet")
+                    kinds.add("reframe")
+                    parts.append(f"{name} is used in {quoted(ids)} → the job asks for depth: "
+                                 f"add scale or results to a work bullet")
                 elif st == "insufficient":
-                    kinds.add("build"); parts.append(f"{name}: missing")
+                    kinds.add("build")
+                    parts.append(f"{name}: missing")
                 cites += [rid] + ids
             else:
                 if r["reason"] == NO_JUDGMENT:                      # counted once below, never quoted
@@ -145,11 +148,14 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
                 if st == "supported":
                     continue
                 if st == "partial":
-                    kinds.add("reframe"); parts.append(f"partly shown in {quoted(ids)}: {r['reason']}")
+                    kinds.add("reframe")
+                    parts.append(f"partly shown in {quoted(ids)}: {r['reason']}")
                 elif st == "insufficient":
-                    kinds.add("build"); parts.append(f"not shown: {r['reason']}")
+                    kinds.add("build")
+                    parts.append(f"not shown: {r['reason']}")
                 elif st == "uncertain" and not soft:
-                    kinds.add("review"); parts.append(f"unclear from your resume: {r['reason']}")
+                    kinds.add("review")
+                    parts.append(f"unclear from your resume: {r['reason']}")
                 elif st == "uncertain":
                     kinds.add("soft")
                 cites += [rid] + ids
