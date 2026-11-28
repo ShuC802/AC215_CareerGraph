@@ -25,7 +25,9 @@ from .storage import ObjectStore
 
 
 REGISTRY_URL = "https://raw.githubusercontent.com/jasperrrliu-ui/job-search/main/config/companies.json"
-SUPPORTED = {"greenhouse", "ashby", "lever", "smartrecruiters"}
+SUPPORTED = {"greenhouse", "ashby", "lever", "smartrecruiters", "workday"}
+# Providers fetched one posting per request (no complete board endpoint).
+PER_POSTING = {"smartrecruiters", "workday"}
 MIN_CHARS = 300
 MIN_WORDS = 50
 MAX_CACHE_AGE_DAYS = 7
@@ -89,6 +91,17 @@ def source_text(provider: str, posting: dict) -> tuple[str, list[str]]:
                 parts.append(plain(value))
                 fields.append(field if posting.get(field) else fallback)
         return "\n\n".join(filter(None, parts)), fields
+    if provider == "workday":
+        info = posting.get("jobPostingInfo") or {}
+        parts, fields = [], []
+        if info.get("timeType"):
+            parts.append(f"Employment type: {plain(info['timeType'])}")
+            fields.append("jobPostingInfo.timeType")
+        body = plain(info.get("jobDescription"))
+        if body:
+            parts.append(body)
+            fields.append("jobPostingInfo.jobDescription")
+        return "\n".join(parts), fields
     if provider == "smartrecruiters":
         sections = (posting.get("jobAd") or {}).get("sections") or {}
         parts = []
@@ -116,8 +129,40 @@ def _get_json(url: str):
             time.sleep(1.5 * (attempt + 1))
 
 
-def fetch_board(provider: str, token: str, wanted: set[str]) -> dict[str, dict]:
-    """Fetch one board, or one detail endpoint per SmartRecruiters posting."""
+def posting_key(job: dict) -> str | None:
+    """The ID the provider's API answers to: Workday detail pages are addressed by
+    listing path; every other provider by its posting/requisition ID."""
+    if job["source"]["ats"] == "workday":
+        return job["source"].get("source_listing_id")
+    return job["source"]["source_job_id"]
+
+
+WORKDAY_HOST = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.myworkdayjobs\.com")
+WORKDAY_NAME = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def workday_detail_url(source: dict, listing_path: str) -> str:
+    """Official Workday CXS detail endpoint; refuses registry values that are not plain names."""
+    host, tenant, site = (str(source.get(key) or "") for key in ("host", "tenant", "site"))
+    if not WORKDAY_HOST.fullmatch(host) or not WORKDAY_NAME.fullmatch(tenant) or not WORKDAY_NAME.fullmatch(site):
+        raise ValueError("Workday registry source needs a myworkdayjobs.com host, tenant and site")
+    if not listing_path.startswith("/") or ".." in listing_path:
+        raise ValueError("Workday listing path must be an absolute posting path")
+    return f"https://{host}/wday/cxs/{tenant}/{site}{quote(listing_path, safe='/')}"
+
+
+def fetch_board(provider: str, token: str, wanted: set[str], source: dict | None = None) -> dict[str, dict]:
+    """Fetch one board, or one detail endpoint per SmartRecruiters or Workday posting."""
+    if provider == "workday":
+        if len(wanted) != 1 or source is None:
+            raise ValueError("Workday detail fetch needs one listing path and its registry source")
+        path = next(iter(wanted))
+        try:
+            return {path: _get_json(workday_detail_url(source, path))}
+        except HTTPError as error:
+            if error.code in {404, 410}:
+                return {}  # the posting is no longer published
+            raise
     encoded = quote(unquote(str(token)), safe="")
     if provider == "greenhouse":
         payload = _get_json(f"https://boards-api.greenhouse.io/v1/boards/{encoded}/jobs?content=true")
@@ -203,6 +248,7 @@ def refresh_source_jds(
     checked: list[dict] = []
     unresolved: list[dict] = []
     groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    group_sources: dict[tuple[str, str], dict] = {}
     fetched_counts: Counter[str] = Counter()
     unresolved_counts: Counter[str] = Counter()
     reused_count = 0
@@ -231,17 +277,25 @@ def refresh_source_jds(
         if source.get("provider") != provider or not source.get("token"):
             fail(job, "missing_registry_source")
             continue
+        if provider == "workday" and not posting_key(job):
+            fail(job, "missing_listing_path")
+            continue
         groups[(provider, str(source["token"]))].append(job)
+        group_sources[(provider, str(source["token"]))] = source
 
     fetcher = fetcher or fetch_board
     tasks = {}
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         for (provider, token), group in groups.items():
-            if provider == "smartrecruiters":
+            if provider == "workday":
+                source = group_sources[(provider, token)]
                 for job in group:
-                    tasks[pool.submit(fetcher, provider, token, {job["source"]["source_job_id"]})] = (provider, [job])
+                    tasks[pool.submit(fetcher, provider, token, {posting_key(job)}, source=source)] = (provider, [job])
+            elif provider in PER_POSTING:
+                for job in group:
+                    tasks[pool.submit(fetcher, provider, token, {posting_key(job)})] = (provider, [job])
             else:
-                wanted = {job["source"]["source_job_id"] for job in group}
+                wanted = {posting_key(job) for job in group}
                 tasks[pool.submit(fetcher, provider, token, wanted)] = (provider, group)
         for future in as_completed(tasks):
             provider, group = tasks[future]
@@ -252,7 +306,7 @@ def refresh_source_jds(
                     fail(job, "source_request_failed", f"{type(error).__name__}: {str(error)[:180]}")
                 continue
             for job in group:
-                posting = postings.get(job["source"]["source_job_id"])
+                posting = postings.get(posting_key(job))
                 if posting is None:
                     fail(job, "posting_not_current")
                     continue

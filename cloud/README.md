@@ -28,7 +28,7 @@ The Tracker's current GitHub workflow contains an afternoon GCS export path;
 the manual export has been observed in GCS, but scheduled export success has
 not been verified here. A CareerGraph scheduler is **not** deployed by this
 code change. GCS stores objects; Vertex containers produce the screening and
-queue objects. The four supported ATS sources are refreshed directly by the
+queue objects. The five supported ATS sources are refreshed directly by the
 preprocessing step; unresolved providers and request failures remain in a
 separate queue.
 
@@ -55,10 +55,14 @@ All paths below are under `gs://ms3_data_ingestion/careergraph/`:
 `refresh-source-jds` uses the same field-joining approach tested locally on the
 Tracker export: Greenhouse `content`, Ashby description HTML/plain, Lever
 `descriptionPlain + lists + additionalPlain + salaryDescriptionPlain`, and
-SmartRecruiters job-ad sections. It accepts text only when it has at least 300
-non-whitespace characters and 50 words. This is **source-field collection**, not
-proof that every company page is complete. Workday, Oracle HCM, HTML-only and
-other unsupported ATS jobs remain unresolved and do not enter the parser queue.
+SmartRecruiters job-ad sections, and the Workday CXS detail endpoint
+(`timeType` + `jobDescription`, one request per listing path). Workday text is
+fetched here rather than taken from the Tracker export because the Tracker
+flattens each JD onto one line, which the line classifier cannot use. It accepts
+text only when it has at least 300 non-whitespace characters and 50 words. This is
+**source-field collection**, not proof that every company page is complete.
+Oracle HCM, iCIMS, HTML-only and other unsupported ATS jobs remain unresolved and
+do not enter the parser queue.
 `refetch_requests.jsonl` records those cases, not repaired JDs.
 
 Only target OPEN jobs are refreshed; on the manual 36,362-row export, the
