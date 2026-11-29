@@ -15,6 +15,7 @@ from .launch import launch
 from .parsing import audit_run, parse_run, parse_legacy_run
 from .parse_contract import ALIASES, ParseConfig
 from .publish import publish
+from .release import publish_parsed
 from .preprocessing import check_jds, finalize_preprocessing, screen_titles
 from .source_enrichment import refresh_source_jds
 from .storage import ObjectStore
@@ -61,6 +62,13 @@ def main() -> None:
             parsing = stage
         if name == "index":
             stage.add_argument("--project", help="GCP project for Vertex embeddings")
+    release_cli = commands.add_parser("publish-parsed",
+        help="Publish an app release (jobs, JDRequirements, embeddings) from a union/ms2 parsing run")
+    release_cli.add_argument("--parse-run-id", help="Use the latest finished execution of this parsing run")
+    release_cli.add_argument("--summary-key", help="Exact parsing summary.json key (overrides --parse-run-id)")
+    release_cli.add_argument("--project", help="GCP project for Vertex embeddings")
+    release_cli.add_argument("--allow-degraded", action="store_true")
+    release_cli.add_argument("--no-pointer", action="store_true", help="Write the release but do not move live/current.json")
     for command in [parsing, launch_cli]:
         command.add_argument("--classifier-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_URL", ""))
         command.add_argument("--backup-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_BACKUP_URL") or None)
@@ -118,6 +126,12 @@ def main() -> None:
         result = audit_run(store, args.run_id, args.model)
     elif args.command == "index":
         result = index_run(store, args.run_id, project=args.project)
+    elif args.command == "publish-parsed":
+        if not (args.parse_run_id or args.summary_key):
+            cli.error("publish-parsed needs --parse-run-id or --summary-key")
+        result = publish_parsed(store, parse_run_id=args.parse_run_id, summary_key=args.summary_key,
+                                project=args.project, allow_degraded=args.allow_degraded,
+                                move_pointer=not args.no_pointer)
     else:
         result = publish(store, args.run_id)
     print(json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2))
