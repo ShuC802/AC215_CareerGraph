@@ -8,7 +8,7 @@ preprocessing stages. It does not invoke classifiers/LLMs or the D adapter.
 $env:PYTHONPATH = "$PWD/src/job-pipeline"
 uv run --no-sync --project src/job-pipeline python -m careergraph_jobs `
   --store gs://ms3_data_ingestion/careergraph history `
-  --from-date 2026-11-06 --through-date latest --prepare-current
+  --from-date 2026-11-06 --through-date latest --use-current-pool
 ```
 
 `latest` means the latest archived **daily** export, excluding manual exports.
@@ -16,6 +16,11 @@ An explicit end date can be used for a fixed run. Each execution writes a new
 history package and updates `history/current.json` after it finishes. To refresh
 the package for the December demo, rerun this command after that day's export.
 The existing Tracker continues archiving daily exports in the meantime.
+
+`--use-current-pool` attaches the accepted `prepared/current.json` queue from
+the daily preprocessing run. Use `--prepare-current` instead when a new
+official refresh is needed; it executes the existing six stages. These are
+explicit alternatives, so importing history does not repeat completed ATS checks.
 
 ## Outputs
 
@@ -28,7 +33,7 @@ The existing Tracker continues archiving daily exports in the meantime.
   are retained; importing a job does not invent a first-seen date.
 - `versions.jsonl`: one body per `(job_id, content_hash)`, with first/last dates.
 - `days.json`: daily counts and references/checksums of the input exports.
-- `current_pool.jsonl`, with `--prepare-current`: the queue produced by current
+- `current_pool.jsonl`, with either pool flag: the queue produced by current
   `validate-export → ingest → screen-titles → refresh-source-jds → check-jds →
   preprocess-finalize`. Its run, check time and quality result are in the manifest.
 

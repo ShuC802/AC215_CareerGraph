@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from careergraph_jobs import history  # noqa: E402
 from careergraph_jobs.contract import sha256  # noqa: E402
@@ -58,3 +60,17 @@ def test_current_pool_uses_existing_preprocessing_stages(tmp_path, monkeypatch):
     assert calls == ["validate_export", "ingest", "screen_titles", "refresh_source_jds", "check_jds", "finalize_preprocessing"]
     assert read_jsonl(store.read_bytes(result["current_pool"]["pool_key"]))[0]["description_text"] == "Official current JD"
     assert store.read_json("history/current.json")["manifest_key"] == result["manifest_key"]
+
+
+def test_attach_current_pool_reuses_the_daily_preprocessing_result(tmp_path, monkeypatch):
+    store = ObjectStore(str(tmp_path))
+    export(store, "2026-11-06", "Original Tracker JD")
+    store.write_json("prepared/current.json", {"run_id": "daily", "tracker_run_id": "tracker-2026-11-06",
+        "summary_key": "runs/daily/summary.json"})
+    store.write_json("runs/daily/summary.json", {"parse_queue_key": "runs/daily/parse_queue.jsonl",
+        "as_of": "2026-11-06T23:00:00+00:00", "quality": {"status": "healthy"}})
+    store.write_bytes("runs/daily/parse_queue.jsonl", jsonl([{"job_id": "ready", "description_text": "Official JD"}]))
+    monkeypatch.setattr(history, "refresh_source_jds", lambda *args: pytest.fail("Existing pool must not be fetched again"))
+    result = history.import_history(store, "2026-11-06", "2026-11-06", history_id="test", use_current_pool=True)
+    assert result["current_pool"]["run_id"] == "daily"
+    assert read_jsonl(store.read_bytes(result["current_pool"]["pool_key"]))[0]["description_text"] == "Official JD"

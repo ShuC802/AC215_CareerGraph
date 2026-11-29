@@ -28,7 +28,9 @@ def main() -> None:
     history.add_argument("--from-date", required=True)
     history.add_argument("--through-date", default="latest")
     history.add_argument("--history-id")
-    history.add_argument("--prepare-current", action="store_true")
+    pool = history.add_mutually_exclusive_group()
+    pool.add_argument("--prepare-current", action="store_true")
+    pool.add_argument("--use-current-pool", action="store_true", help="Attach the already accepted prepared/current queue")
     export = commands.add_parser("export-tracker")
     export.add_argument("--db", type=Path, required=True)
     export.add_argument("--tracker-run", required=True)
@@ -78,7 +80,7 @@ def main() -> None:
     store = ObjectStore(args.store)
     if args.command == "history":
         result = import_history(store, args.from_date, args.through_date,
-                                history_id=args.history_id, prepare_current=args.prepare_current)
+            history_id=args.history_id, prepare_current=args.prepare_current, use_current_pool=args.use_current_pool)
     elif args.command == "export-tracker":
         result = export_tracker(store, args.db, args.tracker_run, args.poll_started_at)
     elif args.command == "ingest":

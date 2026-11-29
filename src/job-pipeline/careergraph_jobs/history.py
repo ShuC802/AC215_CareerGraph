@@ -13,7 +13,7 @@ from .source_enrichment import refresh_source_jds
 
 
 def import_history(store, from_date: str, through_date: str, *, history_id: str | None = None,
-                   prepare_current: bool = False) -> dict:
+                   prepare_current: bool = False, use_current_pool: bool = False) -> dict:
     """Historical rows remain observations; only the current preprocessing queue is recommendable."""
     if through_date == "latest":
         through_date = max(match.group(1) for key in store.list_keys("exports")
@@ -74,15 +74,20 @@ def import_history(store, from_date: str, through_date: str, *, history_id: str 
         "observation_count": sum(row["observation_count"] for row in days),
         "catalog_key": catalog_key, "versions_key": versions_key, "days_key": f"{root}/days.json",
         "history_semantics": "Tracker export observations with original poll status; not reconstructed ATS lifecycle"}
-    if prepare_current:
-        run_id = "history_current_" + history_id
-        tracker_run = "tracker-" + through_date
-        validate_export(store, tracker_run, run_id)
-        ingest(store, tracker_run, run_id)
-        screen_titles(store, run_id)
-        refresh_source_jds(store, run_id)
-        check_jds(store, run_id)
-        summary = finalize_preprocessing(store, run_id)
+    if prepare_current or use_current_pool:
+        if use_current_pool:
+            pointer = store.read_json("prepared/current.json")
+            run_id, tracker_run = pointer["run_id"], pointer["tracker_run_id"]
+            summary = store.read_json(pointer["summary_key"])
+        else:
+            run_id = "history_current_" + history_id
+            tracker_run = "tracker-" + through_date
+            validate_export(store, tracker_run, run_id)
+            ingest(store, tracker_run, run_id)
+            screen_titles(store, run_id)
+            refresh_source_jds(store, run_id)
+            check_jds(store, run_id)
+            summary = finalize_preprocessing(store, run_id)
         queue = read_jsonl(store.read_bytes(summary["parse_queue_key"]))
         pool_key = f"{root}/current_pool.jsonl"
         store.write_bytes(pool_key, jsonl(queue))
