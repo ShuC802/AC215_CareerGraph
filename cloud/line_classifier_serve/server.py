@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -26,7 +27,29 @@ def load_model(model_dir: Path):
     return LineClassifier(model_dir, device="cpu")
 
 
-def make_handler(model):
+def model_version(model_dir: Path, code_paths: list[Path] | None = None) -> str:
+    """Fingerprint the exported artifacts and the code that produces scores."""
+    root = Path(__file__).resolve().parents[2]
+    if code_paths is None:
+        code_paths = [Path(__file__), root / "src/line-classifier/classify.py",
+                      root / "src/line-classifier/train_transformer.py",
+                      root / "src/jd-parser/clause_router.py"]
+    files = [("model/" + p.relative_to(model_dir).as_posix(), p)
+             for p in model_dir.rglob("*") if p.is_file()]
+    if not files:
+        raise FileNotFoundError("Cannot version an empty model directory")
+    files.extend(("code/" + str(i) + "/" + p.name, p) for i, p in enumerate(code_paths))
+    digest = hashlib.sha256()
+    for name, path in sorted(files):
+        content = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                content.update(chunk)
+        digest.update(name.encode() + b"\0" + content.digest())
+    return "careergraph-line-classifier-v2-sha256-" + digest.hexdigest()
+
+
+def make_handler(model, version: str):
     class Handler(BaseHTTPRequestHandler):
         def respond(self, status: int, body: dict) -> None:
             payload = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
@@ -39,6 +62,8 @@ def make_handler(model):
         def do_GET(self) -> None:
             if self.path == "/health":
                 self.respond(200, {"status": "ok"})
+            elif self.path == "/metadata":
+                self.respond(200, {"model": version})
             else:
                 self.respond(404, {"error": "not_found"})
 
@@ -78,7 +103,7 @@ def make_handler(model):
                 return
             elapsed_ms = round((time.monotonic() - start) * 1000)
             LOGGER.info("prediction_complete lines=%d duration_ms=%d", len(lines), elapsed_ms)
-            self.respond(200, {"model": "careergraph-line-classifier-v1", "lines": lines})
+            self.respond(200, {"model": version, "lines": lines})
 
         def log_message(self, format: str, *args) -> None:
             LOGGER.info("http %s", format % args)
@@ -89,9 +114,10 @@ def make_handler(model):
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     model = load_model(MODEL_DIR)
+    version = model_version(MODEL_DIR)
     port = int(os.environ.get("PORT", "8080"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(model))
-    LOGGER.info("model_loaded port=%d", port)
+    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(model, version))
+    LOGGER.info("model_loaded port=%d model=%s", port, version)
     server.serve_forever()
 
 

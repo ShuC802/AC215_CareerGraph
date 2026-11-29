@@ -6,6 +6,20 @@ validation-selected `keep` decision. It uses the **completed five-epoch** Vertex
 model, never the one-epoch smoke model. The exported `encoder/` and `head.pt`
 load without another Hugging Face download or training run.
 
+## MS4 version contract
+
+`GET /metadata` returns the same `model` identifier as `POST /predict`:
+`careergraph-line-classifier-v2-sha256-<64 hex characters>`. At startup the
+server hashes all exported model artifacts and the serving, splitting and
+scoring code. This replaces the historical fixed
+`careergraph-line-classifier-v1` label. `/health` remains `{"status":"ok"}`.
+
+The [standalone classifier client](../../src/job-pipeline/CLASSIFIER.md) reads
+metadata before cache lookup and validates that prediction uses that same
+version. It stores all source lines and scores; selection still happens later
+at threshold 0.01 plus narrow rescue. The native `keep` flag is retained only
+as model metadata. This change does not retrain the model.
+
 ## Source model and image
 
 The source is Vertex CustomJob `4745518925947600896`, W&B run

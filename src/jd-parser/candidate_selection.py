@@ -132,11 +132,8 @@ class Selection:
         return asdict(self)
 
 
-def select_lines(description: str, predictions: dict, *, threshold: float = DEFAULT_THRESHOLD,
-                 vocabulary: SkillVocabulary | None = None) -> Selection:
-    if isinstance(threshold, bool) or not math.isfinite(threshold) or not 0 <= threshold <= 1:
-        raise ValueError("threshold must be finite and between 0 and 1")
-    vocabulary = vocabulary or SkillVocabulary()
+def validate_predictions(description: str, predictions: dict) -> dict[int, float]:
+    """Validate full source coverage without applying any selection policy."""
     expected = {i: _BULLET.sub("", raw.strip()).strip()
                 for i, raw in enumerate(description.splitlines(), 1)
                 if _BULLET.sub("", raw.strip()).strip()}
@@ -144,6 +141,8 @@ def select_lines(description: str, predictions: dict, *, threshold: float = DEFA
         raise ValueError("Expected the classifier response with a lines array")
     scored = {}
     for row in predictions["lines"]:
+        if not isinstance(row, dict):
+            raise ValueError("Classifier lines must be objects")
         n = row.get("line_no")
         if type(n) is not int or n in scored or n not in expected or row.get("text") != expected[n]:
             raise ValueError("Duplicate, unknown or mismatched classifier source line")
@@ -153,6 +152,17 @@ def select_lines(description: str, predictions: dict, *, threshold: float = DEFA
         scored[n] = float(score)
     if set(scored) != set(expected):
         raise ValueError("Classifier response does not cover every nonempty source line")
+    return scored
+
+
+def select_lines(description: str, predictions: dict, *, threshold: float = DEFAULT_THRESHOLD,
+                 vocabulary: SkillVocabulary | None = None) -> Selection:
+    if isinstance(threshold, bool) or not math.isfinite(threshold) or not 0 <= threshold <= 1:
+        raise ValueError("threshold must be finite and between 0 and 1")
+    vocabulary = vocabulary or SkillVocabulary()
+    scored = validate_predictions(description, predictions)
+    expected = {i: _BULLET.sub("", raw.strip()).strip()
+                for i, raw in enumerate(description.splitlines(), 1) if i in scored}
     heading = kind = ""
     lines = []
     for n, raw in enumerate(description.splitlines(), 1):

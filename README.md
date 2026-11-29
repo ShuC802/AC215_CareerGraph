@@ -6,6 +6,11 @@ It consumes saved classifier scores, applies additive rescue to low-score
 lines, and separates candidate requirements, job conditions and technical
 context. This local entry point is not connected to the daily cloud pipeline.
 
+The [MS4 classifier client](src/job-pipeline/CLASSIFIER.md) can call Model3
+directly, validate every source line, and cache scores in GCS by JD hash and
+the endpoint's content-derived model version. It is a standalone component;
+the daily preprocessing queue is not yet connected to it.
+
 For the MS3 serverless Tracker-to-CareerGraph pipeline, see
 [cloud/README.md](cloud/README.md). The Docker Compose instructions below
 continue to run the fixed 239-job development baseline.
