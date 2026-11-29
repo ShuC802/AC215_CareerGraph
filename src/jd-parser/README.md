@@ -1,97 +1,11 @@
 # JD parser
 
-## MS4 local classifier-first logic
-
-`parse_classified.py` is a separate, opt-in local entry point. It consumes an
-original job and that job's saved classifier `/predict` response. It does not
-submit Vertex jobs, change Cloud Run, refresh the daily queue, update SQLite or
-pgvector, or publish a release. The original `parse_jobs.py` path and existing
-MS2 contracts remain available to their current consumers.
-
-The local flow is:
-
-1. Verify that every nonempty original line has exactly one matching prediction
-   with a finite score in `[0, 1]`. Stale text, duplicate/missing line numbers
-   and invalid scores fail before extraction.
-2. Admit body lines with `score >= 0.01`, independently of the endpoint's old
-   `keep`. Keep heading context even when its own score is low. There is no
-   section-average deletion rule and no second legacy section veto.
-3. Only for discarded body lines, try narrow Python rescue: alias-backed named
-   technology lists, concrete degree-plus-years clauses, and explicit applicant
-   conditions (authorization, citizenship, GPA, enrollment, graduation dates,
-   onsite days, location, start date and employment duration). Generic soft
-   skills, duties, benefits and vague policy wording do not trigger rescue.
-   A benefit word veto makes mixed benefit/eligibility prose conservative:
-   rescue is not guaranteed for every phrasing.
-4. Preserve neighboring degree alternatives and their `OR` connectors as one
-   exact source span. A standalone `OR` never becomes a requirement.
-5. Structure admitted candidates. Exact known skill expressions and plain
-   degree/year alternatives use Python. Other candidates go to the existing
-   LLM client for extraction; the old router cannot silently reject them based
-   on `responsibility`/`discard` headings. The LLM may return no parts when an
-   admitted line contains only irrelevant text, rather than inventing a field.
-
-The new output has three arrays:
-
-| Array | Meaning |
-| --- | --- |
-| `candidate_requirements` | Explicit skills, education, experience and concrete applicant capabilities. Priority is `required`, `preferred` or `unspecified`. |
-| `job_conditions` | Authorization, location/onsite, dates, duration, enrollment, GPA and other applicant conditions. Raw condition values are retained; unnormalized prose stays `needs_review`. |
-| `technical_context` | Team tools/stack information. Its priority is always `unspecified`; it cannot directly become a mandatory candidate gap. |
-
-All records retain source quotes, original line numbers, heading and parser
-method. Skill groups are AND across groups and OR within each group. Degree
-paths are OR, with degree AND years inside each path. Complex/partial paths
-stay `needs_review`. Exact quotations, skill names and qualification values are
-checked against source text; unknown/missing/repeated LLM candidate IDs fail.
-An empty extraction is recorded in `reviewed_without_extraction`.
-Invalid LLM JSON/schema/evidence receives up to two format-repair requests.
-Each batch is appended only after the complete response validates, and a third
-invalid response fails without writing an output file. Network retries remain
-the shared client's existing behavior.
-
-The selection trace retains every original exported line, score, decision and
-reason, plus source/alias hashes and version metadata. It is separate from the
-three extraction arrays. No model weights, training labels, W&B runs or model
-service settings are changed. The JSON is an MS4 review contract, not yet wired
-to the MS2 matcher/API or the daily pipeline.
-
-Example with a saved classifier response for the exact chosen job:
-
-```sh
-python src/jd-parser/parse_classified.py \
-  --input data/jobs/job.json --job-id 'src:1787486aa4792c7cab27' \
-  --predictions out/stripe-predict.json --output out/stripe-ms4.json \
-  --model openai/gpt-oss-120b-maas
-```
-
-For selection/rescue only, add `--selection-only`; no LLM credentials are then
-needed. Full extraction uses the shared `.env`/ADC setup below. Output paths
-must be new; earlier review files are never overwritten.
-
-### Fixed offline benchmark
-
-`tests/fixtures/model3_test_scores.json` stores previously observed deployed
-Model 3 scores and native `keep` decisions for the original 36 human-reviewed
-test jobs. It contains no new model weights or relabeling; each job's original
-text hash is checked before evaluation. This is a development regression
-benchmark whose cases have already informed the rules, not unseen-data evidence.
-
-```sh
-python src/jd-parser/evaluate_selection.py
-python -X utf8 -m pytest -q src/jd-parser/tests
-```
-
-| Candidate-admission policy | True requirements / 331 | Noise admitted | Missed |
-| --- | ---: | ---: | ---: |
-| Historical parser | 279 | 233 | 52 |
-| Model 3 native `keep` | 305 | 19 | 26 |
-| Score >= 0.01 | 323 | 76 | 8 |
-| Score >= 0.01 plus narrow rescue | 325 | 76 | 6 |
-
-These are source-line admission counts. They do not measure the correctness of
-the new structured fields or downstream resume matching. Headings and `OR`
-connectors are retained as structure and excluded as applicant requirements.
+The production prepared-queue parser uses `JDRequirements`. `--parser union`
+keeps every MS2 rules decision and uses classifier scores only to rescue lines
+from selected ignore reasons; `--parser ms2` runs the same rules path without
+classifier scores. `candidate_selection.validate_predictions` checks that every
+nonempty JD source line has exactly one finite score in `[0, 1]` before union
+admission. Both modes retain exact source quotes for review and matching.
 
 ## Existing MS2 parser
 

@@ -1,20 +1,18 @@
-# JD parsing 评估：MS2 基线 vs union vs MS4
+# JD parsing 评估：MS2 基线 vs union
 
 ## 要回答的问题
 
 1. 默认的 union parser（MS2 规则 + classifier 救回被丢弃的行）是否**比 MS2 好**？
-2. 和 MS4 的三数组 parser（classifier 优先）比，差别在哪里？
-3. 它在真实队列上是否**稳定、成本可接受**？
+2. 它在真实队列上是否**稳定、成本可接受**？
 
 ## 比较对象
 
-三种 parser 用**同一套外壳、同一个队列、同一个 LLM**，只换 `--parser`：
+两种 parser 用**同一套外壳、同一个队列、同一个 LLM**，只换 `--parser`：
 
 | `--parser` | 内容 | 用途 |
 |---|---|---|
 | `ms2` | MS2 规则 + LLM，不用 classifier | 基线 |
 | `union`（默认） | 规则保留的行全部保留；规则丢弃、且 classifier ≥ 0.01、丢弃原因属于可救回类的行，交给 LLM 复核 | 上线版本 |
-| `classified` | MS4 的 classifier 优先三数组 parser | 对比 |
 
 另外有一个**离线基线**：MS2 当时对 239 份的解析结果（`data/processed/jd_requirements.jsonl`）。
 
@@ -23,7 +21,7 @@
 | 指标 | 数据 | 说明 |
 |---|---|---|
 | 选句召回率 / 精确率 | 36 份人工审核测试 JD（`test_draft.csv` 的 `label_human`），331 行要求 | classifier 只用 train 训练、在 val 上定阈值，所以 test 对选句是独立的 |
-| 抽取覆盖率 / 多抽 | 5 份人工标注三数组 JD | **对 MS2 不独立**：MS2 是在这 5 份上调过的。主要看 union 有没有比 MS2 少，以及多抽了多少（`not_in_gold`） |
+| 抽取覆盖率 / 多抽 | 5 份人工标注 JD 要求 | **对 MS2 不独立**：MS2 是在这 5 份上调过的。主要看 union 有没有比 MS2 少，以及多抽了多少（`not_in_gold`） |
 | level 误排除 | 239 份入门岗中，靠规则判断的 155 份 | 应该是 0 |
 | level 排除能力 | 300 份里 206 份 `other` | `other` 不一定都是高年资岗，只看趋势，不设硬标准 |
 | 稳定性 | 运行总结 | 失败率、沿用旧结果的比例、被拒绝条目、待复核行数 |
@@ -49,19 +47,19 @@ python scripts/parse_regression.py admission --predictions predictions.jsonl --o
 ```
 
 会输出：
-- `variants`：`ms2_rules`、`classifier_only@t`、`ms4_classifier_plus_rescue@0.01`、`union@t` 各自的召回率和精确率
+- `variants`：`ms2_rules`、`classifier_only@t`、`union@t` 各自的召回率和精确率
 - `cells_by_threshold`：规则 × classifier 四个格子的行数，以及其中的人工要求行数
 - `ignored_by_reason`：每一类丢弃原因下有多少行、多少是要求、classifier 选中了多少
 
 **怎么决定：**阈值固定为 0.01，这是已经定好的配置，不在这里重新选；其他阈值只作参考。某一类丢弃原因，在 classifier 选中的行里至少有 10% 是真实要求，才把它列入可救回原因，其余的交给 LLM 过滤。表里如果出现规则保留、classifier 却没选中的要求行，就说明规则这一侧不能删，正好验证 union 的设计。
 
-**B. 在 539 份有标签的 JD 上跑外壳（三种 parser 各跑一次）**
+**B. 在 539 份有标签的 JD 上跑外壳（两种 parser 各跑一次）**
 
 ```bash
 export PYTHONPATH=src/job-pipeline
 DEV=gs://ms3_data_ingestion/careergraph-dev        # 单独的存储，不影响线上
 python scripts/parse_regression.py build --store $DEV --run-id regress1
-for P in ms2 union classified; do
+for P in ms2 union; do
   python -m careergraph_jobs --store $DEV parse --run-id regress1 --parse-run-id regress1_$P \
     --parser $P --model $MODEL --classifier-url $CLASSIFIER_URL
 done
@@ -70,7 +68,7 @@ python scripts/parse_regression.py report --store $DEV --run-id regress1 \
   --statuses-key parsing/regress1_union/executions/<id>/statuses.json --output union.json
 ```
 
-三份 report 的字段完全一样，可以直接并排比较。缓存按 parser 区分，三种 parser 互不干扰；重跑只会补跑失败的岗位。539 份 × 3 种 parser 的 LLM 费用合计约 $5。
+两份 report 的字段完全一样，可以直接并排比较。缓存按 parser 区分，两种 parser 互不干扰；重跑只会补跑失败的岗位。
 
 **C. 验收标准（union 对 MS2）**
 
@@ -82,11 +80,17 @@ python scripts/parse_regression.py report --store $DEV --run-id regress1 \
 | 失败率 | ≤ 5% |
 | 救回的行 | 抽查 20 条，变成要求的大部分确实是要求 |
 
-union 和 classified 之间不设通过标准，只并排列出，作为选择 union 的依据。
+**历史选句对比（2026-11-29，36 份人工审核 JD，331 条要求）：**旧 MS4 准入策略已删除，以下数字仅保留为历史记录，不再由当前 `admission` 命令生成。
+
+| 策略 | 找到 / 331 | 选中行 | 召回率 | 精确率 |
+|---|---:|---:|---:|---:|
+| MS2 规则 | 282 | 522 | 85.20% | 54.02% |
+| MS4 classifier + narrow rescue | 325 | 404 | 98.19% | 80.45% |
+| union @ 0.01 | 329 | 604 | 99.40% | 54.47% |
 
 **D. 真实队列**
 
-用 union 跑一次真实的 prepared 队列，看失败率、耗时和费用；按 `rescued.sample` 抽查 20 条。通过之后，把每天的定时任务改成 `preprocess-parse`（默认就是 union）。
+用 union 跑真实的 prepared 队列，看失败率、耗时和费用；按 `rescued.sample` 抽查 20 条。每日 launcher 使用 `preprocess-parse`，默认 parser 为 union。
 
 ## 局限
 
@@ -98,12 +102,12 @@ union 和 classified 之间不设通过标准，只并排列出，作为选择 u
 
 ## 对比结果模板
 
-| 指标 | MS2 历史 | ms2 | union | classified |
-|---|---|---|---|---|
-| 选句召回率 / 精确率 | 85.2% / 54.0% | | | |
-| 5 份覆盖 / 多抽 | 55/55 / 16 | | | |
-| level 误排除（155 份） | 0 | | | |
-| `other` 仍可推荐（206 份） | — | | | |
-| 失败率 / 沿用旧结果 | — | | | |
-| LLM 调用次数 / 耗时 | — | | | |
-| 救回行数 / 变成要求的行数 | — | — | | — |
+| 指标 | MS2 历史 | ms2 | union |
+|---|---|---|---|
+| 选句召回率 / 精确率 | 85.2% / 54.0% | | |
+| 5 份覆盖 / 多抽 | 55/55 / 16 | | |
+| level 误排除（155 份） | 0 | | |
+| `other` 仍可推荐（206 份） | — | | |
+| 失败率 / 沿用旧结果 | — | | |
+| LLM 调用次数 / 耗时 | — | | |
+| 救回行数 / 变成要求的行数 | — | — | |

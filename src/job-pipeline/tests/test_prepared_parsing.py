@@ -21,6 +21,16 @@ from test_classifier import MODEL, OTHER, endpoint as raw_endpoint  # noqa: E402
 TEXT = "Requirements\nProficiency in SQL"
 
 
+@pytest.fixture(autouse=True)
+def ms2_llm_service(monkeypatch):
+    from test_union_parsing import ms2_llm
+
+    with ms2_llm() as llm:
+        monkeypatch.setenv("OPENAI_BASE_URL", llm["url"])
+        monkeypatch.setenv("OPENAI_API_KEY", "fixture-only")
+        yield llm
+
+
 def endpoint(**kwargs):
     return raw_endpoint(score=0.99, **kwargs)
 
@@ -39,8 +49,7 @@ def setup_queue(store, *, run="prep1", text=TEXT, ids=("fixture-one",), status="
 
 
 def config(service, **kwargs):
-    # These orchestration tests drive the MS4 three-array parser's fixtures.
-    kwargs.setdefault("parser", "classified")
+    kwargs.setdefault("parser", "union")
     return ParseConfig(model="fixture-llm", classifier_url=service["url"], **kwargs)
 
 
@@ -55,9 +64,8 @@ def test_closed_tracker_job_is_parsed_and_same_run_resumes_without_endpoint(tmp_
         assert service["posts"] == 1
         row = store.read_json(first["statuses_key"])[0]
         parsed = store.read_json(row["result_key"])
-        assert row["result_key"].endswith("/classified.json")
-        assert parsed["candidate_requirements"][0]["skill_groups"] == [["SQL"]]
-        assert "job_conditions" in parsed and "technical_context" in parsed
+        assert row["result_key"].endswith("/result.json")
+        assert parsed["requirements"][0]["source_quote"] == "Proficiency in SQL"
         assert "adapter" not in row["identity"]
     second = parse_prepared_run(store, cfg, run_id="prep1", parse_run_id="parse1")
     assert second["counts"]["reused"] == 1
@@ -297,12 +305,12 @@ def requirement(years=None, *, quote=None, paths=None, priority="required", stat
     ([], None, True, None),
 ])
 def test_level_policy(rows, level, eligible, minimum):
-    value = infer_level("Data Scientist", SimpleNamespace(candidate_requirements=rows))
+    value = infer_level("Data Scientist", SimpleNamespace(requirements=rows))
     assert (value["level"], value["recommendation_eligible"], value["required_min_years"]) == (level, eligible, minimum)
 
 
 def test_title_level_takes_precedence():
-    result = infer_level("Data Scientist Intern", SimpleNamespace(candidate_requirements=[requirement(5)]))
+    result = infer_level("Data Scientist Intern", SimpleNamespace(requirements=[requirement(5)]))
     assert result["level"] == "intern" and result["reason"] == "title"
 
 
@@ -312,7 +320,6 @@ def test_defaults_tolerate_isolated_failures_and_cache_ignores_source_edits():
     assert (cfg.max_failure_rate, cfg.max_carry_rate) == (0.05, 0.2)
     identity = cfg.identity()
     assert cfg.parser == "union" and identity["union_version"] and "code_sha256" not in identity
-    assert ParseConfig(model="m", classifier_url="u", parser="classified").identity()["terms_version"]
     assert "threshold" not in ParseConfig(model="m", parser="ms2").identity()
     assert failure_category({"error_type": "TimeoutError", "error": "x"}) == "timeout"
     assert failure_category({"error_type": "ValueError", "error": "LLM omitted candidate IDs"}) == "llm_schema"

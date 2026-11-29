@@ -7,7 +7,7 @@ def reject(root, job, settings, identity, models, prefix, pipe):
     def fail(*args, **kwargs):
         raise ValueError("fixture parser failed")
 
-    parse_worker.parse_selected = fail
+    parse_worker.parse_union = fail
     parse_worker.worker_entry(root, job, settings, identity, models, prefix, pipe)
 
 
@@ -19,14 +19,14 @@ def reject_second(root, job, settings, identity, models, prefix, pipe):
 
 def wrong_quote(root, job, settings, identity, models, prefix, pipe):
     from careergraph_jobs import parse_worker
-    original = parse_worker.parse_selected
+    original = parse_worker.parse_union
 
     def corrupt(*args, **kwargs):
-        value = original(*args, **kwargs)
-        value.candidate_requirements[0].source_quote = "invented evidence"
-        return value
+        value, trace = original(*args, **kwargs)
+        value.requirements[0].source_quote = "invented evidence"
+        return value, trace
 
-    parse_worker.parse_selected = corrupt
+    parse_worker.parse_union = corrupt
     parse_worker.worker_entry(root, job, settings, identity, models, prefix, pipe)
 
 

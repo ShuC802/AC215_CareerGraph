@@ -74,9 +74,8 @@ def main() -> None:
     parsing.add_argument("--llm-timeout", type=float, default=60)
     parsing.add_argument("--max-failure-rate", type=float, default=0.05)
     parsing.add_argument("--max-carry-rate", type=float, default=0.2)
-    parsing.add_argument("--parser", choices=("union", "ms2", "classified"), default="union",
-                         help="union: MS2 rules + classifier rescue (default); ms2: rules only (baseline); "
-                              "classified: MS4 three-array parser")
+    parsing.add_argument("--parser", choices=("union", "ms2"), default="union",
+                         help="union: MS2 rules + classifier rescue (default); ms2: rules only (baseline)")
     parsing.add_argument("--rescue-reasons", default=None,
                          help="Comma-separated router ignore reasons the classifier may overturn (union only)")
     args = cli.parse_args()

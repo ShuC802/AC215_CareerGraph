@@ -1,6 +1,6 @@
 """Measure JD parsing against the labels the project already has.
 
-One scorer, three inputs, so MS2, the union parser and MS4 are compared on equal terms
+One scorer, with MS2 and union parser inputs compared on equal terms
 (see src/job-pipeline/EVALUATION.md):
 
 * ``baseline``  offline, no LLM: MS2's historical parses of the 239 JDs
@@ -8,7 +8,7 @@ One scorer, three inputs, so MS2, the union parser and MS4 are compared on equal
 * ``admission`` offline, no LLM: rules x classifier admission table on the 36
   human-reviewed test JDs, from the training run's predictions.jsonl.
 * ``build`` / ``report``: the real harness on the 539 labeled JDs. Build a queue in
-  a separate dev store, run ``careergraph_jobs parse --parser {ms2,union,classified}``,
+  a separate dev store, run ``careergraph_jobs parse --parser {ms2,union}``,
   then score its statuses.
 
 Labels: core239 jobs are all early career (should stay eligible); extra300 jobs carry
@@ -152,8 +152,7 @@ def _summary(extraction: list[dict]) -> dict:
 
 
 def _requirement_quotes(result: dict) -> list[str]:
-    rows = result["requirements"] if "requirements" in result else result["candidate_requirements"]
-    return [r["source_quote"] for r in rows]
+    return [r["source_quote"] for r in result["requirements"]]
 
 
 # ------------------------------------------------------------- commands ---
@@ -181,9 +180,8 @@ def baseline() -> dict:
 
 def admission(predictions_path: Path, rescue_reasons: tuple[str, ...]) -> dict:
     """Rules x classifier on the 36 human-reviewed test JDs; no LLM calls."""
-    from candidate_selection import SkillVocabulary, select_lines
     from clause_router import route
-    meta, texts, gold = label_meta(), source_texts(), human_lines()
+    texts, gold = source_texts(), human_lines()
     scores = defaultdict(dict)
     model = None
     for raw in predictions_path.open(encoding="utf-8"):
@@ -191,7 +189,6 @@ def admission(predictions_path: Path, rescue_reasons: tuple[str, ...]) -> dict:
         job_id, _, line = row["line_id"].rpartition("#L")
         scores[job_id][int(line)] = float(row["score"])
         model = row.get("model", model)
-    vocabulary = SkillVocabulary()
     variants = defaultdict(dict)
     cells = defaultdict(Counter)
     reasons = defaultdict(Counter)
@@ -207,12 +204,7 @@ def admission(predictions_path: Path, rescue_reasons: tuple[str, ...]) -> dict:
             skipped.append(job_id)
             continue
         job_scores = scores[job_id]
-        prediction = {"model": model or "predictions", "lines": [
-            {"line_no": n, "text": next(r["text"] for r in meta[job_id]["lines"] if r["line_no"] == n),
-             "score": job_scores[n]} for n in sorted(lines)]}
         variants["ms2_rules"][job_id] = {n: decisions[n][0] == "kept" for n in lines}
-        ms4 = select_lines(text, prediction, threshold=0.01, vocabulary=vocabulary)
-        variants["ms4_classifier_plus_rescue@0.01"][job_id] = {row.line_no: row.selected for row in ms4.lines}
         for t in THRESHOLDS:
             variants[f"classifier_only@{t}"][job_id] = {n: job_scores[n] >= t for n in lines}
             variants[f"union@{t}"][job_id] = {
@@ -288,7 +280,7 @@ def report(store: ObjectStore, run_id: str, statuses_key: str) -> dict:
                                               "score": row["score"], "text": row["text"][:160], "requirements": used})
     extraction = score_extraction(quotes, hand_labeled())
     return {"jobs": len(statuses), "status": dict(Counter(s["status"] for s in statuses)),
-            "formats": dict(Counter(s.get("format", "classified") for s in statuses if "result_key" in s)),
+            "formats": dict(Counter(s.get("format", "jd_requirements") for s in statuses if "result_key" in s)),
             "review": dict(Counter(r for s in statuses for r in s.get("review_reasons", []))),
             "rejected_part_codes": dict(sum((Counter(s.get("rejected_part_codes", {})) for s in statuses), Counter())),
             "needs_review_rows": sum(s.get("needs_review_rows", 0) for s in statuses),

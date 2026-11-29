@@ -1,8 +1,6 @@
 """Infer entry-level recommendation metadata from grounded parser records.
 
-Works on both parser outputs: ``JDRequirements.requirements`` (MS2 / union parser;
-kind "qualification", priority eligibility/required/preferred, status
-resolved/unresolved) and ``ClassifiedJD.candidate_requirements`` (three arrays).
+Works on ``JDRequirements.requirements`` from the MS2 and union parsers.
 
 Rule (MS4): title keywords (intern / new grad / campus) decide first. Otherwise any
 non-preferred requirement whose minimum professional experience is above two years
@@ -70,7 +68,7 @@ def infer_level(title: str, parsed) -> dict:
         return {"version": LEVEL_VERSION, "level": title_level, "recommendation_eligible": True,
                 "reason": "title", "required_min_years": None, "evidence_ids": [], "unresolved_ids": []}
     years, evidence, uncertain = [], [], []
-    rows = parsed.requirements if hasattr(parsed, "requirements") else parsed.candidate_requirements
+    rows = parsed.requirements
     for row in rows:
         if row.priority == "preferred":
             continue

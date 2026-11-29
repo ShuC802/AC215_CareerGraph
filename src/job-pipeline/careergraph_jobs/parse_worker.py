@@ -1,10 +1,9 @@
-"""One killable worker producing a standalone, grounded three-array JD."""
+"""One killable worker producing grounded JD requirements."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import time
 from types import SimpleNamespace
 
@@ -16,15 +15,13 @@ from .parse_contract import NO_CLASSIFIER, ParseConfig, cache_key, validate_resu
 from .parse_level import infer_level
 from .parse_storage import ParseStore, optional_json, put_once
 
-from candidate_selection import SkillVocabulary, select_lines
-from classified_parser import ClassifiedJD, parse_selected
 from models import JDRequirements
 from union_parser import parse_union
 from llm_client import _vertex_token, parse_json
 
 
 def record_format(record) -> str:
-    return record.get("format", "classified")
+    return record.get("format", "")
 
 
 def rebound(job, record):
@@ -32,28 +29,15 @@ def rebound(job, record):
     if record.get("job_id") != job["job_id"] or record.get("content_hash") != job["content_hash"]:
         raise ValueError("Cached parse source identity mismatch")
     identity = record["identity"]
-    if record_format(record) == "jd_requirements":
-        result = JDRequirements.model_validate(record["result"])
-        if result.parser_version != identity["parser_version"] or result.job_id != job["job_id"]:
-            raise ValueError("Cached payload versions differ from its cache identity")
-        if result.check_quotes(job["description_text"]):
-            raise ValueError("Cached parse has ungrounded evidence")
-        result.snapshot_id = job["snapshot_id"]
-        return validate_result(job, result.model_dump())
-    classified = ClassifiedJD.model_validate(record["classified"])
-    if (classified.parser_version != identity["parser_version"]
-            or classified.classifier_model != record["classifier_model"]
-            or classified.selection_version != identity["selection_version"]
-            or classified.threshold != identity["threshold"]
-            or classified.aliases_sha256 != identity["aliases_sha256"]):
+    if record_format(record) != "jd_requirements":
+        raise ValueError("Cached parse has an unsupported output format")
+    result = JDRequirements.model_validate(record["result"])
+    if result.parser_version != identity["parser_version"] or result.job_id != job["job_id"]:
         raise ValueError("Cached payload versions differ from its cache identity")
-    if classified.source_sha256 != sha256(job["description_text"]) or classified.job_id != job["job_id"]:
-        raise ValueError("Cached classified output belongs to another JD")
-    for group in [classified.candidate_requirements, classified.job_conditions, classified.technical_context]:
-        if any(row.source_quote not in job["description_text"] for row in group):
-            raise ValueError("Cached classified output has ungrounded evidence")
-    classified.snapshot_id = job["snapshot_id"]
-    return validate_result(job, classified.model_dump())
+    if result.check_quotes(job["description_text"]):
+        raise ValueError("Cached parse has ungrounded evidence")
+    result.snapshot_id = job["snapshot_id"]
+    return validate_result(job, result.model_dump())
 
 
 def read_cache(store, key, job, identity, model):
@@ -70,8 +54,7 @@ def read_cache(store, key, job, identity, model):
 def carry_forward(store, job, output_format=None):
     """Choose the newest validated prior result for exactly the same original JD.
 
-    With ``output_format`` only results downstream can read are eligible: a
-    JDRequirements run never recovers a three-array parse, and vice versa.
+    With ``output_format`` only compatible results are eligible.
     """
     records = []
     prefix = f"derived/jd_parses/v2/{sha256(job['job_id'])[:16]}"
@@ -151,7 +134,7 @@ class BoundedLLM:
                 try:
                     text = json.dumps(parse_json(text))
                 except ValueError:
-                    pass  # parse_selected owns the shared maximum of two format repairs.
+                    pass  # The parser handles unusable model output.
                 return SimpleNamespace(text=text)
             except (APIConnectionError, APITimeoutError, APIStatusError) as exc:
                 self.attempt.save(f"llm/{number:04}_error",
@@ -168,27 +151,18 @@ class BoundedLLM:
 
 def review(result) -> dict:
     """Per-job review signals: nothing the parser could not ground is hidden as success."""
-    if isinstance(result, JDRequirements):
-        rows, primary, rejected = result.requirements, result.requirements, []
-    else:
-        rows = result.candidate_requirements + result.job_conditions + result.technical_context
-        primary, rejected = result.candidate_requirements, result.rejected_parts
+    rows = result.requirements
     reasons = []
-    if not primary:
+    if not rows:
         reasons.append("empty_candidate_requirements")
-    if rejected:
-        reasons.append("rejected_parts")
     if any(row.status != "resolved" for row in rows):
         reasons.append("needs_review_rows")
-    codes = {}
-    for part in rejected:
-        codes[part["code"]] = codes.get(part["code"], 0) + 1
-    return {"review_reasons": reasons, "rejected_part_codes": codes,
+    return {"review_reasons": reasons, "rejected_part_codes": {},
             "needs_review_rows": sum(row.status != "resolved" for row in rows), "record_count": len(rows)}
 
 
 def _result_name(result) -> str:
-    return "result" if isinstance(result, JDRequirements) else "classified"
+    return "result"
 
 
 def materialize(attempt, job, record, *, status, key):
@@ -203,21 +177,10 @@ def materialize(attempt, job, record, *, status, key):
             "result_identity": record["identity"], **review(result)}
 
 
-def _parse_fresh(job, config, attempt, deadline, scored, identity):
+def _parse_fresh(job, config, attempt, deadline, scored):
     """Run the configured parser; returns (result, format, selection trace)."""
     llm = BoundedLLM(config, attempt, deadline)
     source = SimpleNamespace(**job)
-    if config.parser == "classified":
-        vocabulary = SkillVocabulary(Path(config.aliases))
-        if vocabulary.sha256 != identity["aliases_sha256"]:
-            raise ValueError("Alias file changed during this parsing run")
-        selected = select_lines(job["description_text"], scored.predictions,
-                                threshold=config.threshold, vocabulary=vocabulary)
-        attempt.save("selection", selected.to_dict())
-        attempt.event("parser")
-        result = parse_selected(source, selected, llm, model=config.model, vocabulary=vocabulary,
-                                on_progress=attempt.checkpoint)
-        return result, "classified"
     attempt.event("parser")
     result, trace = parse_union(source, llm, model=config.model,
                                 predictions=None if scored is None else scored.predictions,
@@ -252,13 +215,13 @@ def process_job(store, job, config, identity, models, attempt):
         if cached is not None:
             return materialize(attempt, job, cached, status="reused", key=cache_key(job, identity, model))
     attempt.event("selection")
-    result, output_format = _parse_fresh(job, config, attempt, deadline, scored, identity)
+    result, output_format = _parse_fresh(job, config, attempt, deadline, scored)
     attempt.save(_result_name(result), result.model_dump())
     attempt.event("validation")
     validate_result(job, result.model_dump())
     record = {"schema_version": 2, "format": output_format, "job_id": job["job_id"],
               "content_hash": job["content_hash"], "identity": identity, "classifier_model": model,
-              ("classified" if output_format == "classified" else "result"): result.model_dump(),
+              "result": result.model_dump(),
               "created_at": datetime.now(timezone.utc).isoformat()}
     record.update(origin_attempt_key=attempt.prefix,
                   score_cache_key=None if scored is None else scored.cache_key,

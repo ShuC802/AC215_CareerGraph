@@ -1,4 +1,4 @@
-"""Actual OpenAI HTTP transport, bounded retries, repairs and durable responses."""
+"""Actual OpenAI HTTP transport, bounded retries and durable responses."""
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -13,9 +13,8 @@ from careergraph_jobs.parse_storage import ParseStore  # noqa: E402
 from careergraph_jobs.prepared_parsing import ParsingDegraded, parse_prepared_run  # noqa: E402
 from test_prepared_parsing import config, endpoint, setup_queue  # noqa: E402
 
-QUOTE = "Experience with unusual data sources."
-VALID = json.dumps({"items": [{"candidate_id": "C2", "parts": [{"category": "candidate_requirement",
-    "source_quote": QUOTE, "priority": "required", "kind": "capability", "status": "needs_review"}]}]})
+QUOTE = "Build dashboards with Python for partner teams"
+VALID = "valid ms2 response"
 
 
 @contextmanager
@@ -24,10 +23,15 @@ def llm_endpoint(actions):
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
-            self.rfile.read(int(self.headers["Content-Length"]))
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             action = actions[min(state["calls"], len(actions) - 1)]
             state["calls"] += 1
             code = action if isinstance(action, int) else 200
+            if action == VALID:
+                clauses = json.loads(body["messages"][1]["content"])["clauses"]
+                action = json.dumps({"items": [{"clause_id": clause["clause_id"], "parts": [
+                    {"quote": clause["text"], "priority": "required", "kind": "capability"}]}
+                    for clause in clauses]})
             data = {"error": {"message": "fixture failure"}} if code != 200 else {
                 "id": "chatcmpl-fixture", "object": "chat.completion", "created": 0, "model": "fixture-llm",
                 "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": action}}]}
@@ -52,15 +56,14 @@ def llm_endpoint(actions):
 
 
 @pytest.mark.parametrize("actions,expected_calls,success", [
-    (["not JSON", VALID], 2, True),
     ([429, VALID], 2, True),
     ([503, 503, 503], 3, False),
     ([400], 1, False),
-    (["not JSON"] * 3, 3, False),
+    (["not JSON"], 1, False),
 ])
-def test_real_llm_transport_retries_and_repairs(tmp_path, monkeypatch, actions, expected_calls, success):
+def test_real_llm_transport_retries_and_records_failures(tmp_path, monkeypatch, actions, expected_calls, success):
     store = ParseStore(str(tmp_path))
-    setup_queue(store, text="Requirements\n" + QUOTE)
+    setup_queue(store, text="What you'll do\n" + QUOTE)
     with llm_endpoint(actions) as llm, endpoint() as classifier:
         monkeypatch.setenv("OPENAI_BASE_URL", llm["url"])
         monkeypatch.setenv("OPENAI_API_KEY", "fixture-only")
