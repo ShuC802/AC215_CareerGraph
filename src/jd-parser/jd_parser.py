@@ -245,8 +245,11 @@ def parse_job(job: Job, client, *, model: str, on_note=None,
                     if on_note:
                         on_note("invalid_kind_repaired_from_gate_evidence", clause_id=clause_id,
                                 proposed_kind=part["kind"], source_quote=quote)
-                if kind not in {"skill", "capability", "qualification"}:
-                    raise ValueError(f"{clause_id}: invalid kind")
+                if not isinstance(kind, str) or kind not in {"skill", "capability", "qualification"}:
+                    if on_note:
+                        on_note("invalid_kind_part_ignored", clause_id=clause_id,
+                                raw_kind=part["kind"])
+                    continue
                 if kind == "qualification" and not _GATE.search(quote):
                     continue
                 # Do not let an LLM promote a generic sentiment or company
