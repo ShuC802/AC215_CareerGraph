@@ -164,9 +164,15 @@ def _verbatim_span(source: str, proposed: str) -> str | None:
 
 
 def parse_job(job: Job, client, *, model: str, on_note=None,
-              force_review_quotes: list[str] | None = None) -> JDRequirements:
-    """Extract explicit clauses locally and send only uncertain clauses to the model."""
-    routed = route(job.description_text)
+              force_review_quotes: list[str] | None = None, rescue=None, on_route=None) -> JDRequirements:
+    """Extract explicit clauses locally and send only uncertain clauses to the model.
+
+    ``rescue`` is passed to ``route``: ignored lines it accepts are reviewed by the
+    model like any other uncertain clause. ``on_route`` receives the routing.
+    """
+    routed = route(job.description_text, rescue=rescue)
+    if on_route is not None:
+        on_route(routed)
     if force_review_quotes:
         from clause_router import Clause
         for index, quote in enumerate(force_review_quotes, 1):

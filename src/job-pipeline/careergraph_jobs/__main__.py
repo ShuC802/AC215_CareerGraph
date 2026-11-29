@@ -74,6 +74,11 @@ def main() -> None:
     parsing.add_argument("--llm-timeout", type=float, default=60)
     parsing.add_argument("--max-failure-rate", type=float, default=0.05)
     parsing.add_argument("--max-carry-rate", type=float, default=0.2)
+    parsing.add_argument("--parser", choices=("union", "ms2", "classified"), default="union",
+                         help="union: MS2 rules + classifier rescue (default); ms2: rules only (baseline); "
+                              "classified: MS4 three-array parser")
+    parsing.add_argument("--rescue-reasons", default=None,
+                         help="Comma-separated router ignore reasons the classifier may overturn (union only)")
     args = cli.parse_args()
     store = ObjectStore(args.store)
     if args.command == "history":
@@ -104,7 +109,9 @@ def main() -> None:
             job_timeout=args.job_timeout, concurrency=args.concurrency,
             aliases=args.aliases, max_attempts=args.max_attempts,
             classifier_timeout=args.classifier_timeout, llm_timeout=args.llm_timeout,
-            max_failure_rate=args.max_failure_rate, max_carry_rate=args.max_carry_rate)
+            max_failure_rate=args.max_failure_rate, max_carry_rate=args.max_carry_rate,
+            parser=args.parser, **({} if args.rescue_reasons is None else
+                                   {"rescue_reasons": tuple(r.strip() for r in args.rescue_reasons.split(",") if r.strip())}))
         result = parse_run(store, args.run_id, args.model, config=config, parse_run_id=args.parse_run_id)
     elif args.command == "legacy-parse":
         result = parse_legacy_run(store, args.run_id, args.model)

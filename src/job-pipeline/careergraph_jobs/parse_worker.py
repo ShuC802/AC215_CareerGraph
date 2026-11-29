@@ -12,20 +12,35 @@ from google.api_core.exceptions import PreconditionFailed
 
 from .classifier import ClassifierClient
 from .contract import sha256
-from .parse_contract import ParseConfig, cache_key, validate_result
+from .parse_contract import NO_CLASSIFIER, ParseConfig, cache_key, validate_result
 from .parse_level import infer_level
 from .parse_storage import ParseStore, optional_json, put_once
 
 from candidate_selection import SkillVocabulary, select_lines
 from classified_parser import ClassifiedJD, parse_selected
+from models import JDRequirements
+from union_parser import parse_union
 from llm_client import _vertex_token, parse_json
 
 
+def record_format(record) -> str:
+    return record.get("format", "classified")
+
+
 def rebound(job, record):
+    """Re-validate a stored parse for the current queue job and snapshot."""
     if record.get("job_id") != job["job_id"] or record.get("content_hash") != job["content_hash"]:
         raise ValueError("Cached parse source identity mismatch")
-    classified = ClassifiedJD.model_validate(record["classified"])
     identity = record["identity"]
+    if record_format(record) == "jd_requirements":
+        result = JDRequirements.model_validate(record["result"])
+        if result.parser_version != identity["parser_version"] or result.job_id != job["job_id"]:
+            raise ValueError("Cached payload versions differ from its cache identity")
+        if result.check_quotes(job["description_text"]):
+            raise ValueError("Cached parse has ungrounded evidence")
+        result.snapshot_id = job["snapshot_id"]
+        return validate_result(job, result.model_dump())
+    classified = ClassifiedJD.model_validate(record["classified"])
     if (classified.parser_version != identity["parser_version"]
             or classified.classifier_model != record["classifier_model"]
             or classified.selection_version != identity["selection_version"]
@@ -52,8 +67,12 @@ def read_cache(store, key, job, identity, model):
     return record
 
 
-def carry_forward(store, job):
-    """Choose the newest validated prior result for exactly the same original JD."""
+def carry_forward(store, job, output_format=None):
+    """Choose the newest validated prior result for exactly the same original JD.
+
+    With ``output_format`` only results downstream can read are eligible: a
+    JDRequirements run never recovers a three-array parse, and vice versa.
+    """
     records = []
     prefix = f"derived/jd_parses/v2/{sha256(job['job_id'])[:16]}"
     for key in store.list_keys(prefix):
@@ -66,6 +85,8 @@ def carry_forward(store, job):
         if not isinstance(record, dict) or record.get("schema_version") != 2 or not isinstance(record.get("identity"), dict):
             continue
         if record.get("content_hash") != job["content_hash"]:
+            continue
+        if output_format is not None and record_format(record) != output_format:
             continue
         try:
             rebound(job, record)
@@ -145,33 +166,65 @@ class BoundedLLM:
                 time.sleep(wait)
 
 
-def review(classified) -> dict:
+def review(result) -> dict:
     """Per-job review signals: nothing the parser could not ground is hidden as success."""
-    rows = classified.candidate_requirements + classified.job_conditions + classified.technical_context
+    if isinstance(result, JDRequirements):
+        rows, primary, rejected = result.requirements, result.requirements, []
+    else:
+        rows = result.candidate_requirements + result.job_conditions + result.technical_context
+        primary, rejected = result.candidate_requirements, result.rejected_parts
     reasons = []
-    if not classified.candidate_requirements:
+    if not primary:
         reasons.append("empty_candidate_requirements")
-    if classified.rejected_parts:
+    if rejected:
         reasons.append("rejected_parts")
     if any(row.status != "resolved" for row in rows):
         reasons.append("needs_review_rows")
     codes = {}
-    for part in classified.rejected_parts:
+    for part in rejected:
         codes[part["code"]] = codes.get(part["code"], 0) + 1
     return {"review_reasons": reasons, "rejected_part_codes": codes,
             "needs_review_rows": sum(row.status != "resolved" for row in rows), "record_count": len(rows)}
 
 
+def _result_name(result) -> str:
+    return "result" if isinstance(result, JDRequirements) else "classified"
+
+
 def materialize(attempt, job, record, *, status, key):
-    classified = rebound(job, record)
-    result_key = attempt.save("classified", classified.model_dump())
-    level_key = attempt.save("level", infer_level(job["title"], classified))
+    result = rebound(job, record)
+    result_key = attempt.save(_result_name(result), result.model_dump())
+    level_key = attempt.save("level", infer_level(job["title"], result))
     attempt.save("provenance", {"origin_attempt_key": record.get("origin_attempt_key"),
                                "score_cache_key": record.get("score_cache_key"),
                                "selection_key": record.get("selection_key")})
     return {"status": status, "cache_key": key, "result_key": result_key, "level_key": level_key,
-            "classifier_model": record["classifier_model"], "result_identity": record["identity"],
-            **review(classified)}
+            "format": record_format(record), "classifier_model": record["classifier_model"],
+            "result_identity": record["identity"], **review(result)}
+
+
+def _parse_fresh(job, config, attempt, deadline, scored, identity):
+    """Run the configured parser; returns (result, format, selection trace)."""
+    llm = BoundedLLM(config, attempt, deadline)
+    source = SimpleNamespace(**job)
+    if config.parser == "classified":
+        vocabulary = SkillVocabulary(Path(config.aliases))
+        if vocabulary.sha256 != identity["aliases_sha256"]:
+            raise ValueError("Alias file changed during this parsing run")
+        selected = select_lines(job["description_text"], scored.predictions,
+                                threshold=config.threshold, vocabulary=vocabulary)
+        attempt.save("selection", selected.to_dict())
+        attempt.event("parser")
+        result = parse_selected(source, selected, llm, model=config.model, vocabulary=vocabulary,
+                                on_progress=attempt.checkpoint)
+        return result, "classified"
+    attempt.event("parser")
+    result, trace = parse_union(source, llm, model=config.model,
+                                predictions=None if scored is None else scored.predictions,
+                                threshold=config.threshold, rescue_reasons=config.rescue_reasons)
+    attempt.save("selection", {"parser": config.parser, "threshold": config.threshold,
+                               "rescue_reasons": list(config.rescue_reasons), "lines": trace})
+    return result, "jd_requirements"
 
 
 def process_job(store, job, config, identity, models, attempt):
@@ -184,50 +237,45 @@ def process_job(store, job, config, identity, models, attempt):
         record = read_cache(store, key, job, identity, model)
         if record is not None:
             return materialize(attempt, job, record, status="reused", key=key)
-    attempt.event("classifier")
-    client = ClassifierClient(store, config.classifier_url, backup_url=config.backup_url,
-                              timeout=config.classifier_timeout, max_attempts=config.max_attempts)
-    scored = client.classify(job["description_text"], expected_models=models)
-    attempt.save("classifier", {"model": scored.model, "cache_key": scored.cache_key,
-                                "cache_hit": scored.cache_hit, "failures": scored.failures,
-                                "http_attempts": scored.http_attempts})
-    # Backup parses are reused only after the primary has actually failed.
-    key = cache_key(job, identity, scored.model)
-    cached = read_cache(store, key, job, identity, scored.model)
-    if cached is not None:
-        return materialize(attempt, job, cached, status="reused", key=key)
+    scored, model = None, NO_CLASSIFIER
+    if config.uses_classifier:
+        attempt.event("classifier")
+        client = ClassifierClient(store, config.classifier_url, backup_url=config.backup_url,
+                                  timeout=config.classifier_timeout, max_attempts=config.max_attempts)
+        scored = client.classify(job["description_text"], expected_models=models)
+        attempt.save("classifier", {"model": scored.model, "cache_key": scored.cache_key,
+                                    "cache_hit": scored.cache_hit, "failures": scored.failures,
+                                    "http_attempts": scored.http_attempts})
+        model = scored.model
+        # Backup parses are reused only after the primary has actually failed.
+        cached = read_cache(store, cache_key(job, identity, model), job, identity, model)
+        if cached is not None:
+            return materialize(attempt, job, cached, status="reused", key=cache_key(job, identity, model))
     attempt.event("selection")
-    vocabulary = SkillVocabulary(Path(config.aliases))
-    if vocabulary.sha256 != identity["aliases_sha256"]:
-        raise ValueError("Alias file changed during this parsing run")
-    selected = select_lines(job["description_text"], scored.predictions,
-                            threshold=config.threshold, vocabulary=vocabulary)
-    attempt.save("selection", selected.to_dict())
-    attempt.event("parser")
-    classified = parse_selected(SimpleNamespace(**job), selected, BoundedLLM(config, attempt, deadline),
-                                model=config.model, vocabulary=vocabulary, on_progress=attempt.checkpoint)
-    attempt.save("classified", classified.model_dump())
+    result, output_format = _parse_fresh(job, config, attempt, deadline, scored, identity)
+    attempt.save(_result_name(result), result.model_dump())
     attempt.event("validation")
-    validate_result(job, classified.model_dump())
-    record = {"schema_version": 2, "job_id": job["job_id"], "content_hash": job["content_hash"],
-              "identity": identity, "classifier_model": scored.model, "classified": classified.model_dump(),
+    validate_result(job, result.model_dump())
+    record = {"schema_version": 2, "format": output_format, "job_id": job["job_id"],
+              "content_hash": job["content_hash"], "identity": identity, "classifier_model": model,
+              ("classified" if output_format == "classified" else "result"): result.model_dump(),
               "created_at": datetime.now(timezone.utc).isoformat()}
-    record.update(origin_attempt_key=attempt.prefix, score_cache_key=scored.cache_key,
+    record.update(origin_attempt_key=attempt.prefix,
+                  score_cache_key=None if scored is None else scored.cache_key,
                   selection_key=attempt.prefix + "/selection.json")
     attempt.event("storage")
-    key = cache_key(job, identity, scored.model)
+    key = cache_key(job, identity, model)
     # A winner may have a different timestamp; its validated payload is authoritative.
     try:
         store.write_json(key, record)
     except (FileExistsError, PreconditionFailed):
-        record = read_cache(store, key, job, identity, scored.model)
-    # classified was already saved for this attempt; materialize only the other final artifacts.
+        record = read_cache(store, key, job, identity, model)
     rebound(job, record)
     return {"status": "parsed", "cache_key": key,
-            "result_key": attempt.prefix + "/classified.json",
-            "level_key": attempt.save("level", infer_level(job["title"], classified)),
-            "classifier_model": scored.model, "result_identity": identity,
-            **review(classified)}
+            "result_key": f"{attempt.prefix}/{_result_name(result)}.json",
+            "level_key": attempt.save("level", infer_level(job["title"], result)),
+            "format": output_format, "classifier_model": model, "result_identity": identity,
+            **review(result)}
 
 
 def worker_entry(root, job, settings, identity, models, prefix, pipe):

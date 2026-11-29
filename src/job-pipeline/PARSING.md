@@ -8,6 +8,17 @@ evidence and parsing metadata. Parsing does not import or call an adapter and
 does not depend on matching/recommendation. Any later matcher conversion is a
 separate downstream step.
 
+## Parser choice
+
+`--parser union` (default) runs the MS2 rules parser and lets the line classifier
+overturn only the rules' *ignore* decisions for the reasons in
+`union_parser.RESCUABLE_REASONS`; rescued lines go to MS2's model review, which may
+return nothing. Every line the rules keep stays, so the output can only add evidence
+relative to MS2, and it is `JDRequirements`, which the matcher already reads.
+`--parser ms2` is the same path without the classifier (the baseline);
+`--parser classified` is the MS4 three-array parser kept for comparison. Results
+are cached and carried forward per output format. Measurement: `EVALUATION.md`.
+
 ## Input, identity and execution
 
 At startup, resolve `prepared/current.json` once (or pass `--run-id`), read that

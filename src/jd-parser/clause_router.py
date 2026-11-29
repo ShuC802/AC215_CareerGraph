@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from models import Requirement
 
@@ -28,6 +28,9 @@ class Route:
     requirements: list[Requirement]
     pending: list[Clause]
     ignored: list[tuple[str, str]]
+    # line number -> (decision, reason); decision is "kept", "ignored" or "rescued".
+    decisions: dict[int, tuple[str, str]] = field(default_factory=dict)
+    rescued: list[Clause] = field(default_factory=list)
 
 
 _BULLET = re.compile(r"^\s*(?:[-*•▪●◦·]|\d+[.)])\s+")
@@ -148,10 +151,28 @@ def _rule_requirements(quote: str, section: str | None, priority: str) -> list[R
     )]
 
 
-def route(description: str) -> Route:
+def route(description: str, rescue=None) -> Route:
+    """Route each source line once: rule extraction, model review, or ignore.
+
+    ``rescue(line_no, reason) -> bool`` may overturn an ignore decision; the line
+    then goes to model review (which may still return no parts) with its section
+    as context. Headings are structure and are never rescued.
+    """
     requirements: list[Requirement] = []
     pending: list[Clause] = []
     ignored: list[tuple[str, str]] = []
+    decisions: dict[int, tuple[str, str]] = {}
+    rescued: list[Clause] = []
+
+    def ignore(number: int, line: str, reason: str) -> None:
+        if reason != "heading" and rescue is not None and rescue(number, reason):
+            clause = Clause(f"C{number}", line, section_name)
+            pending.append(clause)
+            rescued.append(clause)
+            decisions[number] = ("rescued", reason)
+            return
+        ignored.append((line, reason))
+        decisions[number] = ("ignored", reason)
     section: str | None = None
     section_name: str | None = None
     lines = description.splitlines()
@@ -165,25 +186,25 @@ def route(description: str) -> Route:
         heading = _heading(line)
         if heading is not None:
             section, section_name = heading, line
-            ignored.append((line, "heading"))
+            ignore(number, line, "heading")
             continue
         if not line:
             continue
         if _BOILERPLATE.search(line):
-            ignored.append((line, "boilerplate"))
+            ignore(number, line, "boilerplate")
             continue
         if _NO_EXPERIENCE.search(line) or _NO_FIXED_CREDENTIAL.search(line):
             # This removes a minimum; it is not a condition the applicant must
             # prove, so it must not create an unknown eligibility gate.
             if _NO_FIXED_CREDENTIAL.search(line) and section == "required":
                 section = "preferred"
-            ignored.append((line, "no fixed credential or experience minimum"))
+            ignore(number, line, "no fixed credential or experience minimum")
             continue
         if section == "discard" and not (_LOGISTICS.match(line) or (_GATE.search(line) and _APPLICANT_GATE.search(line))):
-            ignored.append((line, "discard section"))
+            ignore(number, line, "discard section")
             continue
         if section == "responsibility" and not (_APPLICANT_GATE.search(line) and _GATE.search(line)):
-            ignored.append((line, "responsibility section"))
+            ignore(number, line, "responsibility section")
             continue
         # Some JDs place each OR path on its own line. Preserve the original
         # multi-line span, including the OR separators, as one evidence quote.
@@ -220,10 +241,10 @@ def route(description: str) -> Route:
             pending.append(Clause(f"C{number}", line, section_name))
             continue
         elif section in {"responsibility", "discard"}:
-            ignored.append((line, section))
+            ignore(number, line, section)
             continue
         else:
-            ignored.append((line, "no requirement signal"))
+            ignore(number, line, "no requirement signal")
             continue
 
         # A narrative paragraph can contain several conditions. Have the LLM
@@ -232,10 +253,13 @@ def route(description: str) -> Route:
             pending.append(Clause(f"C{number}", line, section_name))
             continue
         requirements.extend(_rule_requirements(line, section_name, priority))
+    for number, raw in enumerate(lines, 1):
+        if raw.strip() and _BULLET.sub("", raw.strip()).strip() and number not in decisions:
+            decisions[number] = ("kept", "rule_or_review")
     for index, req in enumerate(requirements, 1):
         req.id = f"R{index}"
     if not requirements and not pending:
         # Unknown language, flattened one-line export, or an unseen heading.
         # Never silently accept an empty parse for a non-empty job description.
         pending.append(Clause("C0", description, None))
-    return Route(requirements, pending, ignored)
+    return Route(requirements, pending, ignored, decisions, rescued)

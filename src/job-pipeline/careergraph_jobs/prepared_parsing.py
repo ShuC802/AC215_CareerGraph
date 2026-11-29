@@ -16,7 +16,7 @@ from google.api_core.exceptions import PreconditionFailed
 from .classifier import ClassifierClient, ClassifierUnavailable
 from .contract import sha256
 from .ingest import read_jsonl
-from .parse_contract import ParseConfig, validate_result
+from .parse_contract import NO_CLASSIFIER, ParseConfig, validate_result
 from .parse_level import LEVEL_VERSION
 from .parse_storage import ParseStore, canonical, optional_json, put_once
 from .parse_worker import Attempt, carry_forward, materialize, worker_entry
@@ -91,6 +91,8 @@ def prepare(store, config, run_id=None, parse_run_id=None):
     if existing is not None:
         models = existing["classifier_models"]
         discovery_failures = existing.get("classifier_discovery_failures", [])
+    elif jobs and not config.uses_classifier:
+        models = {"": NO_CLASSIFIER}  # MS2 baseline: rules only, no endpoint to resolve
     elif jobs:
         try:
             models = ClassifierClient(store, config.classifier_url, backup_url=config.backup_url,
@@ -186,7 +188,7 @@ def _finish_job(store, job, config, manifest, base, prefix, started, output):
         last = store.read_json(events[-1]) if events else {"stage": "starting", "llm_calls": 0}
         output.setdefault("stage", last["stage"])
         output.setdefault("llm_calls", last["llm_calls"])
-        previous = carry_forward(store, job)
+        previous = carry_forward(store, job, config.output_format)
         if previous is not None:
             key, record = previous
             recovered = materialize(Attempt(store, prefix + "/recovery"), job, record,

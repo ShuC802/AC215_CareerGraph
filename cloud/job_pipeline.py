@@ -137,14 +137,15 @@ def full_pipeline(store: str, run_id: str, model: str, project: str):
 def parse_prepared_component(store: str, run_id: str, model: str, classifier_url: str,
                              max_failure_rate: float,
                              max_carry_rate: float, job_timeout: float, concurrency: int,
-                             classifier_backup_url: str, max_attempts: int, classifier_timeout: float, llm_timeout: float):
+                             classifier_backup_url: str, max_attempts: int, classifier_timeout: float, llm_timeout: float,
+                             parser: str):
     return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
         args=["--store", store, "parse", "--run-id", run_id, "--model", model,
               "--classifier-url", classifier_url, "--max-failure-rate", max_failure_rate,
               "--max-carry-rate", max_carry_rate, "--job-timeout", job_timeout,
               "--concurrency", concurrency, "--backup-url", classifier_backup_url,
               "--max-attempts", max_attempts, "--classifier-timeout", classifier_timeout,
-              "--llm-timeout", llm_timeout])
+              "--llm-timeout", llm_timeout, "--parser", parser])
 
 
 @dsl.pipeline(name="careergraph-preprocess-parse", description="Prepare Tracker JDs then parse the finalized queue")
@@ -153,13 +154,15 @@ def preprocess_parse_pipeline(store: str, tracker_run_id: str, run_id: str, mode
                               max_failure_rate: float = 0.05, max_carry_rate: float = 0.2,
                               job_timeout: float = 300.0, concurrency: int = 2,
                               classifier_backup_url: str = "", max_attempts: int = 3,
-                              classifier_timeout: float = 30.0, llm_timeout: float = 60.0):
+                              classifier_timeout: float = 30.0, llm_timeout: float = 60.0,
+                              parser: str = "union"):
     finalized = preprocessing_tasks(store, tracker_run_id, run_id)
     parsed = parse_prepared_component(store=store, run_id=run_id, model=model,
         classifier_url=classifier_url,
         max_failure_rate=max_failure_rate, max_carry_rate=max_carry_rate,
         job_timeout=job_timeout, concurrency=concurrency, classifier_backup_url=classifier_backup_url,
-        max_attempts=max_attempts, classifier_timeout=classifier_timeout, llm_timeout=llm_timeout).after(finalized)
+        max_attempts=max_attempts, classifier_timeout=classifier_timeout, llm_timeout=llm_timeout,
+        parser=parser).after(finalized)
     parsed.set_env_variable("OPENAI_BASE_URL",
         f"https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/endpoints/openapi")
     parsed.set_memory_limit("4Gi")

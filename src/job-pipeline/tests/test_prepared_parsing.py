@@ -39,6 +39,8 @@ def setup_queue(store, *, run="prep1", text=TEXT, ids=("fixture-one",), status="
 
 
 def config(service, **kwargs):
+    # These orchestration tests drive the MS4 three-array parser's fixtures.
+    kwargs.setdefault("parser", "classified")
     return ParseConfig(model="fixture-llm", classifier_url=service["url"], **kwargs)
 
 
@@ -289,6 +291,9 @@ def requirement(years=None, *, quote=None, paths=None, priority="required", stat
     ([requirement(paths=[3], quote="Up to 3 years of experience")], None, True, None),
     ([requirement(quote="less than two years of experience")], None, True, None),
     ([requirement(quote="Graduating within 2 years", kind="education")], None, True, None),
+    # Company history misread as a requirement (seen in MS2 output) never excludes.
+    ([requirement(quote="for more than 90 years, our innovative drive", kind="qualification")], None, True, None),
+    ([requirement(quote="30+ years of experience leading our industry", kind="qualification")], None, True, None),
     ([], None, True, None),
 ])
 def test_level_policy(rows, level, eligible, minimum):
@@ -306,7 +311,9 @@ def test_defaults_tolerate_isolated_failures_and_cache_ignores_source_edits():
     cfg = ParseConfig(model="m", classifier_url="http://classifier")
     assert (cfg.max_failure_rate, cfg.max_carry_rate) == (0.05, 0.2)
     identity = cfg.identity()
-    assert "code_sha256" not in identity and identity["terms_version"]
+    assert cfg.parser == "union" and identity["union_version"] and "code_sha256" not in identity
+    assert ParseConfig(model="m", classifier_url="u", parser="classified").identity()["terms_version"]
+    assert "threshold" not in ParseConfig(model="m", parser="ms2").identity()
     assert failure_category({"error_type": "TimeoutError", "error": "x"}) == "timeout"
     assert failure_category({"error_type": "ValueError", "error": "LLM omitted candidate IDs"}) == "llm_schema"
     assert failure_category({"stage": "storage", "error_type": "OSError", "error": "disk"}) == "storage:OSError"
