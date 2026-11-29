@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from .export_tracker import export_tracker
 from .ingest import ingest, validate_export
 from .indexing import index_run
 from .launch import launch
-from .parsing import audit_run, parse_run
+from .parsing import audit_run, parse_run, parse_legacy_run
+from .parse_contract import ALIASES, ParseConfig
 from .publish import publish
 from .preprocessing import check_jds, finalize_preprocessing, screen_titles
 from .source_enrichment import refresh_source_jds
@@ -37,18 +39,35 @@ def main() -> None:
     launch_cli.add_argument("--project", required=True)
     launch_cli.add_argument("--region", default="us-central1")
     launch_cli.add_argument("--model")
-    launch_cli.add_argument("--mode", choices=("preprocess", "full"), default="preprocess")
+    launch_cli.add_argument("--mode", choices=("preprocess", "full", "preprocess-parse"), default="preprocess")
     launch_cli.add_argument("--template", required=True)
     launch_cli.add_argument("--pipeline-root", required=True)
     launch_cli.add_argument("--service-account", required=True)
     launch_cli.add_argument("--run-id")
-    for name in ("parse", "audit", "index", "publish"):
+    for name in ("parse", "legacy-parse", "audit", "index", "publish"):
         stage = commands.add_parser(name)
-        stage.add_argument("--run-id", required=True)
-        if name in {"parse", "audit"}:
+        stage.add_argument("--run-id", required=name != "parse")
+        if name in {"parse", "legacy-parse", "audit"}:
             stage.add_argument("--model", required=True)
+        if name == "parse":
+            parsing = stage
         if name == "index":
             stage.add_argument("--project", help="GCP project for Vertex embeddings")
+    for command in [parsing, launch_cli]:
+        command.add_argument("--classifier-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_URL", ""))
+        command.add_argument("--adapter", default=os.getenv("CAREERGRAPH_JD_ADAPTER", ""))
+        command.add_argument("--adapter-version", default=os.getenv("CAREERGRAPH_JD_ADAPTER_VERSION", ""))
+        command.add_argument("--backup-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_BACKUP_URL") or None)
+    parsing.add_argument("--parse-run-id", help="Resume this frozen parsing run, even if endpoint metadata is unavailable")
+    parsing.add_argument("--threshold", type=float, default=0.01)
+    parsing.add_argument("--job-timeout", type=float, default=300)
+    parsing.add_argument("--concurrency", type=int, default=2)
+    parsing.add_argument("--aliases", default=str(ALIASES))
+    parsing.add_argument("--max-attempts", type=int, default=3)
+    parsing.add_argument("--classifier-timeout", type=float, default=30)
+    parsing.add_argument("--llm-timeout", type=float, default=60)
+    parsing.add_argument("--max-failure-rate", type=float, default=0)
+    parsing.add_argument("--max-carry-rate", type=float, default=0)
     args = cli.parse_args()
     store = ObjectStore(args.store)
     if args.command == "export-tracker":
@@ -68,9 +87,19 @@ def main() -> None:
     elif args.command == "launch":
         result = launch(store, project=args.project, region=args.region, model=args.model,
                         mode=args.mode, template_path=args.template, pipeline_root=args.pipeline_root,
-                        service_account=args.service_account, run_id=args.run_id)
+                        service_account=args.service_account, run_id=args.run_id,
+                        classifier_url=args.classifier_url, classifier_backup_url=args.backup_url,
+                        adapter=args.adapter, adapter_version=args.adapter_version)
     elif args.command == "parse":
-        result = parse_run(store, args.run_id, args.model)
+        config = ParseConfig(model=args.model, adapter=args.adapter, adapter_version=args.adapter_version,
+            classifier_url=args.classifier_url, backup_url=args.backup_url or None, threshold=args.threshold,
+            job_timeout=args.job_timeout, concurrency=args.concurrency,
+            aliases=args.aliases, max_attempts=args.max_attempts,
+            classifier_timeout=args.classifier_timeout, llm_timeout=args.llm_timeout,
+            max_failure_rate=args.max_failure_rate, max_carry_rate=args.max_carry_rate)
+        result = parse_run(store, args.run_id, args.model, config=config, parse_run_id=args.parse_run_id)
+    elif args.command == "legacy-parse":
+        result = parse_legacy_run(store, args.run_id, args.model)
     elif args.command == "audit":
         result = audit_run(store, args.run_id, args.model)
     elif args.command == "index":

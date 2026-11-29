@@ -11,6 +11,11 @@ directly, validate every source line, and cache scores in GCS by JD hash and
 the endpoint's content-derived model version. It is a standalone component;
 the daily preprocessing queue is not yet connected to it.
 
+[MS4 prepared-queue parsing (C)](src/job-pipeline/PARSING.md) implements batch
+execution, versioned reuse, per-job deadlines, recovery and an opt-in Vertex
+spec. Its production adapter is reserved for D; daily scheduling remains on
+the existing preprocessing-only spec until D/E validation.
+
 For the MS3 serverless Tracker-to-CareerGraph pipeline, see
 [cloud/README.md](cloud/README.md). The Docker Compose instructions below
 continue to run the fixed 239-job development baseline.

@@ -218,7 +218,7 @@ def decode_batch(response_text: str, batch: list[Block]):
 
 
 def parse_selected(job, selection: Selection, client=None, *, model: str | None = None,
-                   vocabulary: SkillVocabulary | None = None) -> ClassifiedJD:
+                   vocabulary: SkillVocabulary | None = None, on_progress=None) -> ClassifiedJD:
     vocabulary = vocabulary or SkillVocabulary()
     if selection.aliases_sha256 != vocabulary.sha256:
         raise ValueError("Selection and extraction must use the same alias vocabulary")
@@ -242,6 +242,8 @@ def parse_selected(job, selection: Selection, client=None, *, model: str | None 
             append(part, block, "rule")
     if pending and (client is None or not model):
         raise ValueError("Unstructured candidates require an LLM client and model")
+    if on_progress is not None:
+        on_progress(result.model_dump())
     for start in range(0, len(pending), 30):
         batch = pending[start:start + 30]
         contents = json.dumps({"candidates": [{"candidate_id": b.id, "section": b.heading,
@@ -261,6 +263,8 @@ def parse_selected(job, selection: Selection, client=None, *, model: str | None 
         for part, block in parts:
             append(part, block, "llm")
         result.reviewed_without_extraction.extend(empty)
+        if on_progress is not None:
+            on_progress(result.model_dump())
     # Deterministic order supports review and downstream versioned consumers.
     for group in [result.candidate_requirements, result.job_conditions, result.technical_context]:
         group.sort(key=lambda record: (record.line_nos[0], record.id))

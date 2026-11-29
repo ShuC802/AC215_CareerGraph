@@ -28,7 +28,7 @@ def prediction(text=TEXT, model=MODEL):
 
 
 @contextmanager
-def endpoint(*, model=MODEL, responses=None, metadata_status=200):
+def endpoint(*, model=MODEL, responses=None, metadata_status=200, score=0.001):
     state = {"model": model, "gets": 0, "posts": 0, "responses": list(responses or [])}
 
     class Handler(BaseHTTPRequestHandler):
@@ -58,7 +58,11 @@ def endpoint(*, model=MODEL, responses=None, metadata_status=200):
             if isinstance(action, int):
                 self.send(action, {"error": "temporary"})
             else:
-                self.send(200, action if isinstance(action, dict) else prediction(request["description_text"], state["model"]))
+                body = action if isinstance(action, dict) else prediction(request["description_text"], state["model"])
+                if not isinstance(action, dict):
+                    for row in body["lines"]:
+                        row["score"] = score
+                self.send(200, body)
 
         def log_message(self, *args):
             pass
@@ -206,3 +210,10 @@ def test_environment_configuration(tmp_path, monkeypatch):
     api = ClassifierClient.from_env(ObjectStore(str(tmp_path)))
     assert api.urls == ["https://model.example", "https://backup.example"]
     assert (api.timeout, api.max_attempts) == (12, 2)
+
+
+def test_pinned_model_drift_is_rejected_before_prediction(tmp_path):
+    with endpoint(model=OTHER) as service:
+        with pytest.raises(ClassifierUnavailable, match="pinned"):
+            client(tmp_path, service).classify(TEXT, expected_models={service["url"]: MODEL})
+        assert service["posts"] == 0

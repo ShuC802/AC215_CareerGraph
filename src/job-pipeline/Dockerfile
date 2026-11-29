@@ -4,6 +4,7 @@ WORKDIR /app
 COPY src/job-pipeline/pyproject.toml src/job-pipeline/uv.lock src/job-pipeline/
 RUN uv sync --locked --no-dev --project src/job-pipeline
 COPY schemas/ schemas/
+COPY data/aliases.json data/aliases.json
 COPY shared/ shared/
 COPY src/jd-parser/ src/jd-parser/
 COPY src/retrieval/ src/retrieval/

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -39,7 +40,7 @@ def _validate(job: dict, result: JDRequirements) -> None:
         raise ValueError("Duplicate requirement IDs")
 
 
-def parse_run(store: ObjectStore, run_id: str, model: str, client=None) -> dict:
+def parse_legacy_run(store: ObjectStore, run_id: str, model: str, client=None) -> dict:
     ingest = store.read_json(f"runs/{run_id}/ingest.json")
     jobs = read_jsonl(store.read_bytes(ingest["snapshot_key"]))
     client = client or OpenAICompatibleJDClient()
@@ -90,6 +91,18 @@ def parse_run(store: ObjectStore, run_id: str, model: str, client=None) -> dict:
     summary = {"run_id": run_id, "model": model, "counts": dict(counts), "job_count": len(jobs)}
     store.write_json(f"runs/{run_id}/parse_summary.json", summary, create_only=False)
     return summary
+
+
+def parse_run(store: ObjectStore, run_id: str | None, model: str, *, config=None, parse_run_id=None) -> dict:
+    """MS4 entry point: only the finalized preprocessing queue is consumed."""
+    from .parse_contract import ParseConfig
+    from .prepared_parsing import parse_prepared_run
+
+    config = config or ParseConfig(model=model, adapter=os.getenv("CAREERGRAPH_JD_ADAPTER", ""),
+        adapter_version=os.getenv("CAREERGRAPH_JD_ADAPTER_VERSION", ""),
+        classifier_url=os.getenv("CAREERGRAPH_CLASSIFIER_URL", ""),
+        backup_url=os.getenv("CAREERGRAPH_CLASSIFIER_BACKUP_URL") or None)
+    return parse_prepared_run(store, config, run_id=run_id, parse_run_id=parse_run_id)
 
 
 AUDIT_INSTRUCTION = """For each original JD line, identify only explicit requirements imposed on an applicant.

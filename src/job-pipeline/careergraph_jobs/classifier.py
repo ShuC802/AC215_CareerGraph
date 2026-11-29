@@ -129,7 +129,22 @@ class ClassifierClient:
         self._validate(description, record.get("predictions"), model)
         return record["predictions"]
 
-    def classify(self, description: str) -> ClassificationResult:
+    def model_versions(self) -> dict[str, str]:
+        """Resolve endpoint versions without making any prediction requests."""
+        versions, failures = {}, []
+        for url in self.urls:
+            try:
+                model = self._request(url, "/metadata", {"/metadata": 0, "/predict": 0}).get("model")
+                if not isinstance(model, str) or not VERSION_PATTERN.fullmatch(model):
+                    raise EndpointError("Invalid classifier model version")
+                versions[url] = model
+            except EndpointError as exc:
+                failures.append({"endpoint_url": url, "error": str(exc)})
+        if not versions:
+            raise ClassifierUnavailable(failures)
+        return versions
+
+    def classify(self, description: str, *, expected_models: dict[str, str] | None = None) -> ClassificationResult:
         if not isinstance(description, str) or not description.strip() or len(description) > 100_000:
             raise ValueError("JD description must contain 1 to 100000 characters")
         source_hash = hashlib.sha256(description.encode("utf-8")).hexdigest()
@@ -140,6 +155,8 @@ class ClassifierClient:
                 model = metadata.get("model")
                 if not isinstance(model, str) or not VERSION_PATTERN.fullmatch(model):
                     raise EndpointError("/metadata: expected a content-derived sha256 model version")
+                if expected_models is not None and expected_models.get(url) != model:
+                    raise EndpointError("/metadata: model changed from the pinned parsing run")
             except EndpointError as exc:
                 failures.append({"endpoint_url": url, "error": str(exc)})
                 continue

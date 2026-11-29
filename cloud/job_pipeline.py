@@ -59,8 +59,7 @@ def finalize_preprocessing_component(store: str, run_id: str):
     )
 
 
-@dsl.pipeline(name="careergraph-preprocess", description="Validate, diff and screen a Tracker export without parsing")
-def preprocess_pipeline(store: str, tracker_run_id: str, run_id: str):
+def preprocessing_tasks(store, tracker_run_id, run_id):
     validated = validate_export_component(store=store, tracker_run_id=tracker_run_id, run_id=run_id)
     validated.set_memory_limit("2Gi")
     ingested = ingest_diff_component(store=store, tracker_run_id=tracker_run_id,
@@ -74,6 +73,12 @@ def preprocess_pipeline(store: str, tracker_run_id: str, run_id: str):
     checked.set_memory_limit("2Gi")
     finalized = finalize_preprocessing_component(store=store, run_id=run_id).after(checked)
     finalized.set_memory_limit("2Gi")
+    return finalized
+
+
+@dsl.pipeline(name="careergraph-preprocess", description="Validate, diff and screen a Tracker export without parsing")
+def preprocess_pipeline(store: str, tracker_run_id: str, run_id: str):
+    preprocessing_tasks(store, tracker_run_id, run_id)
 
 
 @dsl.container_component
@@ -81,7 +86,7 @@ def parse_component(store: str, run_id: str, model: str):
     return dsl.ContainerSpec(
         image=IMAGE,
         command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "parse", "--run-id", run_id, "--model", model],
+        args=["--store", store, "legacy-parse", "--run-id", run_id, "--model", model],
     )
 
 
@@ -128,12 +133,46 @@ def full_pipeline(store: str, run_id: str, model: str, project: str):
     publish_component(store=store, run_id=run_id).after(indexed)
 
 
+@dsl.container_component
+def parse_prepared_component(store: str, run_id: str, model: str, classifier_url: str,
+                             adapter_spec: str, adapter_version: str, max_failure_rate: float,
+                             max_carry_rate: float, job_timeout: float, concurrency: int,
+                             classifier_backup_url: str, max_attempts: int, classifier_timeout: float, llm_timeout: float):
+    return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
+        args=["--store", store, "parse", "--run-id", run_id, "--model", model,
+              "--classifier-url", classifier_url, "--adapter", adapter_spec,
+              "--adapter-version", adapter_version, "--max-failure-rate", max_failure_rate,
+              "--max-carry-rate", max_carry_rate, "--job-timeout", job_timeout,
+              "--concurrency", concurrency, "--backup-url", classifier_backup_url,
+              "--max-attempts", max_attempts, "--classifier-timeout", classifier_timeout,
+              "--llm-timeout", llm_timeout])
+
+
+@dsl.pipeline(name="careergraph-preprocess-parse", description="Prepare Tracker JDs then parse the finalized queue")
+def preprocess_parse_pipeline(store: str, tracker_run_id: str, run_id: str, model: str,
+                              project: str, classifier_url: str, adapter_spec: str, adapter_version: str,
+                              max_failure_rate: float = 0.0, max_carry_rate: float = 0.0,
+                              job_timeout: float = 300.0, concurrency: int = 2,
+                              classifier_backup_url: str = "", max_attempts: int = 3,
+                              classifier_timeout: float = 30.0, llm_timeout: float = 60.0):
+    finalized = preprocessing_tasks(store, tracker_run_id, run_id)
+    parsed = parse_prepared_component(store=store, run_id=run_id, model=model,
+        classifier_url=classifier_url, adapter_spec=adapter_spec, adapter_version=adapter_version,
+        max_failure_rate=max_failure_rate, max_carry_rate=max_carry_rate,
+        job_timeout=job_timeout, concurrency=concurrency, classifier_backup_url=classifier_backup_url,
+        max_attempts=max_attempts, classifier_timeout=classifier_timeout, llm_timeout=llm_timeout).after(finalized)
+    parsed.set_env_variable("OPENAI_BASE_URL",
+        f"https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/endpoints/openapi")
+    parsed.set_memory_limit("4Gi")
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("--output", required=True)
-    cli.add_argument("--mode", choices=("preprocess", "full"), default="preprocess")
+    cli.add_argument("--mode", choices=("preprocess", "full", "preprocess-parse"), default="preprocess")
     args = cli.parse_args()
     if not IMAGE:
         cli.error("Set JOB_PIPELINE_IMAGE to the Artifact Registry image URI")
-    compiler.Compiler().compile(preprocess_pipeline if args.mode == "preprocess" else full_pipeline,
+    compiler.Compiler().compile({"preprocess": preprocess_pipeline, "full": full_pipeline,
+                                "preprocess-parse": preprocess_parse_pipeline}[args.mode],
                                 package_path=args.output)

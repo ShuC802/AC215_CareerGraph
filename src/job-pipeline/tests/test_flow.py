@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "cloud"))
 from careergraph_jobs.export_tracker import export_tracker
 from careergraph_jobs.ingest import ingest
 from careergraph_jobs.indexing import index_run
-from careergraph_jobs.parsing import audit_run, parse_run
+from careergraph_jobs.parsing import audit_run, parse_legacy_run as parse_run
 from careergraph_jobs.publish import publish
 from careergraph_jobs.storage import ObjectStore
 from tracker_export_producer import export as produce_tracker_export
