@@ -7,6 +7,17 @@ from kfp import compiler, dsl
 
 
 IMAGE = os.environ.get("JOB_PIPELINE_IMAGE", "")
+# The Vertex LLM endpoint must be a literal in the compiled spec. A pipeline
+# parameter inside an f-string passed to set_env_variable is NOT resolved at
+# runtime: the container received "{{channel:task=;name=project;...}}" as the
+# project and every LLM call failed with 403 (run pool_20261128_v3).
+LLM_PROJECT = os.environ.get("CAREERGRAPH_LLM_PROJECT", "")
+
+
+def vertex_openai_url() -> str:
+    if not LLM_PROJECT:
+        raise SystemExit("Set CAREERGRAPH_LLM_PROJECT to the GCP project that serves the Vertex LLM")
+    return f"https://aiplatform.googleapis.com/v1/projects/{LLM_PROJECT}/locations/global/endpoints/openapi"
 
 
 @dsl.container_component
@@ -121,14 +132,10 @@ def publish_component(store: str, run_id: str):
 def full_pipeline(store: str, run_id: str, model: str, project: str):
     # Parser and audit use the existing OpenAI-compatible Vertex MaaS client.
     # KFP container tasks do not inherit Cloud Run Job environment variables.
-    vertex_openai_url = (
-        f"https://aiplatform.googleapis.com/v1/projects/{project}/"
-        "locations/global/endpoints/openapi"
-    )
     parsed = parse_component(store=store, run_id=run_id, model=model)
-    parsed.set_env_variable("OPENAI_BASE_URL", vertex_openai_url)
+    parsed.set_env_variable("OPENAI_BASE_URL", vertex_openai_url())
     audited = audit_component(store=store, run_id=run_id, model=model).after(parsed)
-    audited.set_env_variable("OPENAI_BASE_URL", vertex_openai_url)
+    audited.set_env_variable("OPENAI_BASE_URL", vertex_openai_url())
     indexed = index_component(store=store, run_id=run_id, project=project).after(audited)
     publish_component(store=store, run_id=run_id).after(indexed)
 
@@ -163,8 +170,7 @@ def preprocess_parse_pipeline(store: str, tracker_run_id: str, run_id: str, mode
         job_timeout=job_timeout, concurrency=concurrency, classifier_backup_url=classifier_backup_url,
         max_attempts=max_attempts, classifier_timeout=classifier_timeout, llm_timeout=llm_timeout,
         parser=parser).after(finalized)
-    parsed.set_env_variable("OPENAI_BASE_URL",
-        f"https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/endpoints/openapi")
+    parsed.set_env_variable("OPENAI_BASE_URL", vertex_openai_url())
     parsed.set_memory_limit("4Gi")
 
 
