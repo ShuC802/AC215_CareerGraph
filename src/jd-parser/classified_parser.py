@@ -148,6 +148,9 @@ responsibility or benefits section. Separate candidate_requirement (explicit app
 experience, education or concrete capabilities), job_condition (authorization, location, onsite
 days, enrollment, graduation/start dates, duration, GPA), and technical_context (team tools/stack).
 Pure duties, soft traits, company/benefit/legal text with no relevant content may have no parts.
+Each candidate's text is the ONLY source for that candidate's source_quote. Its section is
+context for priority, never evidence to extract or quote. If text is only 'Equal Employment
+Opportunity Statement', return parts=[] even when section mentions an experience requirement.
 Return JSON with only items, exactly once per candidate_id. Each item has candidate_id and parts.
 Each part has category, source_quote (EXACT nonempty source substring), priority (required,
 preferred, unspecified), kind (skill, experience, education, capability, condition, technology),
@@ -168,6 +171,8 @@ qualification_any_of=[{"degree":"any","min_years":3}], skill_groups=null, and a 
 part with skill_groups=[["SQL"]], qualification_any_of=null. Both keep the original quote.
 Degrees are candidate_requirement/education, never job_condition. Job conditions always have
 kind=condition, a nonnull condition_type, and null skill_groups and qualification_any_of.
+min_years means professional experience, not years spent in education. '15 years full time
+education' stays an education record with qualification_any_of=null and status=needs_review.
 Use unspecified when required/preferred is not explicit in the line or its section. Technical
 context has kind technology and priority unspecified. Job conditions have kind condition and a
 condition_type. Only job conditions have value_raw. Do not infer skills or missing requirements.
@@ -186,7 +191,8 @@ Output JSON only. Each parts array may be empty when no relevant content can be 
 def ground(part: ExtractedPart, block: Block) -> ExtractedPart:
     quote = _verbatim_span(block.quote, part.source_quote)
     if not quote:
-        raise ValueError(f"{block.id}: extracted quote is absent from original candidate")
+        raise ValueError(f"{block.id}: source_quote must be a substring of candidate text, not section. "
+                         f"Candidate text: {block.quote!r}")
     part = part.model_copy(update={"source_quote": quote})
     if part.value_raw is not None and part.value_raw not in quote:
         raise ValueError(f"{block.id}: condition value is not grounded")
@@ -201,7 +207,9 @@ def ground(part: ExtractedPart, block: Block) -> ExtractedPart:
             if path.degree != "any" and not re.search(degree_patterns[path.degree], quote, re.I):
                 raise ValueError(f"{block.id}: degree is not grounded")
             if path.min_years is not None:
-                if path.min_years < 0 or not re.search(rf"(?<!\d){path.min_years:g}\+?\s+years?\b", quote, re.I):
+                years = [float(match.group(1)) for match in re.finditer(
+                    r"(?<![\d.])(\d+(?:\.\d+)?)\+?(?:\s*(?:[-‐‑‒–—]|to)\s*\d+(?:\.\d+)?\+?)?\s+years?\b", quote, re.I)]
+                if path.min_years < 0 or path.min_years not in years:
                     if path.min_years != 0 or not re.search(r"no\s+experience\s+required", quote, re.I):
                         raise ValueError(f"{block.id}: experience years are not grounded")
         expected = _generic_qualification_paths(quote)

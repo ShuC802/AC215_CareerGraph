@@ -38,6 +38,29 @@ def test_repair_feedback_identifies_candidate_and_incompatible_field():
     assert "kind=experience requires skill_groups=null" in str(error.value)
 
 
+@pytest.mark.parametrize("text,minimum", [("3–5 years of work experience", 3),
+    ("3-5 years of work experience", 3), ("3 to 5 years of work experience", 3),
+    ("Minimum 7.5 year(s) of experience is required", 7.5)])
+def test_experience_range_lower_bound_and_parenthesized_years_are_grounded(text, minimum):
+    from classified_parser import Block, ExtractedPart, ground
+    part = ExtractedPart(category="candidate_requirement", source_quote=text,
+        priority="required", kind="experience", qualification_any_of=[{"degree": "any", "min_years": minimum}])
+    block = Block("C20", text, [20], "Requirements", "required")
+    assert ground(part, block).qualification_any_of[0].min_years == minimum
+    with pytest.raises(ValueError, match="years are not grounded"):
+        ground(part.model_copy(update={"qualification_any_of": [
+            part.qualification_any_of[0].model_copy(update={"min_years": minimum + 2})]}), block)
+
+
+def test_section_heading_cannot_be_used_as_candidate_evidence():
+    from classified_parser import Block, ExtractedPart, ground
+    quote = "Minimum 7.5 year(s) of experience is required"
+    part = ExtractedPart(category="candidate_requirement", source_quote=quote,
+        priority="required", kind="experience")
+    with pytest.raises(ValueError, match="substring of candidate text, not section"):
+        ground(part, Block("C34", "Equal Employment Opportunity Statement", [34], quote, "required"))
+
+
 def response(text, scores=None):
     from clause_router import _BULLET
     rows = []
