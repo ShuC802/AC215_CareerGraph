@@ -40,8 +40,10 @@ class ExtractedPart(BaseModel):
             raise ValueError("Job conditions need a condition_type")
         if self.category != "job_condition" and (self.condition_type is not None or self.value_raw is not None):
             raise ValueError("Condition fields belong only to job conditions")
-        if self.skill_groups is not None and (self.kind not in {"skill", "technology"}
-                or not self.skill_groups or any(not group or any(not name.strip() for name in group) for group in self.skill_groups)):
+        if self.skill_groups is not None and self.kind not in {"skill", "technology"}:
+            raise ValueError(f"kind={self.kind} requires skill_groups=null; use a separate kind=skill part for named skills")
+        if self.skill_groups is not None and (not self.skill_groups
+                or any(not group or any(not name.strip() for name in group) for group in self.skill_groups)):
             raise ValueError("Skill groups must contain nonempty source names")
         if self.qualification_any_of is not None and (self.category != "candidate_requirement"
                 or self.kind not in {"education", "experience"} or not self.qualification_any_of):
@@ -156,6 +158,16 @@ gpa/other), value_raw (null or an exact source substring), status (resolved or n
 Skill groups are AND, names within each group are OR. Qualification paths are OR, degree AND years
 within a path. Preserve the entire quote for AND/OR, negation and exceptions; mark partial or
 unrepresentable structures needs_review. Never turn a team's tool list into a required qualification.
+Field combinations are strict: skill_groups is allowed ONLY for kind skill or technology;
+use null for experience, education, capability and condition. qualification_any_of is allowed
+ONLY for candidate_requirement with kind education or experience. All other parts use null.
+An experience sentence mentioning tools can have a skill part and a separate experience part
+sharing the complete original quote. Do not put skill_groups on an experience part.
+For example, '3 years of experience with SQL' may produce a kind=experience part with
+qualification_any_of=[{"degree":"any","min_years":3}], skill_groups=null, and a kind=skill
+part with skill_groups=[["SQL"]], qualification_any_of=null. Both keep the original quote.
+Degrees are candidate_requirement/education, never job_condition. Job conditions always have
+kind=condition, a nonnull condition_type, and null skill_groups and qualification_any_of.
 Use unspecified when required/preferred is not explicit in the line or its section. Technical
 context has kind technology and priority unspecified. Job conditions have kind condition and a
 condition_type. Only job conditions have value_raw. Do not infer skills or missing requirements.
@@ -182,7 +194,9 @@ def ground(part: ExtractedPart, block: Block) -> ExtractedPart:
         if any(name not in quote for name in group):
             raise ValueError(f"{block.id}: skill name is not grounded")
     if part.qualification_any_of:
-        degree_patterns = {"bachelor": r"\b(?:bachelor|BS)\b", "master": r"\b(?:master|MS)\b", "phd": r"\b(?:ph\.?d|doctorate)\b"}
+        degree_patterns = {"bachelor": r"\b(?:bachelor|B\.?(?:Sc?|A)\.?)\b",
+                           "master": r"\b(?:master|M\.?(?:Sc?|A)\.?)\b",
+                           "phd": r"\b(?:ph\.?d\.?|doctorate)\b"}
         for path in part.qualification_any_of:
             if path.degree != "any" and not re.search(degree_patterns[path.degree], quote, re.I):
                 raise ValueError(f"{block.id}: degree is not grounded")
@@ -211,7 +225,10 @@ def decode_batch(response_text: str, batch: list[Block]):
         if not item["parts"]:
             empty.append(cid)
         for item_part in item["parts"]:
-            parts.append((ground(ExtractedPart.model_validate(item_part), expected[cid]), expected[cid]))
+            try:
+                parts.append((ground(ExtractedPart.model_validate(item_part), expected[cid]), expected[cid]))
+            except ValueError as exc:
+                raise ValueError(f"{cid}: {exc}") from exc
     if received != set(expected):
         raise ValueError("LLM omitted candidate IDs")
     return parts, empty

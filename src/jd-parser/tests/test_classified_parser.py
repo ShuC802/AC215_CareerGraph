@@ -12,6 +12,32 @@ from candidate_selection import SkillVocabulary, rescue_reason, select_lines  # 
 from classified_parser import blocks, parse_selected  # noqa: E402 - test module paths
 
 
+@pytest.mark.parametrize("degree,text", [
+    ("bachelor", "B.S. in Computer Science"), ("bachelor", "B.A. in Statistics"),
+    ("bachelor", "B.Sc. in Mathematics"), ("master", "M.S. in Computer Science"),
+    ("master", "M.S in Computer Science"), ("master", "M.A. in Statistics"),
+    ("master", "M.Sc. in Mathematics"), ("phd", "Ph.D. in Computer Science"),
+])
+def test_dotted_degree_abbreviations_are_grounded(degree, text):
+    from classified_parser import Block, ExtractedPart, ground
+    part = ExtractedPart(category="candidate_requirement", source_quote=text,
+        priority="required", kind="education", qualification_any_of=[{"degree": degree, "min_years": None}])
+    assert ground(part, Block("C1", text, [1], "Requirements", "required")).source_quote == text
+    with pytest.raises(ValueError, match="degree is not grounded"):
+        ground(part.model_copy(update={"source_quote": "No degree required"}),
+               Block("C1", "No degree required", [1], "Requirements", "required"))
+
+
+def test_repair_feedback_identifies_candidate_and_incompatible_field():
+    from classified_parser import Block, decode_batch
+    text = "Experience with SQL"
+    payload = {"items": [{"candidate_id": "C19", "parts": [{"category": "candidate_requirement",
+        "source_quote": text, "priority": "required", "kind": "experience", "skill_groups": [["SQL"]]}]}]}
+    with pytest.raises(ValueError, match="C19:.*") as error:
+        decode_batch(json.dumps(payload), [Block("C19", text, [19], "Requirements", "required")])
+    assert "kind=experience requires skill_groups=null" in str(error.value)
+
+
 def response(text, scores=None):
     from clause_router import _BULLET
     rows = []
