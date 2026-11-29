@@ -70,7 +70,7 @@ serves it on one experimental API route.
 | Vertex ML pipeline | [Preprocessing run guide](cloud/README.md#first-vertex-preprocessing-run): publish the six-task image and spec from `ms4-jasper`, then submit the spec in `us-central1` using the documented GCS paths, service account, and parameters. The workflow does not automatically submit a Vertex run. |
 | Vertex training pipeline | [Pipeline guide](cloud/line_classifier_train/README.md#pipeline-prepare-train-evaluate): three steps check the labelled lines, train Model 1 (TF-IDF and logistic regression), and score it on the human-labelled test lines. The run fails when test F1 is below `0.88`. Run `careergraph-line-classifier-20261113234627` completed in a team member's own GCP project (`ap-215`) with test F1 `0.9048`, under a service account limited to Vertex AI and one bucket. It trains Model 1, not the deployed Model 3, and nothing starts it automatically. |
 | Cloud Run deployment | [Serving guide](cloud/line_classifier_serve/README.md#deploy-in-the-google-cloud-console): stage the exported five-epoch model, build the image with Cloud Build, and deploy its pinned digest with 2 CPUs, 4 GiB memory, port 8080, concurrency 1. The deployed service is `ms3-model` in `us-central1`. |
-| API | `GET /health` checks readiness; `POST /predict` accepts JSON with `description_text` and returns each line's score and `keep` decision. The request below uses the deployed service. |
+| API | `GET /health` checks readiness; `GET /metadata` returns the content-derived model version; `POST /predict` accepts JSON with `description_text` and returns the same version and each line's score and native `keep` decision. The request below uses the deployed service. |
 | Monitoring | Cloud Run sends HTTP request logs, prediction line count and duration, and prediction exceptions to Cloud Logging. In Google Cloud Console, open **Cloud Run > ms3-model > Observability > Logs**; filter to the service or revision to inspect requests and errors. The server does not log the JD body. |
 | API tests | Run `python -m unittest discover -s cloud/line_classifier_serve -p test_server.py -v` for the request contract; the deployed `/predict` response below is the live integration check. |
 
@@ -83,7 +83,9 @@ curl -sS -X POST 'https://ms3-model-553070656067.us-central1.run.app/predict' \
 The response is JSON with `model` and a `lines` array. Each line contains
 `line_no`, `text`, `section_heading`, `is_heading` (`0` or `1`), `score`
 (a value from 0 to 1), and `keep` (a Boolean based on the model's selected
-threshold). For example, abbreviated scores from a live request:
+threshold). The following abbreviated response is historical MS3 evidence;
+the current `model` field uses the content-derived version returned by
+`GET /metadata` ([MS4 deployment and cache check](cloud/line_classifier_serve/README.md#current-cloud-run-deployment)).
 
 ```json
 {

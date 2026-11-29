@@ -87,3 +87,10 @@ exhaustion, permanent errors, malformed predictions, version mismatch,
 backup use, corrupt cache and concurrent create-only writes. Serving tests
 also prove that weight, tokenizer and scoring-code changes alter the version.
 All are included in the normal CI suites; no live endpoint or GCS is needed.
+
+The [November 28 live check](../../deliverables/ms4-classifier-client-validation.json)
+scored a 5,073-character real JD (32 lines) through the deployed Model3 and
+then reused its GCS cache with a new client. Prediction request counts were
+**1 then 0**; the cache object's generation was identical. Client durations
+including HTTP and GCS operations were 7.500 and 0.843 seconds. This is a
+single transport/cache verification, not a classifier-quality benchmark.

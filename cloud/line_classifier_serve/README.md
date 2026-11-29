@@ -55,13 +55,35 @@ separate.
 ## Current Cloud Run deployment
 
 The `ms3-model` service in project `ms3-run-513900`, region `us-central1`,
-serves the verified image above on port `8080`. Revision `ms3-model-00001-kbj`
-became healthy and received all traffic. A live request to
-`https://ms3-model-553070656067.us-central1.run.app/predict` returned scored
-lines, including `keep=true` for `Experience with Python and SQL`. This checks
-the deployed API, not the downstream JD parser or preprocessing pipeline.
+now serves revision `ms3-model-00002-6mv` (November 28, 2026), image:
 
-In Cloud Shell, from a clean `ms3-jasper` checkout:
+```text
+us-central1-docker.pkg.dev/ms3-run-513900/ms3/line-classifier-serve@sha256:603675b1015762f0dc61a83daffc2a41d5f0ed2b776a26a243975c408980fede
+```
+
+Cloud Build `23beea49-c2ef-4fd1-ba0d-8cc77832f026` built and passed a real-model
+HTTP smoke test. The build used the immutable November 11 serving image as
+its base and overlaid the new server, preserving its exported weights and
+inference dependencies. Only the deployed container image changed; resource,
+concurrency, timeout, service-account, scaling and access settings were verified
+against the previous service configuration.
+
+The model identifier is
+`careergraph-line-classifier-v2-sha256-6d348607e40ece037085e59a1019eea470bea4634a3ba94e76930b163c716d62`.
+Both the existing public URL
+`https://ms3-model-553070656067.us-central1.run.app` and the service's canonical
+URL `https://ms3-model-avsnbeymtq-uc.a.run.app` address this service.
+
+The [live client verification](../../deliverables/ms4-classifier-client-validation.json)
+used one real JD from prepared run `run_tracker-2026-11-27`: 5,073 characters,
+32 source lines and 32 validated scores. Two independent clients used an
+isolated GCS cache. The first made one prediction request; the second made
+zero prediction requests and retained the same GCS object generation. Each
+made one metadata request. This checks transport and caching, not model
+classification quality or downstream parsing.
+
+To rebuild from the original exported weights in Cloud Shell, use a clean
+`ms4-jasper` checkout:
 
 ```bash
 PROJECT=ms3-run-513900
@@ -118,13 +140,14 @@ verified image digest (use the digest, not a mutable tag):
 ```bash
 gcloud run deploy ms3-model \
   --project=ms3-run-513900 --region=us-central1 \
-  --image=us-central1-docker.pkg.dev/ms3-run-513900/ms3/line-classifier-serve@sha256:abb14b817a206a5c4a7222f36a7ebf2f18fbfdedc1b90d327d009e624c0b01db \
+  --image=us-central1-docker.pkg.dev/ms3-run-513900/ms3/line-classifier-serve@sha256:603675b1015762f0dc61a83daffc2a41d5f0ed2b776a26a243975c408980fede \
   --cpu=2 --memory=4Gi --port=8080 --concurrency=1 \
   --min-instances=0 --timeout=300 --allow-unauthenticated
 ```
 
-The current service was created in the Cloud Console; this command documents
-the same deployment settings for a new project or revision.
+The original service was created in the Cloud Console. The MS4 revision was
+updated through the Cloud Run v2 API with update mask `template.containers`;
+the command above documents the equivalent image and resource configuration.
 
 The service loads the model once at startup. A first request after scaling from
 zero can wait for model load. `GET /health` reports ready only after load. The
