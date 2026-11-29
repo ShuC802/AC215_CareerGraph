@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "schemas"))
 sys.path.insert(0, str(ROOT / "shared"))
 
-from jd_parser import PARSER_VERSION, parse_job
-from job_store import connect, import_snapshot, load_jobs, saved_parse, save_parse
-from llm_client import call_json
+from jd_parser import PARSER_VERSION, parse_job  # noqa: E402
+from job_store import connect, import_snapshot, load_jobs, saved_parse, save_parse  # noqa: E402
+from llm_client import call_json  # noqa: E402
 
 
 class OpenAICompatibleJDClient:

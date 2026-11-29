@@ -17,7 +17,7 @@ from clause_router import route  # noqa: E402
     "src:0f9ed63af263ab170940",
 ])
 def test_real_astera_compensation_section_adds_no_applicant_conditions(job_id):
-    jobs = json.loads((REPO / "data/jobs/job.json").read_text())
+    jobs = json.loads((REPO / "data/jobs/job.json").read_text(encoding="utf-8"))
     text = next(job["description_text"] for job in jobs if job["job_id"] == job_id)
     heading = "Internship experience and compensation"
     before, employer_information = text.split(heading, 1)

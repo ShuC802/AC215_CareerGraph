@@ -88,8 +88,8 @@ def clean_html(text: str) -> str:
     parser = _Text()
     parser.feed(text)
     parser.close()
-    lines = [re.sub(r"\s+", " ", l).strip() for l in "".join(parser.parts).splitlines()]
-    return "\n".join(l for l in lines if l and l != "•")
+    lines = [re.sub(r"\s+", " ", ln).strip() for ln in "".join(parser.parts).splitlines()]
+    return "\n".join(ln for ln in lines if ln and ln != "•")
 
 
 def shingles(text: str, k: int = 8) -> set[str]:
@@ -151,7 +151,7 @@ def main() -> int:
         if max_jaccard(j["description"]) >= args.dup_jaccard:
             dropped["overlap: near-duplicate text of a snapshot job"] += 1
             continue
-        lines = [l for l in j["description"].splitlines() if l.strip()]
+        lines = [ln for ln in j["description"].splitlines() if ln.strip()]
         if len(lines) > args.max_lines:
             dropped[f"longer than {args.max_lines} lines"] += 1
             continue
@@ -184,7 +184,7 @@ def main() -> int:
         jid = f"x2:{j['provider']}:{j['requisition_id']}"
         text = j["description"]
         if j["provider"] == "smartrecruiters":
-            text = "\n".join(SR_HEADINGS.get(l.strip(), l) for l in text.splitlines())
+            text = "\n".join(SR_HEADINGS.get(ln.strip(), ln) for ln in text.splitlines())
         heading_text, heading_kind = "", ""
         for number, raw in enumerate(text.splitlines(), 1):
             if not raw.strip():

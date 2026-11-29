@@ -4,8 +4,11 @@ services:
       context: .
       dockerfile: src/api-service/Dockerfile
     environment:
-      GCP_PROJECT_ID: ${GCP_PROJECT_ID:?Set GCP_PROJECT_ID in the local .env file}
-      OPENAI_BASE_URL: https://aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID}/locations/global/endpoints/openapi
+      # Leave GCP_PROJECT_ID unset to run the credential-free offline demo (sample resume only).
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
+      # auto: offline demo mode when no GCP project is set; 1 forces it; 0 turns it off.
+      CAREERGRAPH_OFFLINE: ${CAREERGRAPH_OFFLINE:-auto}
+      OPENAI_BASE_URL: https://aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID:-}/locations/global/endpoints/openapi
       OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-oss-120b-maas}
       RESUME_MODEL: ${RESUME_MODEL:-openai/gpt-oss-120b-maas}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-180}

@@ -9,14 +9,15 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "src/retrieval"))
 import chunk_store  # noqa: E402
 import retrieve  # noqa: E402
-from test_chunk_store import database  # noqa: E402,F401; isolated-schema fixture
+# Re-export the isolated-schema fixture from test_chunk_store so pytest can find it here.
+from test_chunk_store import database  # noqa: E402, F401
 
 
-def test_real_snapshot_rag_handoff(database, monkeypatch, tmp_path):
+def test_real_snapshot_rag_handoff(database, monkeypatch, tmp_path):  # noqa: F811
     url, _ = database
     monkeypatch.delenv("RETRIEVAL_DATABASE_URL", raising=False)
     profile_path = REPO / "src/matcher/tests/profiles/09_ms_stats_student.json"
-    resume = json.loads(profile_path.read_text())
+    resume = json.loads(profile_path.read_text(encoding="utf-8"))
     preferences = {"role_families": ["DS"], "levels": ["intern", "campus", "new_grad"]}
     query_vector = [1.0] + [0.0] * 767
     monkeypatch.setattr(retrieve, "project_id", lambda: "offline-test")
@@ -49,7 +50,7 @@ def test_real_snapshot_rag_handoff(database, monkeypatch, tmp_path):
         "--jobs", str(retrieve.JOBS), "--jd", str(jd_path), "--context", str(context_path),
         "--out", str(match_dir), "--offline"], capture_output=True, text=True, cwd=REPO)
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    matches = [json.loads(path.read_text()) for path in match_dir.glob("*.json")
+    matches = [json.loads(path.read_text(encoding="utf-8")) for path in match_dir.glob("*.json")
                if path.name != "ranking.json"]
     assert {match["job_id"] for match in matches} == set(baseline["job_ids"])
     for match in matches:
@@ -61,4 +62,4 @@ def test_real_snapshot_rag_handoff(database, monkeypatch, tmp_path):
         "--matches", str(match_dir), "--jd", str(jd_path), "--out", str(report_path)],
         capture_output=True, text=True, cwd=REPO)
     assert report.returncode == 0, report.stdout + report.stderr
-    assert len(json.loads(report_path.read_text())["jobs"]) == len(selected)
+    assert len(json.loads(report_path.read_text(encoding="utf-8"))["jobs"]) == len(selected)

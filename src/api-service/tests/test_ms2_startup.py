@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -9,6 +10,7 @@ import sys
 import pytest
 
 
+@pytest.mark.skipif(shutil.which("sh") is None, reason="needs a POSIX shell (runs in Linux CI)")
 @pytest.mark.parametrize("prepare_status", [0, 23])
 def test_ms2_startup_prepares_before_serving(tmp_path, prepare_status):
     repo = Path(__file__).resolve().parents[3]
@@ -29,7 +31,7 @@ def test_ms2_startup_prepares_before_serving(tmp_path, prepare_status):
         env["COMPOSE_PROJECT_NAME"] = "isolated-test"
     result = subprocess.run(["sh", "scripts/run_ms2.sh", "-f", "extra.yaml"],
                             cwd=repo, env=env, capture_output=True, text=True)
-    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     assert result.returncode == prepare_status
     assert len(calls) == (1 if prepare_status else 2)
     assert all(call[0] == ("isolated-test" if prepare_status else "careergraph-ms2") for call in calls)

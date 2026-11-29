@@ -1,0 +1,12 @@
+[project]
+name = "careergraph-e2e"
+version = "0.1.0"
+description = "Browser end-to-end tests for the CareerGraph app"
+requires-python = ">=3.11"
+dependencies = [
+    "pytest>=8,<9",
+    "playwright>=1.48,<2",
+]
+
+[tool.uv]
+package = false

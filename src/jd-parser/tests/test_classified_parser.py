@@ -8,8 +8,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "schemas"), str(ROOT / "src/jd-parser")]
-from candidate_selection import SkillVocabulary, rescue_reason, select_lines
-from classified_parser import blocks, parse_selected
+from candidate_selection import SkillVocabulary, rescue_reason, select_lines  # noqa: E402 - test module paths
+from classified_parser import blocks, parse_selected  # noqa: E402 - test module paths
 
 
 def response(text, scores=None):
@@ -135,15 +135,23 @@ def test_invalid_scores_fail_closed(score):
 def test_predictions_must_match_original_source(damage):
     text = "Requirements\nProficiency in SQL"
     r = response(text)
-    if damage == "missing": r["lines"].pop()
-    elif damage == "duplicate": r["lines"].append(r["lines"][0])
-    elif damage == "wrong_text": r["lines"][0]["text"] = "Other text"
-    else: r["lines"][0]["line_no"] = 100
-    with pytest.raises(ValueError): select_lines(text, r)
+    if damage == "missing":
+        r["lines"].pop()
+    elif damage == "duplicate":
+        r["lines"].append(r["lines"][0])
+    elif damage == "wrong_text":
+        r["lines"][0]["text"] = "Other text"
+    else:
+        r["lines"][0]["line_no"] = 100
+    with pytest.raises(ValueError):
+        select_lines(text, r)
 
 
 class FakeClient:
-    def __init__(self, items): self.models = self; self.items = items; self.requests = []
+    def __init__(self, items):
+        self.models = self
+        self.items = items
+        self.requests = []
     def generate_content(self, **kwargs):
         self.requests.append(kwargs)
         return SimpleNamespace(text=json.dumps({"items": self.items}))
@@ -181,7 +189,9 @@ def test_format_repair_is_bounded_and_does_not_duplicate_partial_items():
         return {"category": "candidate_requirement", "source_quote": quote,
             "priority": "unspecified", "kind": "capability"}
     class RepairClient:
-        def __init__(self): self.models = self; self.calls = 0
+        def __init__(self):
+            self.models = self
+            self.calls = 0
         def generate_content(self, **kwargs):
             self.calls += 1
             items = [{"candidate_id": "C1", "parts": [part(text.splitlines()[0])]}]

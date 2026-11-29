@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src" / "retrieval"))
-from retrieve import JDS, JOBS, RERANK_VERSION, load_catalog, shortlist  # noqa: E402
+from retrieve import JDS, JOBS, RERANK_VERSION, load_catalog, project_id, shortlist  # noqa: E402
 from catalog import Catalog, load_catalog_release  # noqa: E402
 from careergraph_jobs.storage import ObjectStore  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
@@ -28,6 +28,10 @@ from skill_predictions import related_skills, router as skill_predictions_router
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
+SAMPLE_PROFILE = REPO / "data" / "demo" / "sample_resume_profile.json"
+OFFLINE_UPLOAD_MESSAGE = ("This app is running in offline demo mode (no Google Cloud project is configured), "
+                          "so it can only use the sample resume. To read your own resume, set GCP_PROJECT_ID "
+                          "in .env and sign in with `gcloud auth application-default login`.")
 MAX_BYTES = 10 * 1024 * 1024
 ROLES = {"DA", "DS", "MLE", "DE"}
 LEVELS = {"intern", "campus", "new_grad"}
@@ -39,6 +43,23 @@ app = FastAPI(title="CareerGraph demo API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
                    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["*"])
 app.include_router(skill_predictions_router)
+
+
+def offline_mode() -> bool:
+    """Offline demo mode: no LLM or embedding calls.
+
+    CAREERGRAPH_OFFLINE=1 forces it; =auto (the Docker Compose default) turns it on only when no
+    Google Cloud project is configured, so `docker compose up` works without credentials.
+    Unset or 0 keeps the normal cloud-backed pipeline."""
+    setting = os.environ.get("CAREERGRAPH_OFFLINE", "").strip().lower()
+    if setting in {"1", "true", "yes"}:
+        return True
+    if setting == "auto":
+        try:
+            project_id()
+        except ValueError:
+            return True
+    return False
 
 
 def now() -> str:
@@ -151,6 +172,8 @@ def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:
 
 
 def retrieval_mode() -> str:
+    if offline_mode():
+        return f"{RERANK_VERSION}+offline"
     if os.environ.get("RETRIEVAL_DATABASE_URL"):
         from chunk_store import VERSION
         return f"{RERANK_VERSION}+{VERSION}"
@@ -205,18 +228,26 @@ def partial_result(folder: Path, catalog: Catalog | None = None) -> dict | None:
 
 def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog | None = None) -> None:
     try:
+        offline = offline_mode()
         state(folder, "running", "resume_parsing")
         resume_path = folder / input_name
         profile_dir = folder / "profile"
-        command(folder, "resume_parsing", [str(REPO / "src" / "resume-extractor" / "extract.py"),
-                                           str(resume_path), "--resume-id", folder.name,
-                                           "--out", str(profile_dir)])
+        if offline:
+            # The demo profile is the sample resume, already structured; no LLM call.
+            if input_name != "resume.txt":
+                raise RuntimeError(OFFLINE_UPLOAD_MESSAGE)
+            demo = json.loads(SAMPLE_PROFILE.read_text(encoding="utf-8"))
+            write_json(profile_dir / "resume_profile.json", {**demo, "resume_id": folder.name})
+        else:
+            command(folder, "resume_parsing", [str(REPO / "src" / "resume-extractor" / "extract.py"),
+                                               str(resume_path), "--resume-id", folder.name,
+                                               "--out", str(profile_dir)])
         profile = json.loads((profile_dir / "resume_profile.json").read_text(encoding="utf-8"))
 
         state(folder, "running", "retrieval")
         catalog = catalog or load_catalog_release()
         retrieval = shortlist(profile, preferences, index_path=catalog.vectors,
-                              jobs_path=catalog.jobs, jds_path=catalog.jds)
+                              jobs_path=catalog.jobs, jds_path=catalog.jds, offline=offline)
         write_json(folder / "retrieval.json", retrieval)
         write_json(folder / "preliminary.json", preliminary(retrieval, catalog))
         chosen = set(retrieval["job_ids"])
@@ -246,6 +277,8 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
                       "--preferences", str(folder / "preferences.json"),
                       "--jobs", str(catalog.jobs), "--jd", str(shortlist_path),
                       "--out", str(matches), "--workers", "2"]
+        if offline:
+            match_args.append("--offline")  # LLM-routed requirements are reported as not checked
         if "context" in retrieval:
             context_path = folder / "context.json"
             write_json(context_path, retrieval["context"])
@@ -269,7 +302,7 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "api_version": "progressive-v1"}
+    return {"ok": True, "api_version": "progressive-v1", "mode": "offline" if offline_mode() else "online"}
 
 
 @app.post("/runs", status_code=202)
@@ -282,6 +315,8 @@ async def start(resume_file: UploadFile | None = File(None),
     if not role_families or not levels or len(role_families) != len(set(role_families)) \
             or len(levels) != len(set(levels)) or set(role_families) - ROLES or set(levels) - LEVELS:
         raise HTTPException(422, "Choose valid, nonduplicate roles and levels")
+    if not sample_resume and offline_mode():
+        raise HTTPException(422, OFFLINE_UPLOAD_MESSAGE)
     if sample_resume:
         name, content = "sample_resume.txt", SAMPLE.read_bytes()
     else:

@@ -14,7 +14,7 @@ folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "ex
 
 
 def load(name, model):
-    obj = model.model_validate(json.loads((folder / name).read_text()))
+    obj = model.model_validate(json.loads((folder / name).read_text(encoding="utf-8")))
     print(f"ok   {name}")
     return obj
 

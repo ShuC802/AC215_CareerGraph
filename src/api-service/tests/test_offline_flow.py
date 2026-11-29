@@ -1,0 +1,100 @@
+"""Integration test: one sample-resume request through the real pipeline in offline demo mode.
+
+API -> demo resume profile -> BM25 shortlist -> matcher (subprocess, --offline) ->
+recommender (subprocess) -> result cards. No cloud credentials or network calls are used.
+"""
+
+import json
+import sys
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "src" / "api-service"))
+import app as api  # noqa: E402
+import retrieve  # noqa: E402
+
+ACTIONS = {"apply", "reframe", "build", "needs_review"}
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    monkeypatch.setenv("CAREERGRAPH_OFFLINE", "1")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:9/v1")   # unreachable: any LLM call would fail
+    monkeypatch.delenv("RETRIEVAL_DATABASE_URL", raising=False)
+    monkeypatch.setattr(api, "RUNS", tmp_path / "runs")
+
+    def fail(*args, **kwargs):
+        raise AssertionError("offline mode must not call the embedding API")
+    monkeypatch.setattr(retrieve, "embed", fail)
+    with TestClient(api.app) as test_client:
+        yield test_client
+
+
+def wait_for(client, run_id, timeout=120):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        state = client.get(f"/runs/{run_id}").json()
+        if state["status"] in {"complete", "failed"}:
+            return state
+        time.sleep(0.5)
+    raise TimeoutError(run_id)
+
+
+def test_health_reports_offline_mode(client):
+    assert client.get("/health").json() == {"ok": True, "api_version": "progressive-v1", "mode": "offline"}
+
+
+def test_sample_resume_runs_end_to_end_offline(client):
+    created = client.post("/runs", data={"sample_resume": "true", "role_families": ["DA", "DS"],
+                                         "levels": ["intern", "new_grad"]})
+    assert created.status_code == 202
+    run_id = created.json()["run_id"]
+    state = wait_for(client, run_id)
+    assert state["status"] == "complete", state
+    assert state["candidate_count"] == state["matched_count"] > 0
+
+    result = client.get(f"/runs/{run_id}/result").json()
+    assert result["phase"] == "complete"
+    assert 0 < len(result["jobs"]) <= 8
+    for card in result["jobs"]:
+        assert card["action"] in ACTIONS
+        assert card["title"] and card["url"].startswith("http")
+        assert isinstance(card["notes"], list)
+
+    folder = api.RUNS / run_id
+    assert json.loads((folder / "retrieval.json").read_text(encoding="utf-8"))["mode"] == "offline-bm25"
+    profile = json.loads((folder / "profile" / "resume_profile.json").read_text(encoding="utf-8"))
+    assert profile["resume_id"] == run_id
+
+
+def test_same_request_reuses_the_saved_offline_result(client):
+    data = {"sample_resume": "true", "role_families": ["DE"], "levels": ["new_grad"]}
+    first = client.post("/runs", data=data).json()
+    assert wait_for(client, first["run_id"])["status"] == "complete"
+    again = client.post("/runs", data=data).json()
+    assert again == {"run_id": first["run_id"], "status": "complete", "reused": True}
+
+
+def test_uploads_are_refused_in_offline_mode(client):
+    response = client.post("/runs", data={"role_families": ["DS"], "levels": ["intern"]},
+                           files={"resume_file": ("resume.pdf", b"%PDF-1.7 minimal", "application/pdf")})
+    assert response.status_code == 422
+    assert "offline demo mode" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("setting, project, expected", [
+    ("1", "my-project", True),        # forced on
+    ("auto", "", True),               # Compose default without a GCP project
+    ("auto", "my-project", False),    # Compose default with a GCP project
+    ("", "", False),                  # unset: normal pipeline
+    ("0", "", False),
+])
+def test_offline_mode_setting(monkeypatch, setting, project, expected):
+    monkeypatch.setenv("CAREERGRAPH_OFFLINE", setting)
+    monkeypatch.setenv("GCP_PROJECT_ID", project)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    assert api.offline_mode() is expected

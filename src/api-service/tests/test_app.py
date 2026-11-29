@@ -44,7 +44,7 @@ def test_sample_request_saves_independent_preferences_and_queues_work(client):
     run_id = response.json()["run_id"]
     assert len(run_id) == 32
     folder = api.RUNS / run_id
-    assert json.loads((folder / "preferences.json").read_text()) == {
+    assert json.loads((folder / "preferences.json").read_text(encoding="utf-8")) == {
         "role_families": ["DS", "MLE"], "levels": ["intern", "new_grad"]}
     assert (folder / "resume.txt").exists()
     assert client.get(f"/runs/{run_id}").json()["status"] == "queued"
@@ -100,8 +100,8 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
             assert ("--context" in args) == rag
             if rag:
                 context_path = Path(args[args.index("--context") + 1])
-                assert json.loads(context_path.read_text()) == retrieval["context"]
-            assert json.loads((run_folder / "shortlist.jsonl").read_text())["requirements"] == requirements
+                assert json.loads(context_path.read_text(encoding="utf-8")) == retrieval["context"]
+            assert json.loads((run_folder / "shortlist.jsonl").read_text(encoding="utf-8"))["requirements"] == requirements
         elif stage == "recommendation":
             api.write_json(run_folder / "report.json", {"jobs": [{"job_id": "job-1"}]})
 
@@ -109,8 +109,8 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
     api.process(folder, "resume.txt", preferences, catalog)
 
     assert stages == ["resume_parsing", "matching", "recommendation"]
-    assert json.loads((folder / "retrieval.json").read_text())["job_ids"] == ["job-1"]
-    assert json.loads((folder / "shortlist.jsonl").read_text())["job_id"] == "job-1"
+    assert json.loads((folder / "retrieval.json").read_text(encoding="utf-8"))["job_ids"] == ["job-1"]
+    assert json.loads((folder / "shortlist.jsonl").read_text(encoding="utf-8"))["job_id"] == "job-1"
     assert client.get(f"/runs/{run_id}").json()["status"] == "complete"
     assert client.get(f"/runs/{run_id}/result").json()["jobs"] == [{"job_id": "job-1"}]
 

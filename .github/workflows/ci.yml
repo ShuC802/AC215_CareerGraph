@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, integrated, rag, milestone2, milestone3]
+    branches: [main, integrated, rag, milestone2, milestone3, milestone4, "ms4-*"]
   push:
-    branches: [main, integrated, rag, milestone2, milestone3]
+    branches: [main, integrated, rag, milestone2, milestone3, milestone4, "ms4-*"]
   workflow_dispatch:
 
 permissions:
@@ -15,8 +15,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint (ruff + ESLint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.7"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Python lint (ruff, rules in ruff.toml)
+        run: uvx ruff@0.15.2 check --output-format github .
+      - name: JavaScript lint (ESLint, rules in src/frontend-app/eslint.config.js)
+        working-directory: src/frontend-app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+
   tests:
-    name: Offline tests
+    name: Unit + integration tests (coverage gate 50%)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -55,11 +76,34 @@ jobs:
           # job-pipeline runs in its own environment: its launcher test imports the Vertex AI library.
           uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests || test_status=1
           uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py || test_status=1
+          uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_serve/test_server.py || test_status=1
           uv run --no-sync --project src/skill-factor python -m pytest -q "src/skill-factor/tests" || test_status=1
-          for suite in api-service resume-extractor jd-parser matcher recommender; do
-            uv run --no-sync --project src/api-service python -m pytest -q "src/$suite/tests" || test_status=1
+          # These suites share one environment, so their coverage is appended into one report.
+          rm -f .coverage .coverage.*
+          for suite in shared/tests src/api-service/tests src/resume-extractor/tests src/jd-parser/tests src/matcher/tests src/recommender/tests; do
+            uv run --no-sync --project src/api-service python -m pytest -q "$suite" \
+              --cov --cov-config=.coveragerc --cov-append --cov-report= || test_status=1
           done
           exit "$test_status"
+
+      - name: Coverage report (fails below 50%)
+        if: always()
+        shell: bash
+        run: |
+          uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          uv run --no-sync --project src/api-service coverage xml --rcfile=.coveragerc -o coverage.xml
+          uv run --no-sync --project src/api-service coverage html --rcfile=.coveragerc -d htmlcov
+          uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=50
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            coverage.xml
+            htmlcov/
+          if-no-files-found: ignore
 
       - name: Compile Vertex AI pipelines
         env:
@@ -71,12 +115,14 @@ jobs:
           uv run --no-sync --project src/job-pipeline python cloud/line_classifier_pipeline.py --output /tmp/line_classifier_pipeline.yaml
 
   docker:
-    name: Docker smoke test
+    name: Docker build + browser system test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       COMPOSE_PROJECT_NAME: careergraph-ci
       GCP_PROJECT_ID: ci-placeholder
+      # No cloud credentials in CI: run the app in offline demo mode (sample resume, keyword ranking).
+      CAREERGRAPH_OFFLINE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +136,27 @@ jobs:
       - name: Check frontend and API proxy
         run: |
           curl --fail --silent --show-error --retry 5 --retry-connrefused --max-time 10 http://127.0.0.1:8080/ --output /dev/null
-          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/api/health | python3 -c 'import json, sys; assert json.load(sys.stdin)["ok"] is True'
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/api/health | python3 -c 'import json, sys; h = json.load(sys.stdin); assert h["ok"] is True and h["mode"] == "offline", h'
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.7"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install the browser test runner
+        run: |
+          uv sync --locked --project tests/e2e
+          uv run --no-sync --project tests/e2e playwright install --with-deps chromium
+      - name: Run browser system tests against the running containers
+        env:
+          CAREERGRAPH_URL: http://127.0.0.1:8080
+        run: uv run --no-sync --project tests/e2e python -m pytest -q tests/e2e
+      - name: Upload browser screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e-artifacts/
+          if-no-files-found: ignore
       - name: Show container logs on failure
         if: failure()
         run: docker compose -f compose.yaml logs --no-color --tail=100

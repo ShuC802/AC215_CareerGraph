@@ -40,9 +40,11 @@ def main() -> int:
     a, b, na, nb = [], [], 0, 0
     for j in ids:
         if na <= nb:
-            a.append(j); na += len(jobs[j])
+            a.append(j)
+            na += len(jobs[j])
         else:
-            b.append(j); nb += len(jobs[j])
+            b.append(j)
+            nb += len(jobs[j])
     shared = a[: args.overlap // 2 + args.overlap % 2] + b[: args.overlap // 2]
     sheets = {"A": a + [j for j in shared if j not in a], "B": b + [j for j in shared if j not in b]}
 

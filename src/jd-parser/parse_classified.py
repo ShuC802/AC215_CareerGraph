@@ -9,8 +9,8 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "schemas"), str(ROOT / "shared")]
 
-from candidate_selection import ALIASES, SkillVocabulary, select_lines
-from classified_parser import parse_selected
+from candidate_selection import ALIASES, SkillVocabulary, select_lines  # noqa: E402 - local module paths
+from classified_parser import parse_selected  # noqa: E402 - local module paths
 
 
 def main():

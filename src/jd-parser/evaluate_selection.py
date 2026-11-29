@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "schemas"))
-from candidate_selection import SkillVocabulary, select_lines
+from candidate_selection import SkillVocabulary, select_lines  # noqa: E402 - schema path bootstrap
 
 
 def evaluate(fixture_path: Path) -> dict:

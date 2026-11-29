@@ -172,11 +172,13 @@ def select_lines(description: str, predictions: dict, *, threshold: float = DEFA
     # An accepted degree alternative must not lose its neighboring OR path.
     # Extend the whole chain before restoring connectors, rather than converting OR to a requirement.
     changed = True
+    def degree_path(value):
+        return bool(_DEGREE.search(value) or re.search(r"\bequivalent\b.*\bexperience\b", value, re.I))
+
     while changed:
         changed = False
         for i in range(1, len(lines) - 1):
             row, before, after = lines[i], lines[i - 1], lines[i + 1]
-            degree_path = lambda value: bool(_DEGREE.search(value) or re.search(r"\bequivalent\b.*\bexperience\b", value, re.I))
             if (row.text.casefold() == "or" and not before.is_heading and not after.is_heading
                     and degree_path(before.text) and degree_path(after.text) and (before.selected or after.selected)):
                 for index in (i - 1, i + 1):

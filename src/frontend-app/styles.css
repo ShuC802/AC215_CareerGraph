@@ -50,3 +50,5 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #285e
 details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 @media (max-width: 600px) { main { margin-top: 36px; } h1 { font-size: 24px; } }
 @media (max-width: 600px) { .card-top { flex-direction: column; } .job-card { padding: 18px; } }
+.banner { color: #24425f; background: #eef4fa; padding: 10px 12px; border-radius: 5px; font-size: 13px; line-height: 1.5; margin: 0 0 20px; }
+.upload.disabled { opacity: .55; cursor: not-allowed; }
