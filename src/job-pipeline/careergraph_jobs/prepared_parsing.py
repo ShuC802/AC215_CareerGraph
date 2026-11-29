@@ -16,7 +16,7 @@ from google.api_core.exceptions import PreconditionFailed
 from .classifier import ClassifierClient, ClassifierUnavailable
 from .contract import sha256
 from .ingest import read_jsonl
-from .parse_contract import ParseConfig, load_adapter, validate_result
+from .parse_contract import ParseConfig, validate_result
 from .parse_level import LEVEL_VERSION
 from .parse_storage import ParseStore, canonical, optional_json, put_once
 from .parse_worker import Attempt, carry_forward, materialize, worker_entry
@@ -36,7 +36,6 @@ def _safe_id(value):
 
 def prepare(store, config, run_id=None, parse_run_id=None):
     config.validate()
-    load_adapter(config)  # Fail before any model calls or run writes when D is absent.
     identity = config.identity()
     if run_id is None:
         run_id = store.read_json("prepared/current.json")["run_id"]

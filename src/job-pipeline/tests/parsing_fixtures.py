@@ -1,33 +1,33 @@
-"""Test-only adapters/workers. Reject every non-fixture job; not a step-D implementation."""
+"""Fault injection confined to spawned test workers."""
 import time
 
-ADAPTER_VERSION = "fixture-adapter-v1"
+def reject(root, job, settings, identity, models, prefix, pipe):
+    from careergraph_jobs import parse_worker
+
+    def fail(*args, **kwargs):
+        raise ValueError("fixture parser failed")
+
+    parse_worker.parse_selected = fail
+    parse_worker.worker_entry(root, job, settings, identity, models, prefix, pipe)
 
 
-def convert(parsed):
-    assert parsed.job_id.startswith("fixture-"), "This adapter is for tests only"
-    quote = parsed.candidate_requirements[0].source_quote if parsed.candidate_requirements else None
-    return {"job_id": parsed.job_id, "snapshot_id": parsed.snapshot_id,
-            "parser_version": parsed.parser_version + "/" + ADAPTER_VERSION,
-            "requirements": [{"id": "R1", "priority": "preferred", "kind": "capability", "section": None,
-                "source_quote": quote, "skills_any_of": None, "qualification_any_of": None,
-                "parsed_by": "rule", "status": "resolved"}] if quote else []}
+def reject_second(root, job, settings, identity, models, prefix, pipe):
+    from careergraph_jobs.parse_worker import worker_entry
+    (reject if job["job_id"].endswith("two") else worker_entry)(
+        root, job, settings, identity, models, prefix, pipe)
 
 
-def reject(parsed):
-    raise ValueError("fixture adapter rejected output")
+def wrong_quote(root, job, settings, identity, models, prefix, pipe):
+    from careergraph_jobs import parse_worker
+    original = parse_worker.parse_selected
 
+    def corrupt(*args, **kwargs):
+        value = original(*args, **kwargs)
+        value.candidate_requirements[0].source_quote = "invented evidence"
+        return value
 
-def reject_second(parsed):
-    if parsed.job_id.endswith("two"):
-        return reject(parsed)
-    return convert(parsed)
-
-
-def wrong_quote(parsed):
-    value = convert(parsed)
-    value["requirements"][0]["source_quote"] = "invented evidence"
-    return value
+    parse_worker.parse_selected = corrupt
+    parse_worker.worker_entry(root, job, settings, identity, models, prefix, pipe)
 
 
 def hang(root, job, settings, identity, models, prefix, pipe):

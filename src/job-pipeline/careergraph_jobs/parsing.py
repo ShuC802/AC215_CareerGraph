@@ -98,8 +98,7 @@ def parse_run(store: ObjectStore, run_id: str | None, model: str, *, config=None
     from .parse_contract import ParseConfig
     from .prepared_parsing import parse_prepared_run
 
-    config = config or ParseConfig(model=model, adapter=os.getenv("CAREERGRAPH_JD_ADAPTER", ""),
-        adapter_version=os.getenv("CAREERGRAPH_JD_ADAPTER_VERSION", ""),
+    config = config or ParseConfig(model=model,
         classifier_url=os.getenv("CAREERGRAPH_CLASSIFIER_URL", ""),
         backup_url=os.getenv("CAREERGRAPH_CLASSIFIER_BACKUP_URL") or None)
     return parse_prepared_run(store, config, run_id=run_id, parse_run_id=parse_run_id)

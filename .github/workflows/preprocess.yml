@@ -75,7 +75,7 @@ jobs:
           parser = tasks['parse-prepared-component']
           assert parser['dependentTasks'] == ['finalize-preprocessing-component'], parser
           assert not any('audit' in task or 'index' in task or 'publish' in task for task in tasks)
-          print('Opt-in spec appends parsing after preprocessing; adapter is a required parameter')
+          print('Opt-in spec appends standalone three-array parsing after preprocessing')
           PY
       - name: Build preprocessing image
         run: docker build -f src/job-pipeline/Dockerfile -t "$JOB_PIPELINE_IMAGE" .

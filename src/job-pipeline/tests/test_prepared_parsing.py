@@ -15,7 +15,7 @@ from careergraph_jobs.parse_contract import ParseConfig  # noqa: E402
 from careergraph_jobs.parse_level import infer_level  # noqa: E402
 from careergraph_jobs.parse_storage import ParseStore, put_once  # noqa: E402
 from careergraph_jobs.prepared_parsing import ParsingDegraded, parse_prepared_run, prepare  # noqa: E402
-from parsing_fixtures import hang, crash  # noqa: E402
+from parsing_fixtures import hang, crash, reject, reject_second, wrong_quote  # noqa: E402
 from test_classifier import MODEL, OTHER, endpoint as raw_endpoint  # noqa: E402
 
 TEXT = "Requirements\nProficiency in SQL"
@@ -39,8 +39,7 @@ def setup_queue(store, *, run="prep1", text=TEXT, ids=("fixture-one",), status="
 
 
 def config(service, **kwargs):
-    return ParseConfig(model="fixture-llm", adapter="parsing_fixtures:convert", adapter_version="fixture-adapter-v1",
-                       classifier_url=service["url"], **kwargs)
+    return ParseConfig(model="fixture-llm", classifier_url=service["url"], **kwargs)
 
 
 def test_closed_tracker_job_is_parsed_and_same_run_resumes_without_endpoint(tmp_path):
@@ -52,6 +51,12 @@ def test_closed_tracker_job_is_parsed_and_same_run_resumes_without_endpoint(tmp_
         assert first["counts"]["parsed"] == 1
         assert first["llm_calls"] == 0  # Narrow rule rescue/local SQL extraction.
         assert service["posts"] == 1
+        row = store.read_json(first["statuses_key"])[0]
+        parsed = store.read_json(row["result_key"])
+        assert row["result_key"].endswith("/classified.json")
+        assert parsed["candidate_requirements"][0]["skill_groups"] == [["SQL"]]
+        assert "job_conditions" in parsed and "technical_context" in parsed
+        assert "adapter" not in row["identity"]
     second = parse_prepared_run(store, cfg, run_id="prep1", parse_run_id="parse1")
     assert second["counts"]["reused"] == 1
     assert second["llm_calls"] == 0
@@ -88,16 +93,16 @@ def test_failed_job_does_not_erase_success_and_retry_only_failed_jobs(tmp_path):
     store = ParseStore(str(tmp_path))
     setup_queue(store, ids=("fixture-one", "fixture-two"))
     with endpoint() as service:
-        cfg = replace(config(service), adapter="parsing_fixtures:reject_second")
+        cfg = config(service)
         with pytest.raises(ParsingDegraded) as failure:
-            parse_prepared_run(store, cfg, parse_run_id="parse1")
+            parse_prepared_run(store, cfg, parse_run_id="parse1", worker_target=reject_second)
         assert failure.value.summary["counts"]["failed"] == 1
         assert failure.value.summary["counts"]["parsed"] == 1
         statuses = store.read_json(failure.value.summary["statuses_key"])
-        assert next(row for row in statuses if row["status"] == "failed")["stage"] == "adapter"
-        assert all(store.exists(row["attempt_key"] + "/classified.json") for row in statuses)
-        again = parse_prepared_run(store, replace(cfg, max_failure_rate=1), parse_run_id="parse1")
-        assert again["counts"]["failed"] == again["counts"]["reused"] == 1
+        assert next(row for row in statuses if row["status"] == "failed")["stage"] == "parser"
+        again = parse_prepared_run(store, cfg, parse_run_id="parse1")
+        assert again["counts"]["parsed"] == again["counts"]["reused"] == 1
+        assert again["counts"]["failed"] == 0
         assert again["summary_key"] != failure.value.summary["summary_key"]
 
 
@@ -107,14 +112,14 @@ def test_same_jd_old_parse_can_be_carried_with_explicit_old_identity(tmp_path):
     with endpoint() as service:
         cfg = config(service)
         first = parse_prepared_run(store, cfg, parse_run_id="parse1")
-        newer = replace(cfg, adapter="parsing_fixtures:reject")
+        newer = replace(cfg, model="new-fixture-llm")
         with pytest.raises(ParsingDegraded) as error:
-            parse_prepared_run(store, newer, parse_run_id="parse2")
+            parse_prepared_run(store, newer, parse_run_id="parse2", worker_target=reject)
         assert error.value.summary["counts"]["carried_forward"] == 1
         row = store.read_json(error.value.summary["statuses_key"])[0]
-        assert row["result_identity"]["adapter"] == cfg.adapter
-        assert row["identity"]["adapter"] == newer.adapter
-        assert row["error_type"] == "ValueError" and row["stage"] == "adapter"
+        assert row["result_identity"]["llm"]["model"] == cfg.model
+        assert row["identity"]["llm"]["model"] == newer.model
+        assert row["error_type"] == "ValueError" and row["stage"] == "parser"
         assert store.read_json(first["statuses_key"])[0]["result_key"] != row["result_key"]
 
 
@@ -126,17 +131,17 @@ def test_changed_jd_cannot_use_old_parse_after_failure(tmp_path):
         parse_prepared_run(store, cfg, parse_run_id="parse1")
         setup_queue(store, run="prep2", text=TEXT + "\nProficiency in Python")
         with pytest.raises(ParsingDegraded) as error:
-            parse_prepared_run(store, replace(cfg, adapter="parsing_fixtures:reject"), parse_run_id="parse2")
+            parse_prepared_run(store, cfg, parse_run_id="parse2", worker_target=reject)
         assert error.value.summary["counts"]["failed"] == 1
         assert error.value.summary["counts"]["carried_forward"] == 0
 
 
-def test_ungrounded_adapter_output_is_rejected(tmp_path):
+def test_ungrounded_parser_output_is_rejected(tmp_path):
     store = ParseStore(str(tmp_path))
     setup_queue(store)
     with endpoint() as service:
         with pytest.raises(ParsingDegraded) as error:
-            parse_prepared_run(store, replace(config(service), adapter="parsing_fixtures:wrong_quote"))
+            parse_prepared_run(store, config(service), worker_target=wrong_quote)
         row = store.read_json(error.value.summary["statuses_key"])[0]
         assert row["stage"] == "validation" and "quotes" in row["error"]
 
@@ -170,11 +175,11 @@ def test_invalid_queue_fails_before_endpoint_or_run_writes(tmp_path, damage):
         assert not store.list_keys("parsing")
 
 
-def test_missing_adapter_and_version_mismatch_fail_before_model_calls(tmp_path):
+def test_missing_model_or_classifier_fails_before_model_calls(tmp_path):
     store = ParseStore(str(tmp_path))
     setup_queue(store)
     with endpoint() as service:
-        for cfg in [replace(config(service), adapter=""), replace(config(service), adapter_version="wrong")]:
+        for cfg in [replace(config(service), model=""), replace(config(service), classifier_url="")]:
             with pytest.raises(ValueError):
                 prepare(store, cfg)
         assert service["gets"] == 0
@@ -218,8 +223,7 @@ def test_worker_crash_is_accounted_for(tmp_path):
 def test_empty_queue_needs_no_models(tmp_path):
     store = ParseStore(str(tmp_path))
     setup_queue(store, ids=())
-    result = parse_prepared_run(store, ParseConfig(model="fixture", adapter="parsing_fixtures:convert",
-        adapter_version="fixture-adapter-v1", classifier_url="https://unused.example"))
+    result = parse_prepared_run(store, ParseConfig(model="fixture", classifier_url="https://unused.example"))
     assert result["job_count"] == result["llm_calls"] == 0
 
 

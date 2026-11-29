@@ -63,8 +63,6 @@ def main() -> None:
             stage.add_argument("--project", help="GCP project for Vertex embeddings")
     for command in [parsing, launch_cli]:
         command.add_argument("--classifier-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_URL", ""))
-        command.add_argument("--adapter", default=os.getenv("CAREERGRAPH_JD_ADAPTER", ""))
-        command.add_argument("--adapter-version", default=os.getenv("CAREERGRAPH_JD_ADAPTER_VERSION", ""))
         command.add_argument("--backup-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_BACKUP_URL") or None)
     parsing.add_argument("--parse-run-id", help="Resume this frozen parsing run, even if endpoint metadata is unavailable")
     parsing.add_argument("--threshold", type=float, default=0.01)
@@ -99,10 +97,9 @@ def main() -> None:
         result = launch(store, project=args.project, region=args.region, model=args.model,
                         mode=args.mode, template_path=args.template, pipeline_root=args.pipeline_root,
                         service_account=args.service_account, run_id=args.run_id,
-                        classifier_url=args.classifier_url, classifier_backup_url=args.backup_url,
-                        adapter=args.adapter, adapter_version=args.adapter_version)
+                        classifier_url=args.classifier_url, classifier_backup_url=args.backup_url)
     elif args.command == "parse":
-        config = ParseConfig(model=args.model, adapter=args.adapter, adapter_version=args.adapter_version,
+        config = ParseConfig(model=args.model,
             classifier_url=args.classifier_url, backup_url=args.backup_url or None, threshold=args.threshold,
             job_timeout=args.job_timeout, concurrency=args.concurrency,
             aliases=args.aliases, max_attempts=args.max_attempts,

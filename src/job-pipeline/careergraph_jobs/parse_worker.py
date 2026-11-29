@@ -1,4 +1,4 @@
-"""One killable per-job worker; no production adapter is supplied in step C."""
+"""One killable worker producing a standalone, grounded three-array JD."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -12,7 +12,7 @@ from google.api_core.exceptions import PreconditionFailed
 
 from .classifier import ClassifierClient
 from .contract import sha256
-from .parse_contract import (PARSER_VERSION, ParseConfig, cache_key, load_adapter, validate_result)
+from .parse_contract import ParseConfig, cache_key, validate_result
 from .parse_level import infer_level
 from .parse_storage import ParseStore, optional_json, put_once
 
@@ -38,16 +38,14 @@ def rebound(job, record):
         if any(row.source_quote not in job["description_text"] for row in group):
             raise ValueError("Cached classified output has ungrounded evidence")
     classified.snapshot_id = job["snapshot_id"]
-    requirements = dict(record["requirements"], snapshot_id=job["snapshot_id"])
-    return classified, validate_result(job, requirements,
-        parser_version=identity["parser_version"] + "/" + identity["adapter_version"])
+    return validate_result(job, classified.model_dump())
 
 
 def read_cache(store, key, job, identity, model):
     record = optional_json(store, key)
     if record is None:
         return None
-    if (record.get("schema_version") != 1 or record.get("identity") != identity
+    if (record.get("schema_version") != 2 or record.get("identity") != identity
             or record.get("classifier_model") != model):
         raise ValueError("Cached parse version mismatch")
     rebound(job, record)
@@ -57,7 +55,7 @@ def read_cache(store, key, job, identity, model):
 def carry_forward(store, job):
     """Choose the newest validated prior result for exactly the same original JD."""
     records = []
-    prefix = f"derived/jd_parses/{sha256(job['job_id'])[:16]}"
+    prefix = f"derived/jd_parses/v2/{sha256(job['job_id'])[:16]}"
     for key in store.list_keys(prefix):
         if not key.endswith(".json"):
             continue
@@ -65,7 +63,7 @@ def carry_forward(store, job):
             record = store.read_json(key)
         except ValueError:
             continue
-        if not isinstance(record, dict) or record.get("schema_version") != 1 or not isinstance(record.get("identity"), dict):
+        if not isinstance(record, dict) or record.get("schema_version") != 2 or not isinstance(record.get("identity"), dict):
             continue
         if record.get("content_hash") != job["content_hash"]:
             continue
@@ -148,9 +146,8 @@ class BoundedLLM:
 
 
 def materialize(attempt, job, record, *, status, key):
-    classified, result = rebound(job, record)
-    attempt.save("classified", classified.model_dump())
-    result_key = attempt.save("requirements", result.model_dump())
+    classified = rebound(job, record)
+    result_key = attempt.save("classified", classified.model_dump())
     level_key = attempt.save("level", infer_level(job["title"], classified))
     attempt.save("provenance", {"origin_attempt_key": record.get("origin_attempt_key"),
                                "score_cache_key": record.get("score_cache_key"),
@@ -193,16 +190,11 @@ def process_job(store, job, config, identity, models, attempt):
     classified = parse_selected(SimpleNamespace(**job), selected, BoundedLLM(config, attempt, deadline),
                                 model=config.model, vocabulary=vocabulary, on_progress=attempt.checkpoint)
     attempt.save("classified", classified.model_dump())
-    attempt.event("adapter")
-    output = load_adapter(config)(classified)
-    if hasattr(output, "model_dump"):
-        output = output.model_dump()
-    attempt.save("adapter_output", output)
     attempt.event("validation")
-    result = validate_result(job, output, parser_version=PARSER_VERSION + "/" + config.adapter_version)
-    record = {"schema_version": 1, "job_id": job["job_id"], "content_hash": job["content_hash"],
+    validate_result(job, classified.model_dump())
+    record = {"schema_version": 2, "job_id": job["job_id"], "content_hash": job["content_hash"],
               "identity": identity, "classifier_model": scored.model, "classified": classified.model_dump(),
-              "requirements": result.model_dump(), "created_at": datetime.now(timezone.utc).isoformat()}
+              "created_at": datetime.now(timezone.utc).isoformat()}
     record.update(origin_attempt_key=attempt.prefix, score_cache_key=scored.cache_key,
                   selection_key=attempt.prefix + "/selection.json")
     attempt.event("storage")
@@ -213,9 +205,9 @@ def process_job(store, job, config, identity, models, attempt):
     except (FileExistsError, PreconditionFailed):
         record = read_cache(store, key, job, identity, scored.model)
     # classified was already saved for this attempt; materialize only the other final artifacts.
-    _, result = rebound(job, record)
+    rebound(job, record)
     return {"status": "parsed", "cache_key": key,
-            "result_key": attempt.save("requirements", result.model_dump()),
+            "result_key": attempt.prefix + "/classified.json",
             "level_key": attempt.save("level", infer_level(job["title"], classified)),
             "classifier_model": scored.model, "result_identity": identity,
             "review_reasons": [] if classified.candidate_requirements else ["empty_candidate_requirements"]}

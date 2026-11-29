@@ -135,13 +135,12 @@ def full_pipeline(store: str, run_id: str, model: str, project: str):
 
 @dsl.container_component
 def parse_prepared_component(store: str, run_id: str, model: str, classifier_url: str,
-                             adapter_spec: str, adapter_version: str, max_failure_rate: float,
+                             max_failure_rate: float,
                              max_carry_rate: float, job_timeout: float, concurrency: int,
                              classifier_backup_url: str, max_attempts: int, classifier_timeout: float, llm_timeout: float):
     return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
         args=["--store", store, "parse", "--run-id", run_id, "--model", model,
-              "--classifier-url", classifier_url, "--adapter", adapter_spec,
-              "--adapter-version", adapter_version, "--max-failure-rate", max_failure_rate,
+              "--classifier-url", classifier_url, "--max-failure-rate", max_failure_rate,
               "--max-carry-rate", max_carry_rate, "--job-timeout", job_timeout,
               "--concurrency", concurrency, "--backup-url", classifier_backup_url,
               "--max-attempts", max_attempts, "--classifier-timeout", classifier_timeout,
@@ -150,14 +149,14 @@ def parse_prepared_component(store: str, run_id: str, model: str, classifier_url
 
 @dsl.pipeline(name="careergraph-preprocess-parse", description="Prepare Tracker JDs then parse the finalized queue")
 def preprocess_parse_pipeline(store: str, tracker_run_id: str, run_id: str, model: str,
-                              project: str, classifier_url: str, adapter_spec: str, adapter_version: str,
+                              project: str, classifier_url: str,
                               max_failure_rate: float = 0.0, max_carry_rate: float = 0.0,
                               job_timeout: float = 300.0, concurrency: int = 2,
                               classifier_backup_url: str = "", max_attempts: int = 3,
                               classifier_timeout: float = 30.0, llm_timeout: float = 60.0):
     finalized = preprocessing_tasks(store, tracker_run_id, run_id)
     parsed = parse_prepared_component(store=store, run_id=run_id, model=model,
-        classifier_url=classifier_url, adapter_spec=adapter_spec, adapter_version=adapter_version,
+        classifier_url=classifier_url,
         max_failure_rate=max_failure_rate, max_carry_rate=max_carry_rate,
         job_timeout=job_timeout, concurrency=concurrency, classifier_backup_url=classifier_backup_url,
         max_attempts=max_attempts, classifier_timeout=classifier_timeout, llm_timeout=llm_timeout).after(finalized)

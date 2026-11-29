@@ -13,8 +13,9 @@ the daily preprocessing queue is not yet connected to it.
 
 [MS4 prepared-queue parsing (C)](src/job-pipeline/PARSING.md) implements batch
 execution, versioned reuse, per-job deadlines, recovery and an opt-in Vertex
-spec. Its production adapter is reserved for D; daily scheduling remains on
-the existing preprocessing-only spec until D/E validation.
+spec. It delivers the three-array `ClassifiedJD` independently of any adapter
+or matcher. Daily scheduling remains on the existing preprocessing-only spec;
+the parsing command can consume a completed queue directly.
 
 The [demo history seed](src/job-pipeline/HISTORY.md) imports daily Tracker
 observations from November 6, deduplicates jobs/body versions, and can run the

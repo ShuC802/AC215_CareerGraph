@@ -2,9 +2,11 @@
 
 The entry point is `careergraph_jobs.parsing.parse_run`, implemented by
 `prepared_parsing.parse_prepared_run`. It consumes a finalized preprocessing
-queue and uses the classifier-first parser. Step D's business mappings are
-**not implemented**: the adapter must be supplied explicitly. Tests use an
-adapter confined to `tests/parsing_fixtures.py` that rejects non-fixture jobs.
+queue and uses the classifier-first parser. Its deliverable is `ClassifiedJD`:
+`candidate_requirements`, `job_conditions` and `technical_context`, with source
+evidence and parsing metadata. Parsing does not import or call an adapter and
+does not depend on matching/recommendation. Any later matcher conversion is a
+separate downstream step.
 
 ## Input, identity and execution
 
@@ -29,37 +31,26 @@ For each job:
 4. Apply `select_lines` (default 0.01 plus existing narrow rescue), preserving
    headings/OR context, then `parse_selected` with rule extraction and LLM
    structuring. Save checkpoints after local rules and every validated batch.
-5. Call the explicitly configured adapter. Validate `JDRequirements`, original
-   quotes, skill evidence, finite/nonnegative years, unique IDs and job/snapshot
-   identity. Cache the validated raw and adapted results.
+5. Validate `ClassifiedJD`, original quotes, skill evidence, finite/nonnegative
+   years, unique IDs, array categories and job/snapshot identity. Cache the
+   complete three-array result independently of downstream schemas.
 6. Infer level from the original classified records and current title, then
    save the result and job status. Cache reuse rebinds the current snapshot
    and recomputes level from current metadata.
 
 The parse cache includes the classifier version, JD content hash, job ID,
-threshold, selection version, alias-file hash, parser/prompt hashes, adapter
-version/source hash and LLM endpoint/model/settings. It is separate from the
+threshold, selection version, alias-file hash, parser/prompt hashes and LLM
+endpoint/model/settings. It is separate from the
 score cache; changed parser settings can reuse unchanged classifier scores.
 
-## Adapter interface reserved for D
+## Downstream boundary
 
-`--adapter module:function --adapter-version VERSION` imports a function with
-this contract:
-
-```python
-# The module must expose ADAPTER_VERSION matching --adapter-version.
-def convert(parsed: ClassifiedJD) -> JDRequirements: ...
-```
-
-A JSON dictionary matching `JDRequirements` is also accepted. Output must
-retain the input `job_id` and `snapshot_id`; `parser_version` must be
-`parsed.parser_version + "/" + ADAPTER_VERSION`. The module source is hashed
-as part of the cache identity. The priority, qualification and skill-group
-mappings will be implemented and tested in D.
-
-Missing or incompatible adapters fail preflight **before classifier calls or
-parsing run writes**. There is no built-in production adapter or silent
-substitute output.
+`result_key` points directly to the validated `classified.json`. Consumers join
+by `job_id` and `snapshot_id`; source hashes and processing versions stay in the
+result. A matcher can consume these arrays directly or convert them separately.
+Changing that downstream logic never changes parsing status or its cache key.
+The standalone cache uses schema 2 under `derived/jd_parses/v2/`; old adapter-
+coupled caches are left untouched and are not reused as standalone results.
 
 ## Failure handling and restart
 
@@ -112,12 +103,12 @@ parsing/<parse_run_id>/jobs/<job-key>/attempts/<attempt-id>/...
 parsing/<parse_run_id>/executions/<execution-id>/settings.json
 parsing/<parse_run_id>/executions/<execution-id>/statuses.json
 parsing/<parse_run_id>/executions/<execution-id>/summary.json
-derived/jd_parses/<job-key>/<cache-key>.json
+derived/jd_parses/v2/<job-key>/<cache-key>.json
 ```
 
 An attempt retains classifier cache provenance, selection trace, parser
-checkpoints, LLM requests/responses/errors, raw classified output, adapter
-output, validated requirements, level and terminal status, as far as each
+checkpoints, LLM requests/responses/errors, validated classified output,
+level and terminal status, as far as each
 stage completed. Cache reuse links back to the originating selection and score
 artifacts. Each restart writes a new execution summary and retries failed or
 carried-forward jobs without overwriting prior attempts.
@@ -146,7 +137,7 @@ review; a degree-only requirement does not invent a zero-year requirement.
 The result carries the policy version, source record IDs and reason. App/index
 consumption and presentation of unknown level remain later work.
 
-## Running after D is available
+## Running independently
 
 From the repository root, export the usual OpenAI-compatible model settings
 and Google ADC, then in PowerShell:
@@ -155,8 +146,7 @@ and Google ADC, then in PowerShell:
 $env:PYTHONPATH = "$PWD/src/job-pipeline"
 uv run --no-sync --project src/job-pipeline python -m careergraph_jobs `
   --store gs://YOUR_BUCKET/YOUR_PREFIX parse --run-id YOUR_PREPROCESS_RUN `
-  --model YOUR_LLM_MODEL --classifier-url YOUR_CLASSIFIER_BASE_URL `
-  --adapter YOUR_ADAPTER_MODULE:convert --adapter-version YOUR_ADAPTER_VERSION
+  --model YOUR_LLM_MODEL --classifier-url YOUR_CLASSIFIER_BASE_URL
 ```
 
 Omit `--run-id` to resolve the prepared pointer once. Use the summary's
@@ -166,9 +156,10 @@ gates. A local directory can replace the GCS root.
 
 `cloud/job_pipeline.py --mode preprocess-parse` compiles the seven-task Vertex
 spec, with parsing dependent on `finalize-preprocessing-component`. Its
-classifier URL, optional backup URL, adapter and version are explicit parameters;
+classifier URL and optional backup URL are explicit parameters;
 the component sets its own Vertex LLM URL. The publisher uploads an immutable
 `preprocess_parse_pipeline-<commit>.yaml`. **Daily scheduling still uses the
-six-task preprocessing spec.** Activate the new mode after D/E validation.
+six-task preprocessing spec.** Parsing can also run directly against an existing
+queue using the command above, without repeating preprocessing or waiting for D.
 The historical `full` mode retains the old parser under `legacy-parse` and its
 legacy audit/index/release flow for existing reproduction tests.

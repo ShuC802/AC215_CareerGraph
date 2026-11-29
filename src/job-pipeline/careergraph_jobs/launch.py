@@ -14,14 +14,13 @@ def launch(store: ObjectStore, *, project: str, region: str, model: str | None,
            template_path: str, pipeline_root: str, service_account: str,
            run_id: str | None = None, mode: str = "preprocess",
            max_export_age_hours: int = 36, classifier_url: str | None = None,
-           adapter: str | None = None, adapter_version: str | None = None,
            classifier_backup_url: str | None = None) -> dict:
     if mode not in {"preprocess", "full", "preprocess-parse"}:
         raise ValueError("Unsupported pipeline mode")
     if mode == "full" and not model:
         raise ValueError("Full pipeline requires a parser model")
-    if mode == "preprocess-parse" and not all([model, classifier_url, adapter, adapter_version]):
-        raise ValueError("Preprocess-parse requires a model, classifier URL and step-D adapter/version")
+    if mode == "preprocess-parse" and not all([model, classifier_url]):
+        raise ValueError("Preprocess-parse requires a model and classifier URL")
     latest = store.read_json("exports/latest.json")["run_id"]
     source_manifest = store.read_json(f"exports/{latest}/manifest.json")
     exported_at = datetime.fromisoformat(source_manifest["exported_at"].replace("Z", "+00:00"))
@@ -48,7 +47,6 @@ def launch(store: ObjectStore, *, project: str, region: str, model: str | None,
                       "model": model, "project": project}
     elif mode == "preprocess-parse":
         parameters.update(model=model, project=project, classifier_url=classifier_url,
-                          adapter_spec=adapter, adapter_version=adapter_version,
                           classifier_backup_url=classifier_backup_url or "")
     # A stable Vertex ID closes the gap between submit() and the GCS marker:
     # a retried launcher can find the already-created pipeline job.
