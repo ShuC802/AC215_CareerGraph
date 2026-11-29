@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 from .export_tracker import export_tracker
+from .history import import_history
 from .ingest import ingest, validate_export
 from .indexing import index_run
 from .launch import launch
@@ -23,6 +24,11 @@ def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--store", required=True, help="Local directory or gs://bucket/prefix")
     commands = cli.add_subparsers(dest="command", required=True)
+    history = commands.add_parser("history", help="Import archived Tracker history and optionally prepare the current pool")
+    history.add_argument("--from-date", required=True)
+    history.add_argument("--through-date", default="latest")
+    history.add_argument("--history-id")
+    history.add_argument("--prepare-current", action="store_true")
     export = commands.add_parser("export-tracker")
     export.add_argument("--db", type=Path, required=True)
     export.add_argument("--tracker-run", required=True)
@@ -70,7 +76,10 @@ def main() -> None:
     parsing.add_argument("--max-carry-rate", type=float, default=0)
     args = cli.parse_args()
     store = ObjectStore(args.store)
-    if args.command == "export-tracker":
+    if args.command == "history":
+        result = import_history(store, args.from_date, args.through_date,
+                                history_id=args.history_id, prepare_current=args.prepare_current)
+    elif args.command == "export-tracker":
         result = export_tracker(store, args.db, args.tracker_run, args.poll_started_at)
     elif args.command == "ingest":
         result = ingest(store, args.tracker_run, args.run_id)

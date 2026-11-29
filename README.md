@@ -16,6 +16,10 @@ execution, versioned reuse, per-job deadlines, recovery and an opt-in Vertex
 spec. Its production adapter is reserved for D; daily scheduling remains on
 the existing preprocessing-only spec until D/E validation.
 
+The [demo history seed](src/job-pipeline/HISTORY.md) imports daily Tracker
+observations from November 6, deduplicates jobs/body versions, and can run the
+current preprocessing stages once to prepare the latest recommendation pool.
+
 For the MS3 serverless Tracker-to-CareerGraph pipeline, see
 [cloud/README.md](cloud/README.md). The Docker Compose instructions below
 continue to run the fixed 239-job development baseline.
