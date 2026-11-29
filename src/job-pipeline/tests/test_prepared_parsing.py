@@ -260,8 +260,11 @@ def test_primary_recovers_before_reusing_a_backup_parse(tmp_path):
         assert primary["posts"] == 2 and backup["posts"] == 1
 
 
-def requirement(years=None, *, quote="", paths=None, priority="required", status="resolved", id="C1"):
-    return SimpleNamespace(id=id, priority=priority, status=status, source_quote=quote,
+def requirement(years=None, *, quote=None, paths=None, priority="required", status="resolved", id="C1",
+                kind="experience"):
+    if quote is None:
+        quote = f"{years}+ years of experience" if years is not None else "Degree in a related field"
+    return SimpleNamespace(id=id, priority=priority, status=status, source_quote=quote, kind=kind,
         qualification_any_of=[SimpleNamespace(degree="any", min_years=years)] if paths is None and years is not None
                              else [SimpleNamespace(degree="any", min_years=v) for v in paths] if paths is not None else None)
 
@@ -269,15 +272,23 @@ def requirement(years=None, *, quote="", paths=None, priority="required", status
 @pytest.mark.parametrize("rows,level,eligible,minimum", [
     ([requirement(2)], "new_grad", True, 2),
     ([requirement(3)], None, False, 3),
-    ([requirement(paths=[3, 1])], "new_grad", True, 1),
-    ([requirement(paths=[3, None])], "new_grad", True, 0),
-    ([requirement(paths=[None])], None, True, None),
-    ([requirement(1), requirement(3)], None, False, 3),
+    ([requirement(paths=[3, 1], quote="BS + 3 years or MS + 1 year of experience")], "new_grad", True, 1),
+    ([requirement(paths=[3, None], quote="3 years of experience or a PhD")], "new_grad", True, 0),
+    ([requirement(paths=[None], quote="Bachelor's degree", kind="education")], None, True, None),
+    ([requirement(1), requirement(3, id="C2")], None, False, 3),
     ([requirement(5, priority="preferred")], None, True, None),
-    ([requirement(5, status="needs_review")], None, True, None),
-    ([requirement(quote="2–4 years of Python")], "new_grad", True, 2),
-    ([requirement(quote="3+ years of Python")], None, False, 3),
-    ([requirement(quote="3 years or equivalent training")], None, True, None),
+    # Regression: needs_review rows used to be skipped, so 5-year minimums were recommended.
+    ([requirement(5, status="needs_review")], None, False, 5),
+    # Regression: "unspecified" priority (plain Qualifications heading) still excludes.
+    ([requirement(5, priority="unspecified")], None, False, 5),
+    ([requirement(quote="2–4 years of Python experience")], "new_grad", True, 2),
+    ([requirement(quote="3+ years of Python experience")], None, False, 3),
+    ([requirement(quote="Two years of industry experience")], "new_grad", True, 2),
+    ([requirement(quote="3 years of experience or equivalent training")], None, True, None),
+    # Maxima never exclude, even if the LLM stored them as a minimum.
+    ([requirement(paths=[3], quote="Up to 3 years of experience")], None, True, None),
+    ([requirement(quote="less than two years of experience")], None, True, None),
+    ([requirement(quote="Graduating within 2 years", kind="education")], None, True, None),
     ([], None, True, None),
 ])
 def test_level_policy(rows, level, eligible, minimum):
@@ -288,3 +299,14 @@ def test_level_policy(rows, level, eligible, minimum):
 def test_title_level_takes_precedence():
     result = infer_level("Data Scientist Intern", SimpleNamespace(candidate_requirements=[requirement(5)]))
     assert result["level"] == "intern" and result["reason"] == "title"
+
+
+def test_defaults_tolerate_isolated_failures_and_cache_ignores_source_edits():
+    from careergraph_jobs.prepared_parsing import failure_category
+    cfg = ParseConfig(model="m", classifier_url="http://classifier")
+    assert (cfg.max_failure_rate, cfg.max_carry_rate) == (0.05, 0.2)
+    identity = cfg.identity()
+    assert "code_sha256" not in identity and identity["terms_version"]
+    assert failure_category({"error_type": "TimeoutError", "error": "x"}) == "timeout"
+    assert failure_category({"error_type": "ValueError", "error": "LLM omitted candidate IDs"}) == "llm_schema"
+    assert failure_category({"stage": "storage", "error_type": "OSError", "error": "disk"}) == "storage:OSError"

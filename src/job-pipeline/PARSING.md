@@ -39,8 +39,12 @@ For each job:
    and recomputes level from current metadata.
 
 The parse cache includes the classifier version, JD content hash, job ID,
-threshold, selection version, alias-file hash, parser/prompt hashes and LLM
-endpoint/model/settings. It is separate from the
+threshold, the declared pipeline/parser/selection/qualification-terms versions,
+alias-file hash, prompt hash and LLM endpoint/model/settings. Source files are
+not hashed: an edit that does not change output (lint, comments, orchestration)
+must not force every JD back through the LLM. **Bump the matching version
+constant whenever a change alters parse output.** The classifier version is
+likewise model files plus `classify.INFERENCE_VERSION`. It is separate from the
 score cache; changed parser settings can reuse unchanged classifier scores.
 
 ## Downstream boundary
@@ -63,8 +67,13 @@ follows after worker termination.
 
 The dedicated C LLM transport disables hidden SDK retries. Timeout, connection
 errors, 429 and 5xx get bounded retries; other HTTP failures fail immediately.
-The existing parser permits at most two format/evidence repairs after the
-initial answer. All calls share the job deadline. Raw requests, responses and
+A structurally unusable LLM answer (bad JSON root, missing or unknown
+candidate IDs) gets at most two repairs. A part that cannot be grounded in its
+candidate text (quote, degree, years, skill or condition value) no longer
+discards the batch: after one repair the remaining valid parts are kept and the
+ungrounded part is stored in `rejected_parts` with a code, so the job is
+reviewable instead of failed. Degree and year evidence for grounding, review
+and level all come from one module, `src/jd-parser/qualification_terms.py`. All calls share the job deadline. Raw requests, responses and
 HTTP errors are saved per attempt; SDK credentials are not stored in these
 artifacts. The older shared client's nested retry/cache behavior is not used.
 
@@ -113,8 +122,10 @@ stage completed. Cache reuse links back to the originating selection and score
 artifacts. Each restart writes a new execution summary and retries failed or
 carried-forward jobs without overwriting prior attempts.
 
-The summary counts all four statuses, failure reasons, empty candidate outputs
-requiring review, durations and LLM requests. It is persisted before raising
+The summary counts all four statuses, failure reasons and stable
+`failure_categories`, review reasons (`empty_candidate_requirements`,
+`rejected_parts`, `needs_review_rows`), `rejected_part_codes`, record counts,
+durations and LLM requests. It is persisted before raising
 `ParsingDegraded`. All jobs failing always degrades the batch. Otherwise failed
 and carried-forward fractions have separate configurable gates. No indexing,
 release publication or legacy LLM audit runs in this flow. Selection traces
@@ -122,20 +133,35 @@ and extraction evidence are retained for inspection.
 
 Initial defaults: concurrency **2**, job deadline **300 s**, classifier read
 timeout **30 s**, LLM timeout **60 s**, at most **3** transport attempts.
-Until E calibrates production tolerances, both failure/carry-rate gates default
-to **0**. These values are configurable, not measured capacity/latency claims.
+The failed-job gate defaults to **5%** and the carried-forward gate to **20%**
+(a carried-forward job reuses a validated parse of the identical JD). A gate of
+0 made one LLM hiccup in hundreds of jobs degrade the whole day. Recalibrate
+both after the first full real run; they are not measured capacity claims.
 
 ## Level policy
 
 Title rules retain intern/campus/new-grad classifications. For ordinary titles,
-resolved required experience up to two years gives `new_grad`; a required
-minimum over two years sets `recommendation_eligible=false`. OR qualification
-paths take the lowest requirement, separate required conditions take the
-highest, and textual ranges take the lower bound. Preferred years do not
-exclude. Missing or unresolved experience stays eligible with a reason for
-review; a degree-only requirement does not invent a zero-year requirement.
-The result carries the policy version, source record IDs and reason. App/index
-consumption and presentation of unknown level remain later work.
+any **non-preferred** requirement (required *or* unspecified) whose minimum
+professional experience is over two years sets `recommendation_eligible=false`.
+Unspecified counts because the parser uses it whenever the line and heading do
+not say required/preferred; about 14% of year requirements in the 239-job corpus
+are unspecified. A year value counts only when the quote states it as a minimum:
+"up to / less than N years" never excludes. OR paths take the lowest
+requirement, separate conditions take the highest, and ranges take the lower
+bound. A `needs_review` row still provides exclusion evidence (grounding already
+verified its number) but blocks the positive `new_grad` label. Unstructured
+alternatives ("3 years or equivalent training") stay eligible as uncertain.
+Earlier versions skipped every `needs_review` row, and almost every real
+experience row was `needs_review`, so the over-two-years rule never fired.
+
+## Regression check
+
+`scripts/parse_regression.py build` writes the 539 labeled JDs (239 core + 300
+extra) as a parse queue into a separate dev store; run the normal `parse`
+command on it, then `report` scores level (core jobs should stay eligible; the
+extra set's early/other flags show how many non-entry jobs are removed),
+selection recall on the 36 human-reviewed test JDs, and quote coverage on the 5
+hand-labeled three-array JDs. Run it before and after a change and compare.
 
 ## Running independently
 
@@ -159,7 +185,8 @@ spec, with parsing dependent on `finalize-preprocessing-component`. Its
 classifier URL and optional backup URL are explicit parameters;
 the component sets its own Vertex LLM URL. The publisher uploads an immutable
 `preprocess_parse_pipeline-<commit>.yaml`. **Daily scheduling still uses the
-six-task preprocessing spec.** Parsing can also run directly against an existing
+six-task preprocessing spec**; switch the launcher's `--mode` to
+`preprocess-parse` (with `--classifier-url`) after a full real run passes. Parsing can also run directly against an existing
 queue using the command above, without repeating preprocessing or waiting for D.
 The historical `full` mode retains the old parser under `legacy-parse` and its
 legacy audit/index/release flow for existing reproduction tests.

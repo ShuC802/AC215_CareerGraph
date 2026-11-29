@@ -22,6 +22,24 @@ from .parse_storage import ParseStore, canonical, optional_json, put_once
 from .parse_worker import Attempt, carry_forward, materialize, worker_entry
 
 
+_CATEGORIES = [("TimeoutError", "", "timeout"), ("", "terminated at its total deadline", "timeout"),
+               ("", "LLM omitted candidate IDs", "llm_schema"), ("", "Root must be an object", "llm_schema"),
+               ("", "candidate_id", "llm_schema"), ("JSONDecodeError", "", "llm_json"),
+               ("", "token limit", "llm_token_limit"), ("APIStatusError", "", "llm_api"),
+               ("APIConnectionError", "", "llm_api"), ("APITimeoutError", "", "llm_api"),
+               ("ClassifierUnavailable", "", "classifier"), ("", "classifier", "classifier"),
+               ("", "Cached", "cache"), ("WorkerExited", "", "worker")]
+
+
+def failure_category(row) -> str:
+    """A stable bucket for the run summary; the full error stays in the job status."""
+    error_type, error = row.get("error_type", ""), row.get("error", "")
+    for want_type, want_text, name in _CATEGORIES:
+        if (not want_type or error_type == want_type) and (not want_text or want_text.lower() in error.lower()):
+            return name
+    return f"{row.get('stage', 'unknown')}:{error_type or 'unknown'}"
+
+
 class ParsingDegraded(RuntimeError):
     def __init__(self, summary):
         self.summary = summary
@@ -207,7 +225,13 @@ def parse_prepared_run(store, config: ParseConfig, *, run_id=None, parse_run_id=
                "counts": {name: counts[name] for name in ["parsed", "reused", "carried_forward", "failed"]},
                "failure_reasons": dict(Counter(row.get("stage", "") + ":" + row["error_type"]
                                                 for row in statuses if "error_type" in row)),
+               "failure_categories": dict(Counter(failure_category(row) for row in statuses
+                                                  if row["status"] in {"failed", "carried_forward"} and "error_type" in row)),
                "review_counts": dict(Counter(reason for row in statuses for reason in row.get("review_reasons", []))),
+               "rejected_part_codes": dict(sum((Counter(row.get("rejected_part_codes", {})) for row in statuses),
+                                               Counter())),
+               "needs_review_rows": sum(row.get("needs_review_rows", 0) for row in statuses),
+               "record_count": sum(row.get("record_count", 0) for row in statuses),
                "llm_calls": sum(row["llm_calls"] for row in statuses),
                "duration_seconds": round(time.monotonic() - start, 3),
                "quality": {"status": "degraded" if degraded else "healthy", "failure_rate": failed_rate,

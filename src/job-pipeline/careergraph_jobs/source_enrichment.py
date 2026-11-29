@@ -13,8 +13,6 @@ import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
-from html import unescape
-from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote
 from urllib.request import Request, urlopen
@@ -23,6 +21,7 @@ from . import lifecycle
 from .contract import sha256
 from .ingest import jsonl, read_jsonl
 from .storage import ObjectStore
+from .text_clean import html_to_text
 
 
 REGISTRY_URL = "https://raw.githubusercontent.com/jasperrrliu-ui/job-search/main/config/companies.json"
@@ -35,33 +34,8 @@ MAX_CACHE_AGE_DAYS = 7
 MAX_WORKERS = 5
 
 
-class _TextExtractor(HTMLParser):
-    BREAK_TAGS = {"p", "div", "li", "ul", "ol", "br", "h1", "h2", "h3", "h4", "h5", "h6"}
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in self.BREAK_TAGS:
-            self.parts.append("\n")
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in self.BREAK_TAGS:
-            self.parts.append("\n")
-
-    def handle_data(self, data: str) -> None:
-        self.parts.append(data)
-
-
 def plain(value: object) -> str:
-    if not value:
-        return ""
-    parser = _TextExtractor()
-    parser.feed(str(value))
-    lines = [re.sub(r"\s+", " ", unescape(line)).strip()
-             for line in "".join(parser.parts).splitlines()]
-    return "\n".join(line for line in lines if line)
+    return html_to_text(value)
 
 
 def source_text(provider: str, posting: dict) -> tuple[str, list[str]]:

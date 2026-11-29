@@ -145,6 +145,23 @@ class BoundedLLM:
                 time.sleep(wait)
 
 
+def review(classified) -> dict:
+    """Per-job review signals: nothing the parser could not ground is hidden as success."""
+    rows = classified.candidate_requirements + classified.job_conditions + classified.technical_context
+    reasons = []
+    if not classified.candidate_requirements:
+        reasons.append("empty_candidate_requirements")
+    if classified.rejected_parts:
+        reasons.append("rejected_parts")
+    if any(row.status != "resolved" for row in rows):
+        reasons.append("needs_review_rows")
+    codes = {}
+    for part in classified.rejected_parts:
+        codes[part["code"]] = codes.get(part["code"], 0) + 1
+    return {"review_reasons": reasons, "rejected_part_codes": codes,
+            "needs_review_rows": sum(row.status != "resolved" for row in rows), "record_count": len(rows)}
+
+
 def materialize(attempt, job, record, *, status, key):
     classified = rebound(job, record)
     result_key = attempt.save("classified", classified.model_dump())
@@ -154,7 +171,7 @@ def materialize(attempt, job, record, *, status, key):
                                "selection_key": record.get("selection_key")})
     return {"status": status, "cache_key": key, "result_key": result_key, "level_key": level_key,
             "classifier_model": record["classifier_model"], "result_identity": record["identity"],
-            "review_reasons": [] if classified.candidate_requirements else ["empty_candidate_requirements"]}
+            **review(classified)}
 
 
 def process_job(store, job, config, identity, models, attempt):
@@ -210,7 +227,7 @@ def process_job(store, job, config, identity, models, attempt):
             "result_key": attempt.prefix + "/classified.json",
             "level_key": attempt.save("level", infer_level(job["title"], classified)),
             "classifier_model": scored.model, "result_identity": identity,
-            "review_reasons": [] if classified.candidate_requirements else ["empty_candidate_requirements"]}
+            **review(classified)}
 
 
 def worker_entry(root, job, settings, identity, models, prefix, pipe):

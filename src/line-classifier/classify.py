@@ -25,6 +25,10 @@ from pathlib import Path
 
 import numpy as np
 
+# Bump when line splitting, features, model construction or prediction change scores.
+# The serving version (and so every score/parse cache key) is model files + this.
+INFERENCE_VERSION = "line-classifier-inference-v1"
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))

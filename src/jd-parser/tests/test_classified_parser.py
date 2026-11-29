@@ -28,14 +28,18 @@ def test_dotted_degree_abbreviations_are_grounded(degree, text):
                Block("C1", "No degree required", [1], "Requirements", "required"))
 
 
-def test_repair_feedback_identifies_candidate_and_incompatible_field():
+def test_one_invalid_part_is_rejected_without_discarding_the_batch():
     from classified_parser import Block, decode_batch
     text = "Experience with SQL"
-    payload = {"items": [{"candidate_id": "C19", "parts": [{"category": "candidate_requirement",
-        "source_quote": text, "priority": "required", "kind": "experience", "skill_groups": [["SQL"]]}]}]}
-    with pytest.raises(ValueError, match="C19:.*") as error:
-        decode_batch(json.dumps(payload), [Block("C19", text, [19], "Requirements", "required")])
-    assert "kind=experience requires skill_groups=null" in str(error.value)
+    payload = {"items": [{"candidate_id": "C19", "parts": [
+        {"category": "candidate_requirement", "source_quote": text, "priority": "required",
+         "kind": "experience", "skill_groups": [["SQL"]]},
+        {"category": "candidate_requirement", "source_quote": text, "priority": "required",
+         "kind": "skill", "skill_groups": [["sql"]], "status": "resolved"}]}]}
+    parts, empty, rejected = decode_batch(json.dumps(payload), [Block("C19", text, [19], "Requirements", "required")])
+    assert [p.skill_groups for p, _ in parts] == [[["SQL"]]]  # source spelling restored
+    assert rejected[0]["candidate_id"] == "C19" and rejected[0]["code"] == "invalid_part"
+    assert "kind=experience requires skill_groups=null" in rejected[0]["error"]
 
 
 @pytest.mark.parametrize("text,minimum", [("3–5 years of work experience", 3),
@@ -217,13 +221,20 @@ def test_llm_structures_selected_candidate_with_original_heading():
 
 
 @pytest.mark.parametrize("items", [[], [{"candidate_id": "C99", "parts": []}],
-    [{"candidate_id": "C1", "parts": []}, {"candidate_id": "C1", "parts": []}],
-    [{"candidate_id": "C1", "parts": [{"category": "candidate_requirement", "source_quote": "Invented skill",
-      "priority": "required", "kind": "skill", "skill_groups": [["Invented"]]}]}]])
-def test_llm_missing_duplicate_unknown_or_hallucinated_evidence_rejected(items):
+    [{"candidate_id": "C1", "parts": []}, {"candidate_id": "C1", "parts": []}]])
+def test_llm_missing_duplicate_or_unknown_candidates_rejected(items):
     text = "Experience working with unusual data sources."
     with pytest.raises(ValueError):
         parse_selected(job(text), select_lines(text, response(text, {1: 0.9})), FakeClient(items), model="fake")
+
+
+def test_hallucinated_evidence_is_kept_as_rejected_not_as_a_record():
+    text = "Experience working with unusual data sources."
+    items = [{"candidate_id": "C1", "parts": [{"category": "candidate_requirement", "source_quote": "Invented skill",
+              "priority": "required", "kind": "skill", "skill_groups": [["Invented"]]}]}]
+    result = parse_selected(job(text), select_lines(text, response(text, {1: 0.9})), FakeClient(items), model="fake")
+    assert result.candidate_requirements == []
+    assert [r["code"] for r in result.rejected_parts] == ["quote_not_found"]
 
 
 def test_stale_selection_is_rejected_before_extraction():
@@ -282,3 +293,55 @@ def test_cli_selection_only_does_not_need_model_credentials(tmp_path):
     assert result["selection"]["lines"][1]["selected"]
     again = subprocess.run(command, capture_output=True)
     assert again.returncode != 0  # No overwriting earlier review artifacts.
+
+
+@pytest.mark.parametrize("text,degree", [("Bachelors or Masters degree in CS", "master"),
+    ("Currently enrolled in an MBA program", "master"), ("Advanced degree in Statistics", "master"),
+    ("BEng/MEng in engineering", "bachelor"), ("Undergraduate degree in Economics", "bachelor")])
+def test_real_degree_spellings_are_grounded(text, degree):
+    from classified_parser import Block, ExtractedPart, ground
+    part = ExtractedPart(category="candidate_requirement", source_quote=text, priority="required",
+        kind="education", qualification_any_of=[{"degree": degree, "min_years": None}])
+    ground(part, Block("C1", text, [1], "Requirements", "required"))
+
+
+def test_word_years_ground_and_upper_bounds_need_review():
+    from classified_parser import Block, ExtractedPart, ground
+    text = "A minimum of two years of relevant experience"
+    part = ExtractedPart(category="candidate_requirement", source_quote=text, priority="required",
+        kind="experience", qualification_any_of=[{"degree": "any", "min_years": 2}], status="resolved")
+    assert ground(part, Block("C1", text, [1], "Q", "required")).status == "resolved"
+    capped = "up to two years of experience"
+    part = part.model_copy(update={"source_quote": capped})
+    assert ground(part, Block("C1", capped, [1], "Q", "required")).status == "needs_review"
+
+
+def test_rich_experience_clause_stays_resolved():
+    from classified_parser import Block, ExtractedPart, ground
+    text = "5+ years of experience building production ML systems"
+    part = ExtractedPart(category="candidate_requirement", source_quote=text, priority="required",
+        kind="experience", qualification_any_of=[{"degree": "any", "min_years": 5}], status="resolved")
+    assert ground(part, Block("C1", text, [1], "Q", "required")).status == "resolved"
+
+
+def test_grounding_failure_gets_one_repair_then_keeps_valid_parts():
+    text = "Experience with unusual data sources.\nExperience with novel analysis methods."
+    good = {"category": "candidate_requirement", "source_quote": "Experience with novel analysis methods.",
+            "priority": "unspecified", "kind": "capability"}
+    bad = {"category": "candidate_requirement", "source_quote": "Experience with unusual & rare data",
+           "priority": "unspecified", "kind": "capability"}
+
+    class Client:
+        def __init__(self):
+            self.calls = 0
+            self.models = self
+
+        def generate_content(self, **_):
+            self.calls += 1
+            return SimpleNamespace(text=json.dumps({"items": [{"candidate_id": "C1", "parts": [bad]},
+                                                              {"candidate_id": "C2", "parts": [good]}]}))
+    client = Client()
+    result = parse_selected(job(text), select_lines(text, response(text, {1: 0.9, 2: 0.9})), client, model="fake")
+    assert client.calls == 2
+    assert [r.source_quote for r in result.candidate_requirements] == ["Experience with novel analysis methods."]
+    assert [r["code"] for r in result.rejected_parts] == ["quote_not_found"]

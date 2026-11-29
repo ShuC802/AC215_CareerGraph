@@ -134,6 +134,16 @@ class PreprocessingTests(unittest.TestCase):
         self.assertEqual(result["lifecycle"]["status_counts"], {"active": 2})
         self.assertEqual(read_jsonl(self.store.read_bytes(result["refetch_requests_key"])), [])
 
+    def test_escaped_greenhouse_html_never_reaches_the_parse_queue(self) -> None:
+        escaped = "".join(f"&lt;li&gt;&lt;strong&gt;{line}&lt;/strong&gt;&lt;/li&gt;"
+                          for line in LONG_JD.split(". ") if line.strip())
+        export(self.store, "tracker1", [row("a", "Data Scientist", escaped)], {"Example": "success"})
+        result = preprocess(self.store, "tracker1", "run1")
+        [job] = read_jsonl(self.store.read_bytes(result["parse_queue_key"]))
+        self.assertNotIn("<", job["description_text"])
+        self.assertNotIn("&lt;", job["description_text"])
+        self.assertEqual(job["content_hash"], "sha256:" + sha256(job["description_text"]))
+
     def test_corrupt_export_is_rejected_before_any_snapshot(self) -> None:
         export(self.store, "tracker1", [row("a", "Data Scientist", LONG_JD)],
                {"Example": "success"})

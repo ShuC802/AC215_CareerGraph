@@ -14,9 +14,13 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "schemas"), str(ROOT / "src/jd-parser"), str(ROOT / "shared")]
 from candidate_selection import ALIASES, SELECTION_VERSION  # noqa: E402
 from classified_parser import ClassifiedJD, INSTRUCTION, VERSION as PARSER_VERSION  # noqa: E402
+from qualification_terms import TERMS_VERSION  # noqa: E402
 from llm_client import parse_json  # noqa: E402, F401 - load existing .env convention before freezing settings
 
-PIPELINE_VERSION = "prepared-jd-parsing-v2"
+# Bump PIPELINE_VERSION (or the imported parser/selection/terms versions) whenever a
+# change alters parse output. Code edits that do not change output must not
+# invalidate every cached parse, so source files are deliberately not hashed.
+PIPELINE_VERSION = "prepared-jd-parsing-v3"
 
 
 @dataclass(frozen=True)
@@ -31,8 +35,10 @@ class ParseConfig:
     classifier_timeout: float = 30
     llm_timeout: float = 60
     max_attempts: int = 3
-    max_failure_rate: float = 0
-    max_carry_rate: float = 0
+    # A failed job has no usable result; a carried-forward job reuses a validated
+    # parse of the identical JD, so it is tolerated more. Calibrate on real runs.
+    max_failure_rate: float = 0.05
+    max_carry_rate: float = 0.2
 
     def validate(self):
         if not self.model or not self.classifier_url:
@@ -50,13 +56,11 @@ class ParseConfig:
 
     def identity(self) -> dict:
         """Only settings affecting parse semantics belong in the result cache key."""
-        files = [ROOT / "src/jd-parser" / name for name in
-                 ["classified_parser.py", "candidate_selection.py", "clause_router.py", "jd_parser.py"]]
-        files.extend([Path(__file__), Path(__file__).with_name("parse_worker.py")])
         return {"pipeline_version": PIPELINE_VERSION, "parser_version": PARSER_VERSION,
-                "selection_version": SELECTION_VERSION, "threshold": self.threshold,
+                "selection_version": SELECTION_VERSION, "terms_version": TERMS_VERSION,
+                "threshold": self.threshold,
                 "aliases_sha256": sha256(Path(self.aliases).read_bytes()),
-                "prompt_sha256": sha256(INSTRUCTION), "code_sha256": [sha256(p.read_bytes()) for p in files],
+                "prompt_sha256": sha256(INSTRUCTION),
                 "llm": {"model": self.model, "base_url": os.getenv("OPENAI_BASE_URL", ""),
                         "max_tokens": int(os.getenv("LLM_MAX_TOKENS", "8192")),
                         "reasoning_effort": os.getenv("LLM_REASONING_EFFORT", ""),

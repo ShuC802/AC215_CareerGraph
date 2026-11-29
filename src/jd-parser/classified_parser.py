@@ -13,8 +13,17 @@ from candidate_selection import Selection, SkillVocabulary, eligibility_signal, 
 from clause_router import _simple_skills
 from jd_parser import _generic_qualification_paths, _verbatim_span
 from models import QualificationPath
+from qualification_terms import NO_EXPERIENCE, TERMS_VERSION, degree_grounded, year_mentions
 
-VERSION = "classified-jd-v1"
+VERSION = "classified-jd-v2"
+
+
+class GroundingError(ValueError):
+    """One extracted part is not supported by its candidate text; the rest of the job survives."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
 
 
 class ExtractedPart(BaseModel):
@@ -72,6 +81,10 @@ class ClassifiedJD(BaseModel):
     job_conditions: list[Record] = Field(default_factory=list)
     technical_context: list[Record] = Field(default_factory=list)
     reviewed_without_extraction: list[str] = Field(default_factory=list)
+    # Parts the LLM proposed that could not be grounded after one repair. They are kept
+    # (never silently dropped) so a reviewer can see what the job may be missing.
+    rejected_parts: list[dict] = Field(default_factory=list)
+    terms_version: str = TERMS_VERSION
 
 
 @dataclass(frozen=True)
@@ -188,41 +201,63 @@ Example shape: {"items":[{"candidate_id":"C1","parts":[{"category":"candidate_re
 Output JSON only. Each parts array may be empty when no relevant content can be extracted."""
 
 
+def _source_spelling(name: str, quote: str) -> str | None:
+    """The quote's own spelling of a skill name (case and typography may differ)."""
+    if name in quote:
+        return name
+    span = _verbatim_span(quote, name)
+    if span:
+        return span
+    match = re.search(r"(?<![A-Za-z0-9])" + re.escape(name.strip()) + r"(?![A-Za-z0-9])", quote, re.I)
+    return match.group(0) if match else None
+
+
 def ground(part: ExtractedPart, block: Block) -> ExtractedPart:
     quote = _verbatim_span(block.quote, part.source_quote)
     if not quote:
-        raise ValueError(f"{block.id}: source_quote must be a substring of candidate text, not section. "
-                         f"Candidate text: {block.quote!r}")
-    part = part.model_copy(update={"source_quote": quote})
-    if part.value_raw is not None and part.value_raw not in quote:
-        raise ValueError(f"{block.id}: condition value is not grounded")
-    for group in part.skill_groups or []:
-        if any(name not in quote for name in group):
-            raise ValueError(f"{block.id}: skill name is not grounded")
+        raise GroundingError("quote_not_found", f"{block.id}: source_quote must be a substring of candidate text, "
+                             f"not section. Candidate text: {block.quote!r}")
+    update = {"source_quote": quote}
+    if part.value_raw is not None:
+        value = _verbatim_span(quote, part.value_raw)
+        if not value:
+            raise GroundingError("value_not_grounded", f"{block.id}: condition value is not grounded")
+        update["value_raw"] = value
+    if part.skill_groups:
+        groups = []
+        for group in part.skill_groups:
+            names = [_source_spelling(name, quote) for name in group]
+            if any(name is None for name in names):
+                raise GroundingError("skill_not_grounded", f"{block.id}: skill name is not grounded")
+            groups.append(names)
+        update["skill_groups"] = groups
+    part = part.model_copy(update=update)
     if part.qualification_any_of:
-        degree_patterns = {"bachelor": r"\b(?:bachelor|B\.?(?:Sc?|A)\.?)\b",
-                           "master": r"\b(?:master|M\.?(?:Sc?|A)\.?)\b",
-                           "phd": r"\b(?:ph\.?d\.?|doctorate)\b"}
+        mentions = year_mentions(quote)
+        review = False
         for path in part.qualification_any_of:
-            if path.degree != "any" and not re.search(degree_patterns[path.degree], quote, re.I):
-                raise ValueError(f"{block.id}: degree is not grounded")
+            if not degree_grounded(path.degree, quote):
+                raise GroundingError("degree_not_grounded", f"{block.id}: degree is not grounded")
             if path.min_years is not None:
-                years = [float(match.group(1)) for match in re.finditer(
-                    r"(?<![\d.])(\d+(?:\.\d+)?)\+?(?:\s*(?:[-‐‑‒–—]|to)\s*\d+(?:\.\d+)?\+?)?\s+years?\b", quote, re.I)]
-                if path.min_years < 0 or path.min_years not in years:
-                    if path.min_years != 0 or not re.search(r"no\s+experience\s+required", quote, re.I):
-                        raise ValueError(f"{block.id}: experience years are not grounded")
+                matching = [m for m in mentions if m.value == path.min_years]
+                if path.min_years < 0 or not (matching or (path.min_years == 0 and NO_EXPERIENCE.search(quote))):
+                    raise GroundingError("years_not_grounded", f"{block.id}: experience years are not grounded")
+                # "up to two years" is a maximum; storing it as a minimum would exclude the job.
+                review = review or all(m.upper_bound for m in matching)
         expected = _generic_qualification_paths(quote)
-        if expected != [p.model_dump() for p in part.qualification_any_of]:
+        # Only a deterministic reading that disagrees is evidence of a wrong structure;
+        # most real clauses are richer than the deterministic grammar and stay as parsed.
+        if review or (expected is not None and expected != [p.model_dump() for p in part.qualification_any_of]):
             part = part.model_copy(update={"status": "needs_review"})
     return part
 
 
 def decode_batch(response_text: str, batch: list[Block]):
+    """Structural errors raise (the whole response is unusable); part errors are returned."""
     payload = json.loads(response_text)
     if not isinstance(payload, dict) or set(payload) != {"items"} or not isinstance(payload["items"], list):
         raise ValueError("Root must be an object with only an items array")
-    expected, received, parts, empty = {b.id: b for b in batch}, set(), [], []
+    expected, received, parts, empty, rejected = {b.id: b for b in batch}, set(), [], [], []
     for item in payload["items"]:
         if not isinstance(item, dict) or set(item) != {"candidate_id", "parts"} or not isinstance(item["parts"], list):
             raise ValueError("Each item needs only candidate_id and parts")
@@ -235,11 +270,14 @@ def decode_batch(response_text: str, batch: list[Block]):
         for item_part in item["parts"]:
             try:
                 parts.append((ground(ExtractedPart.model_validate(item_part), expected[cid]), expected[cid]))
-            except ValueError as exc:
-                raise ValueError(f"{cid}: {exc}") from exc
+            except GroundingError as exc:
+                rejected.append({"candidate_id": cid, "code": exc.code, "error": str(exc)[:500], "part": item_part})
+            except ValueError as exc:  # pydantic schema/field-combination violation of one part
+                rejected.append({"candidate_id": cid, "code": "invalid_part", "error": str(exc)[:500],
+                                 "part": item_part})
     if received != set(expected):
         raise ValueError("LLM omitted candidate IDs")
-    return parts, empty
+    return parts, empty, rejected
 
 
 def parse_selected(job, selection: Selection, client=None, *, model: str | None = None,
@@ -264,7 +302,11 @@ def parse_selected(job, selection: Selection, client=None, *, model: str | None 
         if part is None:
             pending.append(block)
         else:
-            append(part, block, "rule")
+            try:
+                append(part, block, "rule")
+            except GroundingError as exc:
+                result.rejected_parts.append({"candidate_id": block.id, "code": exc.code,
+                                              "error": str(exc)[:500], "part": part.model_dump()})
     if pending and (client is None or not model):
         raise ValueError("Unstructured candidates require an LLM client and model")
     if on_progress is not None:
@@ -273,20 +315,32 @@ def parse_selected(job, selection: Selection, client=None, *, model: str | None 
         batch = pending[start:start + 30]
         contents = json.dumps({"candidates": [{"candidate_id": b.id, "section": b.heading,
             "priority_hint": priority(b), "text": b.quote} for b in batch]})
-        feedback = ""
+        feedback, decoded = "", None
         for attempt in range(3):
             response = client.models.generate_content(model=model, contents=contents,
                 config={"system_instruction": INSTRUCTION + feedback, "response_mime_type": "application/json"})
             try:
-                parts, empty = decode_batch(response.text, batch)
-                break
-            except ValueError as exc:
+                current = decode_batch(response.text, batch)
+            except ValueError as exc:  # unusable response: retry with the error as feedback
                 if attempt == 2:
+                    if decoded is not None:
+                        break  # keep the earlier structurally valid answer
                     raise
                 feedback = "\nYour previous response failed validation: " + str(exc)[:1500] + "\nReturn the complete corrected object using the exact schema and all original candidate IDs."
-        # Commit only a fully validated batch; a repair cannot duplicate earlier partial items.
+                continue
+            # Prefer the answer with fewer rejected parts; one repair is enough because
+            # grounding errors are usually deterministic at temperature 0.
+            if decoded is None or len(current[2]) < len(decoded[2]):
+                decoded = current
+            if not decoded[2] or decoded is not current or attempt >= 1:
+                break
+            feedback = ("\nSome parts failed grounding: " + "; ".join(r["error"] for r in current[2])[:1500]
+                        + "\nQuote only characters present in the candidate text. Return the complete corrected object.")
+        parts, empty, rejected = decoded
+        # Commit only one validated answer per batch; a repair cannot duplicate earlier items.
         for part, block in parts:
             append(part, block, "llm")
+        result.rejected_parts.extend(rejected)
         result.reviewed_without_extraction.extend(empty)
         if on_progress is not None:
             on_progress(result.model_dump())

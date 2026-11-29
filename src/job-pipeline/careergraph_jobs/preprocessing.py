@@ -10,6 +10,7 @@ from . import lifecycle, quality
 from .contract import sha256
 from .ingest import jsonl, read_jsonl
 from .storage import ObjectStore
+from .text_clean import html_to_text, looks_like_html
 
 
 SENIOR_TITLE = re.compile(
@@ -195,10 +196,15 @@ def finalize_preprocessing(store: ObjectStore, run_id: str) -> dict:
             continue
         job = row["job"]
         text = checked_by_id.get(row["job_id"]) or row["last_good"]
+        description, content_hash = text["description_text"], text["content_hash"]
+        if looks_like_html(description):
+            # Carried-forward text saved before escaped-HTML cleaning; never queue markup.
+            description = html_to_text(description)
+            content_hash = "sha256:" + sha256(description)
         parse_queue.append({**job, "role_family": row["role_family"],
                             "tracker_content_hash": job["content_hash"],
-                            "description_text": text["description_text"],
-                            "content_hash": text["content_hash"],
+                            "description_text": description,
+                            "content_hash": content_hash,
                             "source_fields": text["source_fields"],
                             "source_checked_at": text["source_checked_at"],
                             "source_verification": ("carried_forward" if row["text_source"] == "carried_forward"

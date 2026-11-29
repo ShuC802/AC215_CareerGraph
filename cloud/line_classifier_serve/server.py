@@ -27,26 +27,32 @@ def load_model(model_dir: Path):
     return LineClassifier(model_dir, device="cpu")
 
 
-def model_version(model_dir: Path, code_paths: list[Path] | None = None) -> str:
-    """Fingerprint the exported artifacts and the code that produces scores."""
-    root = Path(__file__).resolve().parents[2]
-    if code_paths is None:
-        code_paths = [Path(__file__), root / "src/line-classifier/classify.py",
-                      root / "src/line-classifier/train_transformer.py",
-                      root / "src/jd-parser/clause_router.py"]
+def model_version(model_dir: Path, inference_version: str | None = None) -> str:
+    """Fingerprint the exported artifacts plus the declared inference-code version.
+
+    Source files are not hashed: a lint fix or comment in train_transformer.py would
+    otherwise change every score cache key and, through it, force every JD to be
+    re-parsed by the LLM. classify.INFERENCE_VERSION must be bumped whenever line
+    splitting, features, model construction or prediction change a score.
+    """
+    if inference_version is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "line-classifier"))
+        import classify
+        # The serving image inherits classify.py from the training image; an image
+        # built before the constant existed runs inference code version 1.
+        inference_version = getattr(classify, "INFERENCE_VERSION", "line-classifier-inference-v1")
     files = [("model/" + p.relative_to(model_dir).as_posix(), p)
              for p in model_dir.rglob("*") if p.is_file()]
     if not files:
         raise FileNotFoundError("Cannot version an empty model directory")
-    files.extend(("code/" + str(i) + "/" + p.name, p) for i, p in enumerate(code_paths))
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(b"inference\0" + inference_version.encode() + b"\0")
     for name, path in sorted(files):
         content = hashlib.sha256()
         with path.open("rb") as stream:
             for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                 content.update(chunk)
         digest.update(name.encode() + b"\0" + content.digest())
-    return "careergraph-line-classifier-v2-sha256-" + digest.hexdigest()
+    return "careergraph-line-classifier-v3-sha256-" + digest.hexdigest()
 
 
 def make_handler(model, version: str):

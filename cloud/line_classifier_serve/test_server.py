@@ -58,24 +58,21 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post(b"{}", "text/plain")[0], 415)
 
 
-def test_version_tracks_weights_tokenizer_and_scoring_code(tmp_path):
+def test_version_tracks_weights_tokenizer_and_declared_inference_version(tmp_path):
     weights = tmp_path / "model"
     weights.mkdir()
     (weights / "head.pt").write_bytes(b"weights")
     tokenizer = weights / "tokenizer.json"
     tokenizer.write_bytes(b"tokenizer-v1")
-    code = tmp_path / "classify.py"
-    code.write_bytes(b"scoring-v1")
-    first = model_version(weights, [code])
-    assert model_version(weights, [code]) == first
+    first = model_version(weights, "inference-v1")
+    assert model_version(weights, "inference-v1") == first
     (weights / "head.pt").write_bytes(b"new-weights")
-    second = model_version(weights, [code])
+    second = model_version(weights, "inference-v1")
     assert second != first
     tokenizer.write_bytes(b"tokenizer-v2")
-    third = model_version(weights, [code])
+    third = model_version(weights, "inference-v1")
     assert third != second
-    code.write_bytes(b"scoring-v2")
-    assert model_version(weights, [code]) != third
+    assert model_version(weights, "inference-v2") != third
 
 
 if __name__ == "__main__":

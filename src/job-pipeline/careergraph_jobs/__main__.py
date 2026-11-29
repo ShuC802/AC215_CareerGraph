@@ -72,8 +72,8 @@ def main() -> None:
     parsing.add_argument("--max-attempts", type=int, default=3)
     parsing.add_argument("--classifier-timeout", type=float, default=30)
     parsing.add_argument("--llm-timeout", type=float, default=60)
-    parsing.add_argument("--max-failure-rate", type=float, default=0)
-    parsing.add_argument("--max-carry-rate", type=float, default=0)
+    parsing.add_argument("--max-failure-rate", type=float, default=0.05)
+    parsing.add_argument("--max-carry-rate", type=float, default=0.2)
     args = cli.parse_args()
     store = ObjectStore(args.store)
     if args.command == "history":
