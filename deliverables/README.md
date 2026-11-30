@@ -2,7 +2,7 @@
 
 This is the Milestone 3 submission index. The earlier application's evidence and
 documentation are in [MS2-deliverables](MS2-deliverables/README.md). The
-[repository README](../README.md#milestone-3-deliverables) highlights what
+[repository README](MS3-README.md#milestone-3-deliverables) highlights what
 changed since MS2 and states the current system boundary.
 
 | Requirement | Code, instructions, and evidence |
@@ -10,7 +10,7 @@ changed since MS2 and states the current system boundary.
 | Reproduce training and W&B tracking | [Vertex training guide](../cloud/line_classifier_train/README.md), [classifier experiments](../src/line-classifier/README.md), and [Model 3 W&B run](https://forge.coreweave.com/wandb/jasperrrliu-harvard-university/ms3-run/runs/rbj0y7z7). The run below records the completed five-epoch training history. |
 | Run the ML preprocessing pipeline | [Six-step Vertex preprocessing guide](../cloud/README.md#first-vertex-preprocessing-run) and the completed run below. |
 | Deploy the service | [Cloud Run serving guide](../cloud/line_classifier_serve/README.md) gives the image build, configuration, and deployment commands for the line-classifier model service. |
-| Access and test the API | [Request contract and example calls](../cloud/line_classifier_serve/README.md) and the [root README example](../README.md#milestone-3-deliverables). The live `/predict` response is shown below. |
+| Access and test the API | [Request contract and example calls](../cloud/line_classifier_serve/README.md) and the [root README example](MS3-README.md#milestone-3-deliverables). The live `/predict` response is shown below. |
 | Train and gate a model in a pipeline | [Three-step Vertex pipeline guide](../cloud/line_classifier_train/README.md#pipeline-prepare-train-evaluate): prepare, train, evaluate for classifier Model 1. The completed run is described below. |
 | Related skills in the app (experimental) | [Skill co-occurrence library](../src/skill-factor/README.md): method, evaluation, the line on each job card, and the API route. A job card is shown below. |
 

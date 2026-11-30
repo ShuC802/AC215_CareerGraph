@@ -19,8 +19,8 @@ services:
       LLM_TIMEOUT: ${LLM_TIMEOUT:-180}
     volumes:
       - runtime-data:/app/runtime
-    expose:
-      - "8000"
+    ports:
+      - "127.0.0.1:8000:8000"   # API and its docs at http://localhost:8000/docs
     read_only: true
     tmpfs:
       - /tmp:size=256m

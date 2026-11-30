@@ -1,0 +1,323 @@
+# CareerGraph application design (Milestone 4)
+
+CareerGraph helps early-career data candidates decide which jobs to apply to.
+A user uploads a resume and chooses role families and levels; the app returns
+up to eight job cards. Each card says **Apply**, **Reframe**, **Build**, or
+**Needs review**, and explains the decision requirement by requirement, quoting
+the job posting and pointing to the resume lines used as evidence.
+
+This document covers the user interface, the solution and technical
+architecture, how data moves through the system, one runtime sequence, the API
+contract, and the code organization. Testing is described in
+[TESTING.md](../TESTING.md); the job-catalog interface between the cloud
+pipeline and the app is in [RELEASE_CONTRACT.md](../src/api-service/RELEASE_CONTRACT.md).
+
+Contents:
+[1 User interface](#1-user-interface) ·
+[2 Solution architecture](#2-solution-architecture) ·
+[3 Technical architecture](#3-technical-architecture) ·
+[4 Data flow](#4-data-flow) ·
+[5 Sequence diagram](#5-sequence-diagram) ·
+[6 API contract](#6-api-contract) ·
+[7 Code organization](#7-code-organization) ·
+[8 Status and limitations](#8-status-and-limitations)
+
+---
+
+## 1. User interface
+
+### Wireframe (MS2)
+
+The interaction was designed in MS2 as three steps: resume, preferences, matches.
+
+![MS2 application wireframe](../deliverables/MS2-deliverables/ms2-presentation/ui-wireframe.svg)
+
+### Primary user flow (current app)
+
+| Step | Screen | What the user does | What the app does |
+|---|---|---|---|
+| 1 | Upload your resume | Chooses a PDF/DOCX (≤ 10 MB) or the synthetic sample resume | Checks file type and size in the browser; **Continue** stays disabled until a resume is chosen |
+| 2 | Choose your preferences | Selects one or more role families (DA, DS, MLE, DE) and levels (internship, campus hire, new grad) | **View matches** stays disabled until at least one role and one level are chosen |
+| 3 | Matches | Waits, then reads job cards and opens the original posting | Shows the current stage, then retrieved candidates, then checked job cards as they finish (progressive results) |
+
+| 1. Resume | 2. Preferences |
+|---|---|
+| ![Resume step](images/ui-1-resume.png) | ![Preferences step](images/ui-2-preferences.png) |
+
+| 3a. Loading (stage indicator) | 3b. Results |
+|---|---|
+| ![Loading state](images/ui-3-loading.png) | ![Results](images/ui-4-results.png) |
+
+### Usability states
+
+| State | How it is shown |
+|---|---|
+| Loading | A status box names the running stage (*Reading your resume*, *Finding relevant jobs*, *Checking job requirements*, *Preparing recommendations*). Retrieved candidates appear as unverified cards before detailed matching ends. |
+| Empty | *No jobs match these role and experience selections.* |
+| Error | Invalid files, API errors, and failed runs show an inline alert (`role="alert"`). If the API is down, the first screen says so (below). |
+| Offline demo | A banner explains that no cloud credentials are configured: only the sample resume can be used, ranking is keyword-only, and requirements that need the LLM judge are marked as not checked. |
+| Job catalog | The footer shows which job catalog is in use (repository baseline or a published release) and how many jobs it has. |
+
+![API unreachable](images/ui-5-api-unreachable.png)
+
+The layout is a single centered column that works on desktop browsers and
+narrows for phones (mobile styles in `styles.css`).
+
+---
+
+## 2. Solution architecture
+
+CareerGraph has two halves that meet at a **job-catalog release**:
+
+* **Job side (batch, Google Cloud).** Every day, new postings are cleaned,
+  their requirements are extracted with the MS2 rules plus the MS3 line
+  classifier, embedded, and published as an immutable release in Cloud Storage.
+* **Resume side (per request, Docker Compose).** The app reads one release,
+  extracts the user's resume, shortlists jobs, checks each requirement against
+  the resume, and turns the results into recommendations.
+
+![Solution architecture](images/architecture.svg)
+
+How to read it: band **A** is everything the user sees. Every click there becomes
+an HTTP request to the **frontend** container in band **B**, which forwards
+`/api/*` to the **api** container. The API runs the four numbered stages; stages
+1–3 call the models in band **C** live, and stages 2–3 read jobs from the
+current **job catalog release**. That release is prepared separately, every day,
+by the **daily job pipeline**, before any user arrives. Without Google Cloud
+credentials (footnote), the app uses the job catalog stored in the repository
+and makes no model calls.
+
+| Component | Responsibility |
+|---|---|
+| **frontend** | Three-step UI; polls the API; never talks to a model directly. |
+| **api** | Validates requests, pins the job catalog, runs the resume pipeline in a background worker, stores per-run files, serves progressive results. |
+| **resume-extractor** | Reads PDF/DOCX text, asks the LLM for a structured `ResumeProfile` whose every item points to a resume line. |
+| **retrieval** | Filters jobs by role and level, ranks each role's pool by embedding similarity and re-ranks with BM25 (reciprocal rank fusion); keeps 30% of the pool, at most 20 per role. |
+| **matcher** | Checks each job requirement: aliases and rules first, the LLM judge only for requirements rules cannot decide; eligibility conditions are checked separately. |
+| **recommender** | Computes required coverage and the action (Apply / Reframe / Build / Needs review) and writes short notes citing requirement and resume lines. |
+| **skill-factor** (experimental) | "Related skills" line: skills that often co-occur with the ones a posting lists. |
+| **daily job pipeline** (Vertex AI Pipelines) | Validates the Tracker export, de-duplicates and screens titles, refreshes JD text from the official ATS, parses requirements, and, as its last step, publishes a release: keeps entry-level jobs, embeds them, writes the release files and moves `live/current.json`. |
+| **line classifier** (Cloud Run) | Scores every JD line: is it an applicant requirement? Used by the parser to recover requirements the MS2 rules dropped. |
+
+---
+
+## 3. Technical architecture
+
+### Technologies
+
+| Layer | Technology | Why |
+|---|---|---|
+| Frontend | React 18 (UMD build, no bundler), plain CSS, served by **nginx** | Small three-screen app; no build step to break; nginx also proxies `/api` so the browser sees one origin |
+| API | **FastAPI** + Uvicorn, Pydantic models | Typed request/response validation and an automatic OpenAPI spec |
+| Data contracts | Pydantic schemas in `schemas/models.py` (`Job`, `JDRequirements`, `ResumeProfile`, `MatchResult`) | Every stage validates its input and output, so a broken stage fails loudly |
+| LLM | `openai/gpt-oss-120b-maas` on Vertex AI Model Garden, through an OpenAI-compatible client (`shared/llm_client.py`) with caching and bounded retries | Resume extraction, JD clause review, requirement judging |
+| Embeddings | Vertex AI `gemini-embedding-001`, 768 dimensions | Job–resume similarity for the shortlist |
+| Lexical ranking | BM25, reciprocal rank fusion (k = 60) | Keeps exact skill words important; also the offline fallback |
+| Line classifier | Fine-tuned `bge-small-en-v1.5` (MS3 Model 3: 5 epochs, lr 3e-5), trained as a Vertex AI CustomJob, tracked in Weights & Biases, served on **Cloud Run** | Finds requirement lines regardless of section headings |
+| Job pipeline | **Vertex AI Pipelines** (KFP), Cloud Run Job launcher, Cloud Storage object store | Daily, restartable batch processing with immutable outputs |
+| Optional RAG | PostgreSQL + **pgvector** (`compose.rag.yaml`) | Gives the matcher 1–2 relevant JD chunks as extra context |
+| Packaging | **Docker Compose**: `api` and `frontend` containers, named volume | `docker compose up` starts everything; credentials are mounted read-only only when needed (`compose.local.yaml`) |
+| Python tooling | **uv** with locked dependencies per component, Python 3.12 | Reproducible environments in CI and on every laptop |
+| Quality | GitHub Actions, pytest + pytest-cov, Playwright, ruff, ESLint | See [TESTING.md](../TESTING.md) |
+
+### Design patterns
+
+* **Pipeline of independent stages.** Each resume stage is a separate script
+  with a JSON input and output, run as a subprocess by the API. Stages can be
+  run, tested, and evaluated on their own (`run_fixtures.py`, evaluation scripts).
+* **Validated contracts between stages.** Pydantic schemas plus checks that
+  every quoted requirement or resume line exists in its source text.
+* **Immutable, pinned releases.** The job pipeline never edits a release; it
+  publishes a new one and moves `live/current.json`. Each user request records
+  the release it started with, so its results never mix two catalogs.
+* **Progressive results.** The API answers `202 Accepted` immediately; the
+  frontend polls and shows stage, then candidates, then checked jobs.
+* **Rules first, LLM second.** Aliases and deterministic rules decide what they
+  can; the LLM only judges the remainder, which keeps cost down and makes
+  most decisions reproducible.
+* **Offline demo mode.** Without cloud credentials the same code path runs with
+  the sample resume profile, BM25-only ranking, and the matcher's `--offline`
+  flag. This gives a one-command demo and credential-free CI system tests.
+* **Configuration by environment.** `CAREERGRAPH_OFFLINE`,
+  `CAREERGRAPH_DATA_STORE`, `CAREERGRAPH_RELEASE_ID`, `GCP_PROJECT_ID`; no
+  secrets in images or the repository.
+
+---
+
+## 4. Data flow
+
+![Data flow](images/dataflow.svg)
+
+The columns are the five stages the data passes through; the rows are the two
+inputs. **Jobs** (top) are processed once a day in Google Cloud and end as a
+release in Cloud Storage. **A resume** (bottom) is processed on each request;
+its model step reads that release to find and check jobs.
+
+What is stored where:
+
+| Data | Location | Lifetime |
+|---|---|---|
+| Tracker exports, prepared queues, parse attempts, releases | Cloud Storage (`gs://…/careergraph/`) | Immutable, versioned by run and release ID |
+| Classifier score cache, parse cache, vector cache | Cloud Storage (`derived/`) | Keyed by content hashes and model/parser versions; reused across days |
+| Repository baseline (239 jobs) | `data/jobs/`, `data/processed/` | Fixed; used by CI and the offline demo |
+| Per-request files: resume, profile, shortlist, matches, report, status | `runtime/runs/<run_id>/` in the `runtime-data` volume | Kept until `docker compose down -v` |
+| Downloaded release copies | `runtime/catalogs/<release_id>/` | Checked against the manifest's SHA-256 on every load |
+
+---
+
+## 5. Sequence diagram
+
+Primary flow: a user uploads a resume and views matches (online mode).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant F as Frontend<br/>(browser page + nginx)
+    participant A as API<br/>(FastAPI)
+    participant P as Background stages<br/>(read resume, shortlist,<br/>check, recommend)
+    participant G as Google Cloud<br/>(job release + Vertex AI)
+
+    rect rgb(238, 244, 251)
+    Note over U,G: Phase 1 · Start a request (the API answers within a second)
+    U->>F: Upload resume, pick roles and levels, click "View matches"
+    F->>A: POST /runs (resume file + preferences)
+    A->>G: Pin the newest job release (live/current.json)
+    A->>P: Start the four stages in the background
+    A-->>F: 202 Accepted + run_id
+    end
+
+    rect rgb(238, 247, 241)
+    Note over U,G: Phase 2 · Two things happen at the same time (can take several minutes)
+    par Work: the background stages run once, in order
+        P->>G: Stage 1 · LLM turns the resume into a structured profile
+        P->>G: Stage 2 · embed the resume and shortlist jobs from the release
+        P->>G: Stage 3 · LLM judges the requirements rules cannot decide
+        P->>P: Stage 4 · action, coverage and notes for each job
+    and Waiting: the frontend keeps asking for progress
+        loop every 3 seconds, until the status is "complete"
+            F->>A: GET /runs/{run_id}
+            A-->>F: current stage, plus the jobs checked so far
+            F-->>U: progress message and early job cards
+        end
+    end
+    end
+
+    rect rgb(251, 246, 234)
+    Note over U,G: Phase 3 · Show results (when the status is "complete")
+    F->>A: GET /runs/{run_id}/result
+    A-->>F: up to 8 job cards
+    F-->>U: Apply / Reframe / Build / Needs review, with evidence
+    end
+```
+
+Phase 2 has two lanes because the API answers at once and the work continues in
+the background: while steps 6–9 run, the frontend repeats steps 10–12 every
+3 seconds, so the user sees the current stage and early job cards. Steps 6–8 are
+the only calls to Google Cloud models. In offline demo mode they
+are skipped: stage 1 uses the stored sample profile, stage 2 ranks by keywords,
+and stage 3 marks requirements that need the LLM judge as not checked.
+
+---
+
+## 6. API contract
+
+Base URL: `http://localhost:8000` (the browser app reaches the same API at
+`http://localhost:8080/api` through nginx). The full OpenAPI 3 spec is generated
+by FastAPI and saved in [docs/api/openapi.json](api/openapi.json); interactive
+docs are at `http://localhost:8000/docs`.
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| GET | `/health` | – | `200 {ok, api_version: "progressive-v1", mode: "online" \| "offline"}` |
+| GET | `/catalog` | – | `200 {release_id, source, job_count, counts: {role: {level: n}}}`; `503` if the configured store cannot be read |
+| POST | `/runs` | `multipart/form-data`: exactly one of `resume_file` (PDF/DOCX, ≤ 10 MB) or `sample_resume=true`; `role_families` (repeat: `DA`, `DS`, `MLE`, `DE`); `levels` (repeat: `intern`, `campus`, `new_grad`); optional `fresh=true` | `202 {run_id, status: "queued"}`, or `202 {run_id, status: "complete", reused: true}` for an identical earlier request on the repository baseline; `422 {detail}` for invalid input (or an upload in offline mode) |
+| GET | `/runs/{run_id}` | – | `200 {run_id, status: queued \| running \| complete \| failed, stage, updated_at, pool_count?, candidate_count?, matched_count?, message?}`; `404` |
+| GET | `/runs/{run_id}/result` | – | `200` result (below); `409` while no candidates are ready; `404` |
+| GET | `/experimental/skill-predictions` | – | `200 {experimental, skills, fitted_on_sha256}` |
+| POST | `/experimental/skill-predictions` | JSON `{skills: [str], top_k?: 1–50}` | `200 {experimental, method, skills, ignored, predictions}`; `422` if no skill is known |
+
+Result shapes by phase:
+
+```text
+phase "preliminary": {phase, pool_count, candidate_count, showing, jobs: [card]}   # retrieval only, unverified
+phase "partial":     {phase, candidate_count, resume_id, recommender_version, total_matched, showing, jobs: [card]}
+phase "complete":    {phase, resume_id, recommender_version, total_matched, showing, jobs: [card]}
+
+card: {job_id, rank, company, title, location, url, role_family, level,
+       action: apply | reframe | build | needs_review | preliminary,
+       eligibility: met | not_met | unknown | null,
+       required_coverage: 0–1 | null,
+       notes: [{type, text, cites}], more_notes, related_skills, quality_warning}
+```
+
+A cloud worker (`worker.py`, `POST /process/{run_id}`, called by Cloud Tasks)
+runs the same pipeline for the Cloud Run deployment planned for Milestone 5.
+
+---
+
+## 7. Code organization
+
+Frontend, backend, and data-science code live in separate folders; each
+component has its own `tests/` folder and, where it runs alone, its own
+`pyproject.toml` and lock file.
+
+```text
+careergraph/
+├── src/
+│   ├── frontend-app/        FRONTEND   React UI, nginx config, Dockerfile, ESLint config
+│   ├── api-service/         BACKEND    FastAPI app, catalog loader, cloud worker, Dockerfile, tests
+│   ├── resume-extractor/    BACKEND    document reader + LLM resume extraction
+│   ├── retrieval/           BACKEND    shortlist (embeddings + BM25), optional pgvector chunk store
+│   ├── matcher/             BACKEND    rules, aliases, LLM judge, eligibility checks
+│   ├── recommender/         BACKEND    coverage, actions, notes, report
+│   ├── jd-parser/           DATA SCI   MS2 rules parser, union parser, qualification terms
+│   ├── job-pipeline/        DATA SCI   daily preprocessing, classifier client, parsing, release publishing
+│   ├── line-classifier/     DATA SCI   labeling, training, evaluation of the line classifier
+│   └── skill-factor/        DATA SCI   co-occurrence model for related skills (experimental)
+├── cloud/                   DATA SCI   Vertex pipeline definitions, classifier training and serving
+├── schemas/                 SHARED     Pydantic data contracts used by every stage
+├── shared/                  SHARED     LLM client, job store, skill normalizer
+├── data/                    DATA       239-job baseline, aliases, demo profile, labels
+├── tests/e2e/               TESTS      Playwright browser tests
+├── docs/                    DOCS       this design document, screenshots, OpenAPI spec
+├── compose.yaml             one-command local run (frontend + api)
+├── compose.local.yaml       adds local Google credentials, read-only
+├── compose.rag.yaml         adds pgvector for the RAG context
+└── .github/workflows/       CI (lint, tests + coverage, Docker + browser tests), pipeline image publishing
+```
+
+---
+
+## 8. Status and limitations
+
+| Item | Status |
+|---|---|
+| One-command local run (`docker compose up -d --build`), frontend at `localhost:8080`, API at `/api` | Done; offline demo without credentials |
+| Daily pipeline: preprocessing, parsing with the line classifier, release publishing | Done; first release `run_tracker-2026-11-29_cd25b8af` (848 queued postings → 396 entry-level jobs) |
+| App reads the published release (`CAREERGRAPH_DATA_STORE`) | Done; tested with local releases in CI and with the cloud release |
+| End-to-end online run: real resume extraction, embeddings, LLM judge, 396-job release | Done; screenshots to be added here |
+| Cloud Run deployment of API + worker, deploy-on-merge | Milestone 5 |
+
+Known limitations:
+
+* Offline results are for demonstration only: requirements that need the LLM
+  judge are not checked, so cards show *Needs review* and 0% required coverage.
+* Jobs without an explicit level are published as `new_grad`; the original basis
+  is kept in the release's `job_levels.jsonl`, and those job cards say that the
+  experience level was not confirmed.
+* Some boilerplate (accessibility, inclusion, working-hours statements) still
+  appears as requirements; the parser's LLM review is being tightened.
+* Recommendation quality depends on JD parsing; postings with no extractable
+  required requirements are shown as *Needs review* with a warning.
+
+---
+
+### Editing the diagrams
+
+* `images/architecture.svg` and `images/dataflow.svg` are plain SVG text files.
+  Every label is one `<text>` line, so wording can be changed in any text editor;
+  boxes and arrows are `<rect>`, `<line>` and `<path>` elements with fixed
+  coordinates. Inkscape or diagrams.net can also open them for layout changes.
+* The sequence diagram is Mermaid text inside this file; GitHub renders it, and
+  <https://mermaid.live> previews edits.

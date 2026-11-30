@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="600" viewBox="0 0 1400 600" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3d4a55"/>
+    </marker>
+    <style>
+      .col { font-size: 15px; font-weight: 700; fill: #1f2a33; }
+      .colsub { font-size: 12px; fill: #5b6670; }
+      .row { font-size: 15px; font-weight: 800; fill: #1f2a33; }
+      .rowsub { font-size: 12.5px; fill: #5b6670; }
+      .name { font-size: 15px; font-weight: 700; fill: #1f2a33; }
+      .text { font-size: 13px; fill: #3d4a55; }
+      .label { font-size: 12.5px; font-weight: 600; fill: #3d4a55; }
+      .line { stroke: #3d4a55; stroke-width: 2; fill: none; }
+    </style>
+  </defs>
+  <rect width="1400" height="600" fill="#ffffff"/>
+  <text x="40" y="40" font-size="22" font-weight="800" fill="#1f2a33">Data flow: from raw postings and a resume to job cards</text>
+
+  <!-- column headers -->
+  <g>
+    <text x="180" y="84" class="col">1 · Ingestion</text>
+    <text x="420" y="84" class="col">2 · Preprocessing</text>
+    <text x="660" y="84" class="col">3 · Model / inference</text>
+    <text x="900" y="84" class="col">4 · API</text>
+    <text x="1140" y="84" class="col">5 · Frontend</text>
+    <line x1="170" y1="96" x2="1370" y2="96" stroke="#d5dbe0" stroke-width="1.5"/>
+  </g>
+
+  <!-- row A: jobs -->
+  <rect x="30" y="110" width="1350" height="172" rx="12" fill="#fbf6ea"/>
+  <text x="44" y="146" class="row">JOBS</text>
+  <text x="44" y="168" class="rowsub">every day,</text>
+  <text x="44" y="186" class="rowsub">batch on</text>
+  <text x="44" y="204" class="rowsub">Google Cloud</text>
+
+  <rect x="170" y="124" width="220" height="144" rx="10" fill="#fff" stroke="#c28a1e" stroke-width="2"/>
+  <text x="186" y="152" class="name">Job Tracker export</text>
+  <text x="186" y="178" class="text">All companies' postings,</text>
+  <text x="186" y="198" class="text">written to Cloud Storage</text>
+  <text x="186" y="218" class="text">once a day</text>
+
+  <rect x="410" y="124" width="220" height="144" rx="10" fill="#fff" stroke="#c28a1e" stroke-width="2"/>
+  <text x="426" y="152" class="name">Clean the postings</text>
+  <text x="426" y="178" class="text">Validate, remove duplicates,</text>
+  <text x="426" y="198" class="text">keep DA/DS/MLE/DE titles,</text>
+  <text x="426" y="218" class="text">fetch full text from the</text>
+  <text x="426" y="238" class="text">company's job site</text>
+
+  <rect x="650" y="124" width="220" height="144" rx="10" fill="#fff" stroke="#c28a1e" stroke-width="2"/>
+  <text x="666" y="152" class="name">Find requirements</text>
+  <text x="666" y="178" class="text">MS2 rules + MS3 line</text>
+  <text x="666" y="198" class="text">classifier + LLM review;</text>
+  <text x="666" y="218" class="text">drop jobs asking > 2 years;</text>
+  <text x="666" y="238" class="text">embed each job</text>
+
+  <text x="906" y="180" class="text" fill="#7a6a4a">The job side ends here: it only</text>
+  <text x="906" y="200" class="text" fill="#7a6a4a">prepares data. Its output, a</text>
+  <text x="906" y="220" class="text" fill="#7a6a4a">versioned release in Cloud Storage,</text>
+  <text x="906" y="240" class="text" fill="#7a6a4a">is read by every request below.</text>
+
+  <line x1="390" y1="196" x2="406" y2="196" class="line" marker-end="url(#arrow)"/>
+  <line x1="630" y1="196" x2="646" y2="196" class="line" marker-end="url(#arrow)"/>
+
+  <!-- row B: resume -->
+  <rect x="30" y="322" width="1350" height="172" rx="12" fill="#eef7f1"/>
+  <text x="44" y="358" class="row">RESUME</text>
+  <text x="44" y="380" class="rowsub">each request,</text>
+  <text x="44" y="398" class="rowsub">in the Docker</text>
+  <text x="44" y="416" class="rowsub">containers</text>
+
+  <rect x="170" y="336" width="220" height="144" rx="10" fill="#fff" stroke="#3f9a6b" stroke-width="2"/>
+  <text x="186" y="364" class="name">Upload</text>
+  <text x="186" y="390" class="text">Resume (PDF/DOCX, ≤ 10 MB)</text>
+  <text x="186" y="410" class="text">and chosen roles + levels,</text>
+  <text x="186" y="430" class="text">sent as POST /runs</text>
+
+  <rect x="410" y="336" width="220" height="144" rx="10" fill="#fff" stroke="#3f9a6b" stroke-width="2"/>
+  <text x="426" y="364" class="name">Read the file</text>
+  <text x="426" y="390" class="text">Check type and size,</text>
+  <text x="426" y="410" class="text">extract text and number</text>
+  <text x="426" y="430" class="text">each resume line</text>
+
+  <rect x="650" y="336" width="220" height="144" rx="10" fill="#fff" stroke="#3f9a6b" stroke-width="2"/>
+  <text x="666" y="364" class="name">Match</text>
+  <text x="666" y="390" class="text">LLM → resume profile;</text>
+  <text x="666" y="410" class="text">embeddings → shortlist;</text>
+  <text x="666" y="430" class="text">rules, then LLM judge,</text>
+  <text x="666" y="450" class="text">for each requirement</text>
+
+  <rect x="890" y="336" width="220" height="144" rx="10" fill="#fff" stroke="#3f9a6b" stroke-width="2"/>
+  <text x="906" y="364" class="name">Recommend + serve</text>
+  <text x="906" y="390" class="text">Action, coverage and notes</text>
+  <text x="906" y="410" class="text">per job; partial results</text>
+  <text x="906" y="430" class="text">via GET /runs/{id}/result</text>
+
+  <rect x="1130" y="336" width="236" height="144" rx="10" fill="#fff" stroke="#3f9a6b" stroke-width="2"/>
+  <text x="1146" y="364" class="name">Job cards</text>
+  <text x="1146" y="390" class="text">Up to 8 cards: Apply,</text>
+  <text x="1146" y="410" class="text">Reframe, Build, Needs review,</text>
+  <text x="1146" y="430" class="text">each citing the posting and</text>
+  <text x="1146" y="450" class="text">the resume lines used</text>
+
+  <line x1="390" y1="408" x2="406" y2="408" class="line" marker-end="url(#arrow)"/>
+  <line x1="630" y1="408" x2="646" y2="408" class="line" marker-end="url(#arrow)"/>
+  <line x1="870" y1="408" x2="886" y2="408" class="line" marker-end="url(#arrow)"/>
+  <line x1="1110" y1="408" x2="1126" y2="408" class="line" marker-end="url(#arrow)"/>
+
+  <!-- release feeds the request's model stage -->
+  <path d="M760,268 L760,332" class="line" marker-end="url(#arrow)"/>
+  <rect x="772" y="284" width="380" height="24" rx="5" fill="#ffffff" stroke="#c28a1e" stroke-dasharray="5 4"/>
+  <text x="782" y="301" class="label">daily release: jobs + requirements + embeddings</text>
+
+  <!-- timing -->
+  <text x="40" y="530" font-size="14" font-weight="700" fill="#1f2a33">When things happen</text>
+  <circle cx="48" cy="553" r="5" fill="#c28a1e"/>
+  <text x="62" y="558" font-size="14" fill="#3d4a55"><tspan font-weight="700">Top row:</tspan> once a day, with no user involved. Each run replaces the release the app reads.</text>
+  <circle cx="48" cy="579" r="5" fill="#3f9a6b"/>
+  <text x="62" y="584" font-size="14" fill="#3d4a55"><tspan font-weight="700">Bottom row:</tspan> every time a user clicks "View matches". It uses the newest release at that moment.</text>
+</svg>
