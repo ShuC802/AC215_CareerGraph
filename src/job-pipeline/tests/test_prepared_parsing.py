@@ -295,6 +295,35 @@ def requirement(years=None, *, quote=None, paths=None, priority="required", stat
     ([requirement(quote="3+ years of Python experience")], None, False, 3),
     ([requirement(quote="Two years of industry experience")], "new_grad", True, 2),
     ([requirement(quote="3 years of experience or equivalent training")], None, True, None),
+    # Regression (release run_tracker-2026-11-29): an "or" that only lists fields or titles
+    # used to hide the minimum, so 81 mid/senior postings were published as new grad.
+    ([requirement(quote="5+ years of experience as a Data Engineer, Analytics Engineer or in a similar "
+                        "Data Science & Analytics role")], None, False, 5),
+    ([requirement(quote="7+ years of experience in data science or analytics within an ads platform, "
+                        "marketplace, or performance-oriented business")], None, False, 7),
+    ([requirement(quote="3+ years of industry experience in applied ML/AI, inclusive of an MS or PhD "
+                        "in Computer Science")], None, True, None),
+    # Real alternatives still lower the minimum or stay uncertain.
+    ([requirement(quote="1-4+ years of professional experience for PhDs or 3-5+ years for Master's")],
+     "new_grad", True, 1),
+    ([requirement(quote="5+ years of experience, or a Master's degree and 3+ years of experience")],
+     None, False, 3),
+    # A degree later in the sentence is not an alternative to the years.
+    ([requirement(quote="5+ years of experience in data science or analytics; Master's degree preferred")],
+     None, False, 5),
+    ([requirement(quote="3+ years of experience in Python or R; BS in Computer Science")], None, False, 3),
+    ([requirement(quote="4+ years of experience or an advanced degree in Statistics")], None, True, None),
+    # Qualification paths listed on separate lines are alternatives: the easiest counts.
+    ([requirement(quote="Diploma and 3 to 5 years of experience with analytic tools"),
+      requirement(quote="Bachelor's degree and 1 to 3 years of experience in data analysis", id="C2")],
+     "new_grad", True, 1),
+    ([requirement(quote="Bachelor's degree and 5+ years of experience"),
+      requirement(quote="Master's degree and 3+ years of experience", id="C2")], None, False, 3),
+    # A path does not cancel a separate experience requirement.
+    ([requirement(quote="Bachelor's degree and 1 year of experience"),
+      requirement(quote="4+ years of experience with production ML systems", id="C2")], None, False, 4),
+    ([requirement(quote="4+ years of experience or a PhD in a quantitative field")], None, True, None),
+    ([requirement(quote="2 years of experience in SQL or Python")], "new_grad", True, 2),
     # Maxima never exclude, even if the LLM stored them as a minimum.
     ([requirement(paths=[3], quote="Up to 3 years of experience")], None, True, None),
     ([requirement(quote="less than two years of experience")], None, True, None),
