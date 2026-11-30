@@ -305,6 +305,23 @@ def health() -> dict:
     return {"ok": True, "api_version": "progressive-v1", "mode": "offline" if offline_mode() else "online"}
 
 
+@app.get("/catalog")
+def catalog_info() -> dict:
+    """Which job catalog new requests will use: the repository baseline or a pinned release."""
+    try:
+        catalog = load_catalog_release()
+        jobs, _ = catalog_rows(catalog)
+    except Exception as exc:  # e.g. no access to the configured store
+        raise HTTPException(503, f"Job catalog is unavailable: {str(exc)[:200]}") from exc
+    counts: dict[str, dict[str, int]] = {}
+    for job in jobs:
+        by_level = counts.setdefault(job["role_family"], {})
+        by_level[job["level"]] = by_level.get(job["level"], 0) + 1
+    return {"release_id": catalog.release_id,
+            "source": "repository baseline" if catalog.release_id == "legacy_baseline" else "release store",
+            "job_count": len(jobs), "counts": counts}
+
+
 @app.post("/runs", status_code=202)
 async def start(resume_file: UploadFile | None = File(None),
                 sample_resume: bool = Form(False),

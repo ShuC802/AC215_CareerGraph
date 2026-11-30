@@ -144,10 +144,13 @@ function App() {
   const [reused,setReused] = useState(false);
   const [error,setError] = useState('');
   const [mode,setMode] = useState(null);
+  const [catalog,setCatalog] = useState(null);
 
   useEffect(() => {
     fetch(`${API}/health`).then(response => response.json())
       .then(body => setMode(body.mode || 'online')).catch(() => setMode('unreachable'));
+    fetch(`${API}/catalog`).then(response => response.ok ? response.json() : null)
+      .then(body => setCatalog(body)).catch(() => setCatalog(null));
   }, []);
 
   async function readResponse(response) {
@@ -207,7 +210,10 @@ function App() {
         onBack:() => setPage('resume'), onMatch:() => startMatching(false) }),
       page === 'matches' && h(MatchesPage, { onBack:() => setPage('preferences'),
         onFresh:() => startMatching(true), reused, run, result, error })
-    )
+    ),
+    catalog && h('footer', { className:'catalog' },
+      `Job catalog: ${catalog.job_count} jobs · ${catalog.release_id === 'legacy_baseline'
+        ? 'development baseline' : `release ${catalog.release_id}`}`)
   );
 }
 ReactDOM.createRoot(document.getElementById('root')).render(h(App));

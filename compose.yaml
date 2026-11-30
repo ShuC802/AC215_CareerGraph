@@ -8,6 +8,11 @@ services:
       GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
       # auto: offline demo mode when no GCP project is set; 1 forces it; 0 turns it off.
       CAREERGRAPH_OFFLINE: ${CAREERGRAPH_OFFLINE:-auto}
+      # Job catalog. Unset: the 239-job baseline in this repository. Set to a store
+      # (gs://bucket/prefix, or /app/runtime/... for a local copy) to read its live release.
+      CAREERGRAPH_DATA_STORE: ${CAREERGRAPH_DATA_STORE:-}
+      # Optional: pin one release instead of following live/current.json.
+      CAREERGRAPH_RELEASE_ID: ${CAREERGRAPH_RELEASE_ID:-}
       OPENAI_BASE_URL: https://aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID:-}/locations/global/endpoints/openapi
       OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-oss-120b-maas}
       RESUME_MODEL: ${RESUME_MODEL:-openai/gpt-oss-120b-maas}
