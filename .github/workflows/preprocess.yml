@@ -72,14 +72,16 @@ jobs:
           with open('/tmp/preprocess_parse_pipeline.yaml', encoding='utf-8') as stream:
               spec = yaml.safe_load(stream)
           tasks = spec['root']['dag']['tasks']
-          assert len(tasks) == 7, tasks
+          assert len(tasks) == 8, tasks
           parser = tasks['parse-prepared-component']
           assert parser['dependentTasks'] == ['finalize-preprocessing-component'], parser
-          assert not any('audit' in task or 'index' in task or 'publish' in task for task in tasks)
+          release = tasks['publish-parsed-component']
+          assert release['dependentTasks'] == ['parse-prepared-component'], release
+          assert not any('audit' in task or 'index' in task for task in tasks)
           text = open('/tmp/preprocess_parse_pipeline.yaml', encoding='utf-8').read()
           assert '{{channel' not in text, 'unresolved pipeline placeholder in the compiled spec'
           assert 'projects/ms3-run-513900/locations/global/endpoints/openapi' in text
-          print('Opt-in spec appends standalone three-array parsing after preprocessing')
+          print('Spec parses after preprocessing and publishes the release after parsing')
           PY
       - name: Build preprocessing image
         run: docker build -f src/job-pipeline/Dockerfile -t "$JOB_PIPELINE_IMAGE" .
