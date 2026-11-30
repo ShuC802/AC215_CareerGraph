@@ -40,6 +40,11 @@ def failure_category(row) -> str:
     return f"{row.get('stage', 'unknown')}:{error_type or 'unknown'}"
 
 
+# Run this many jobs first; stop the batch if at least SMOKE_ABORT_FAILURES of them fail.
+SMOKE_JOBS = 8
+SMOKE_ABORT_FAILURES = 4
+
+
 class ParsingDegraded(RuntimeError):
     def __init__(self, summary):
         self.summary = summary
@@ -214,16 +219,30 @@ def parse_prepared_run(store, config: ParseConfig, *, run_id=None, parse_run_id=
     execution = f"parsing/{manifest['parse_run_id']}/executions/{uuid.uuid4().hex}"
     put_once(store, execution + "/settings.json", asdict(config))
     start = time.monotonic()
+    def run(job):
+        return _one_job(store.root, job, config, manifest, target=worker_target)
+
+    smoke_aborted = False
     with ThreadPoolExecutor(max_workers=config.concurrency) as pool:
-        statuses = list(pool.map(lambda job: _one_job(store.root, job, config, manifest, target=worker_target), jobs))
+        if len(jobs) > SMOKE_JOBS:
+            # Fail fast: a systematic problem (bad endpoint, permissions, a parser bug hit by
+            # most JDs) shows up in the first few jobs, not after hours of parsing.
+            statuses = list(pool.map(run, jobs[:SMOKE_JOBS]))
+            smoke_aborted = sum(row["status"] == "failed" for row in statuses) >= SMOKE_ABORT_FAILURES
+            if not smoke_aborted:
+                statuses += list(pool.map(run, jobs[SMOKE_JOBS:]))
+        else:
+            statuses = list(pool.map(run, jobs))
     counts = Counter(row["status"] for row in statuses)
-    total = len(jobs)
+    total = len(statuses)
     failed_rate = counts["failed"] / total if total else 0
     carry_rate = counts["carried_forward"] / total if total else 0
     no_usable_results = bool(total) and counts["failed"] == total
-    degraded = no_usable_results or failed_rate > config.max_failure_rate or carry_rate > config.max_carry_rate
+    degraded = (smoke_aborted or no_usable_results or failed_rate > config.max_failure_rate
+                or carry_rate > config.max_carry_rate)
     summary = {"schema_version": 1, "parse_run_id": manifest["parse_run_id"],
-               "preprocessing_run_id": manifest["preprocessing_run_id"], "job_count": total,
+               "preprocessing_run_id": manifest["preprocessing_run_id"], "job_count": len(jobs),
+               "processed_count": total, "smoke_aborted": smoke_aborted,
                "counts": {name: counts[name] for name in ["parsed", "reused", "carried_forward", "failed"]},
                "failure_reasons": dict(Counter(row.get("stage", "") + ":" + row["error_type"]
                                                 for row in statuses if "error_type" in row)),

@@ -324,3 +324,28 @@ def test_defaults_tolerate_isolated_failures_and_cache_ignores_source_edits():
     assert failure_category({"error_type": "TimeoutError", "error": "x"}) == "timeout"
     assert failure_category({"error_type": "ValueError", "error": "LLM omitted candidate IDs"}) == "llm_schema"
     assert failure_category({"stage": "storage", "error_type": "OSError", "error": "disk"}) == "storage:OSError"
+
+
+def test_smoke_phase_stops_a_systematically_failing_batch_early(tmp_path):
+    from careergraph_jobs.prepared_parsing import SMOKE_JOBS
+    store = ParseStore(str(tmp_path))
+    ids = tuple(f"fixture-{n}" for n in range(SMOKE_JOBS + 5))
+    setup_queue(store, ids=ids)
+    with endpoint() as service:
+        with pytest.raises(ParsingDegraded) as error:
+            parse_prepared_run(store, config(service), parse_run_id="parse1", worker_target=reject)
+    summary = error.value.summary
+    assert summary["smoke_aborted"] is True
+    assert summary["job_count"] == len(ids) and summary["processed_count"] == SMOKE_JOBS
+    assert len(store.read_json(summary["statuses_key"])) == SMOKE_JOBS
+
+
+def test_healthy_smoke_phase_continues_to_the_whole_queue(tmp_path):
+    from careergraph_jobs.prepared_parsing import SMOKE_JOBS
+    store = ParseStore(str(tmp_path))
+    ids = tuple(f"fixture-{n}" for n in range(SMOKE_JOBS + 3))
+    setup_queue(store, ids=ids)
+    with endpoint() as service:
+        summary = parse_prepared_run(store, config(service), parse_run_id="parse1")
+    assert summary["smoke_aborted"] is False and summary["processed_count"] == len(ids)
+    assert summary["counts"]["parsed"] + summary["counts"]["reused"] == len(ids)

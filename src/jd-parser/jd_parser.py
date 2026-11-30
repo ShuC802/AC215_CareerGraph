@@ -218,7 +218,12 @@ def parse_job(job: Job, client, *, model: str, on_note=None,
                 proposed = part["quote"]
                 quote = _verbatim_span(pending[clause_id].quote, proposed) if isinstance(proposed, str) else None
                 if not quote:
-                    raise ValueError(f"{clause_id}: quote is not in the original clause")
+                    # One ungrounded part must not discard the job's other requirements
+                    # (233 of 848 jobs failed this way on 2026-11-29). Drop it and note it.
+                    if on_note:
+                        on_note("ungrounded_quote_part_ignored", clause_id=clause_id,
+                                proposed_quote=proposed if isinstance(proposed, str) else repr(proposed))
+                    continue
                 if quote != proposed and on_note:
                     on_note("quote_restored_from_source", clause_id=clause_id,
                             proposed_quote=proposed, source_quote=quote)
@@ -238,7 +243,10 @@ def parse_job(job: Job, client, *, model: str, on_note=None,
                                 source_quote=quote)
                     continue
                 if part["priority"] not in {"required", "preferred", "eligibility"}:
-                    raise ValueError(f"{clause_id}: invalid priority")
+                    if on_note:
+                        on_note("invalid_priority_part_ignored", clause_id=clause_id,
+                                raw_priority=part["priority"])
+                    continue
                 kind = part["kind"]
                 if kind == "eligibility" and _GATE.search(quote):
                     kind = "qualification"
