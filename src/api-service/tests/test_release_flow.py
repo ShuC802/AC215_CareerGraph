@@ -101,6 +101,30 @@ def test_request_uses_only_release_jobs_and_pins_the_release(client, store):
     assert client.get("/catalog").json()["release_id"] == "newer"
 
 
+def test_cards_say_when_the_posting_states_no_level(client, store, monkeypatch):
+    jobs = sorted(release_job_ids(store, "test_ds_only"))
+    unstated = set(jobs[::2])
+    make_local_release.make_release(store, "with_levels", roles={"DS"}, levels={"new_grad"}, limit=12,
+                                    level_basis={job_id: "unspecified" for job_id in unstated})
+    manifest = json.loads((store / "releases" / "with_levels" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["levels_key"] == "releases/with_levels/job_levels.jsonl"
+    created = client.post("/runs", data={"sample_resume": "true", "role_families": ["DS"],
+                                         "levels": ["new_grad"]})
+    assert wait_for(client, created.json()["run_id"])["status"] == "complete"
+    cards = client.get(f"/runs/{created.json()['run_id']}/result").json()["jobs"]
+    assert cards
+    for card in cards:
+        assert card["level_basis"] == ("unspecified" if card["job_id"] in unstated else "title")
+
+
+def test_releases_without_a_levels_file_still_load(client):
+    created = client.post("/runs", data={"sample_resume": "true", "role_families": ["DS"],
+                                         "levels": ["new_grad"]})
+    assert wait_for(client, created.json()["run_id"])["status"] == "complete"
+    cards = client.get(f"/runs/{created.json()['run_id']}/result").json()["jobs"]
+    assert cards and all(card["level_basis"] is None for card in cards)
+
+
 def test_roles_missing_from_the_release_return_no_jobs(client):
     created = client.post("/runs", data={"sample_resume": "true", "role_families": ["DE"],
                                          "levels": ["intern"]})

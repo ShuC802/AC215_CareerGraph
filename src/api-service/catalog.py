@@ -21,6 +21,7 @@ class Catalog:
     jobs: Path
     jds: Path
     vectors: Path
+    levels: Path | None = None   # optional job_levels.jsonl: where each job's level came from
 
 
 def _materialize(store: ObjectStore, key: str, destination: Path, expected_hash: str) -> None:
@@ -57,12 +58,15 @@ def load_catalog_release(release_id: str | None = None) -> Catalog:
         "jds": (manifest["parses_key"], folder / "jd_requirements.jsonl"),
         "vectors": (manifest["vectors_key"], folder / "job_embeddings.jsonl"),
     }
+    if manifest.get("levels_key"):
+        files["levels"] = (manifest["levels_key"], folder / "job_levels.jsonl")
     hashes = manifest["artifact_sha256"]
     for name, (key, path) in files.items():
         if not key.startswith(f"releases/{release_id}/"):
             raise ValueError("Release references an object outside its version")
         _materialize(store, key, path, hashes["parses" if name == "jds" else name])
-    catalog = Catalog(release_id, files["jobs"][1], files["jds"][1], files["vectors"][1])
+    catalog = Catalog(release_id, files["jobs"][1], files["jds"][1], files["vectors"][1],
+                      files["levels"][1] if "levels" in files else None)
     jobs = json.loads(catalog.jobs.read_text(encoding="utf-8"))
     if len(jobs) != manifest["indexed_job_count"]:
         raise ValueError("Release catalog count mismatch")

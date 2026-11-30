@@ -112,6 +112,17 @@ def catalog_rows(catalog: Catalog | None = None):
     return load_catalog(catalog.jobs, catalog.jds) if catalog and catalog.release_id != "legacy_baseline" else load_catalog()
 
 
+def level_bases(catalog: Catalog | None) -> dict[str, str]:
+    """job_id -> level_basis from the release's job_levels.jsonl ("title", "unspecified", ...).
+
+    "unspecified" means the posting states neither a level in its title nor an experience
+    minimum, so the pipeline listed it as new_grad by default. Older releases have no file."""
+    if catalog is None or catalog.levels is None:
+        return {}
+    rows = (json.loads(line) for line in catalog.levels.read_text(encoding="utf-8").splitlines() if line.strip())
+    return {row["job_id"]: row.get("level_basis") for row in rows}
+
+
 def related(jd: dict) -> dict | None:
     """Related skills for one job card. The experimental line must never break the matches page."""
     try:
@@ -125,6 +136,7 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     """Join internal report IDs with job metadata and guard uncertain recommendations."""
     jobs, jds = catalog_rows(catalog)
     by_id = {job["job_id"]: job for job in jobs}
+    bases = level_bases(catalog)
     cards = []
     for advice in report["jobs"]:
         job = by_id[advice["job_id"]]
@@ -140,6 +152,7 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "company": job["company"], "title": job["title"],
                       "location": job.get("location"), "url": job["source"]["url"],
                       "role_family": job["role_family"], "level": job["level"],
+                      "level_basis": bases.get(job["job_id"]),
                       "action": "needs_review" if not assessable or restricted else advice["action"],
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
@@ -157,6 +170,7 @@ def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:
     """Retrieval candidates only: no eligibility or match claim before detailed matching."""
     jobs, _ = catalog_rows(catalog)
     by_id = {job["job_id"]: job for job in jobs}
+    bases = level_bases(catalog)
     cards = []
     for rank, job_id in enumerate(retrieval["job_ids"], 1):
         job = by_id[job_id]
@@ -164,7 +178,7 @@ def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:
         cards.append({"job_id": job_id, "rank": rank, "company": job["company"],
                       "title": job["title"], "location": job.get("location"),
                       "url": job["source"]["url"], "role_family": job["role_family"],
-                      "level": job["level"], "action": "preliminary",
+                      "level": job["level"], "level_basis": bases.get(job_id), "action": "preliminary",
                       "eligibility": None, "required_coverage": None,
                       "notes": [], "more_notes": 0, "quality_warning": " ".join(warnings) or None})
     return {"phase": "preliminary", "pool_count": retrieval["pool_count"],

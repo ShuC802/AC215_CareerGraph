@@ -49,6 +49,11 @@ immutable: publish a new ID instead of editing one.
   release's** parse. A vector made from an older parse of the same job is
   rejected as stale.
 
+Optional: **job_levels.jsonl** (`levels_key`, hash under `artifact_sha256.levels`),
+one row per job with `job_id`, `level`, and `level_basis`. When `level_basis` is
+`unspecified` (no level in the title and no experience minimum found), the job
+card tells the user that the experience level could not be confirmed.
+
 ## For the MS4 parsing pipeline
 
 `careergraph_jobs.publish.publish` already writes this layout, but it reads the

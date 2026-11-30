@@ -39,7 +39,8 @@ def _jsonl(rows: list[dict]) -> bytes:
 
 def make_release(store: Path, release_id: str, *, jobs_path: Path = JOBS, jds_path: Path = JDS,
                  vectors_path: Path = VECTORS, roles: set[str] | None = None, levels: set[str] | None = None,
-                 limit: int | None = None, make_live: bool = True) -> dict:
+                 limit: int | None = None, make_live: bool = True,
+                 level_basis: dict[str, str] | None = None) -> dict:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", release_id):
         raise ValueError("Release ID may only use letters, digits, '_' and '-'")
     jobs = json.loads(jobs_path.read_text(encoding="utf-8-sig"))
@@ -68,6 +69,10 @@ def make_release(store: Path, release_id: str, *, jobs_path: Path = JOBS, jds_pa
         "parses": (f"{prefix}/jd_requirements.jsonl", _jsonl([jds[job["job_id"]] for job in jobs])),
         "vectors": (f"{prefix}/job_embeddings.jsonl", _jsonl([vectors[job["job_id"]] for job in jobs])),
     }
+    if level_basis is not None:   # optional job_levels.jsonl, as the cloud pipeline writes it
+        artifacts["levels"] = (f"{prefix}/job_levels.jsonl", _jsonl([
+            {"job_id": job["job_id"], "level": job["level"], "level_basis": level_basis.get(job["job_id"], "title")}
+            for job in jobs]))
     folder.mkdir(parents=True)
     for key, data in artifacts.values():
         (store / key).write_bytes(data)
@@ -79,6 +84,8 @@ def make_release(store: Path, release_id: str, *, jobs_path: Path = JOBS, jds_pa
         "artifact_sha256": {name: hashlib.sha256(data).hexdigest() for name, (_, data) in artifacts.items()},
         "indexed_job_count": len(jobs),
     }
+    if "levels" in artifacts:
+        manifest["levels_key"] = artifacts["levels"][0]
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     if make_live:
         (store / "live").mkdir(parents=True, exist_ok=True)

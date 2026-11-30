@@ -87,6 +87,8 @@ function JobCard({ job }) {
       h('p', { className:'job-stats' }, 'Eligibility: ', h('strong', null, (job.eligibility || 'unknown').replace('_', ' ')),
         ' · Required coverage: ', h('strong', null,
           job.required_coverage == null ? 'Unable to assess' : Math.round(job.required_coverage * 100) + '%')),
+    job.level_basis === 'unspecified' && h('p', { className:'note level-note' },
+      'Experience level not confirmed from the posting; listed as entry level by default. Check the original posting before applying.'),
     job.quality_warning && h('p', { className:'warning' }, job.quality_warning),
     job.notes.length > 0 && h('div', { className:'job-notes' },
       h('h3', null, 'Why this recommendation'),
