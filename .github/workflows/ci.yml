@@ -108,6 +108,7 @@ jobs:
       - name: Compile Vertex AI pipelines
         env:
           JOB_PIPELINE_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+          CAREERGRAPH_LLM_PROJECT: ci-placeholder
           LINE_CLASSIFIER_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/line-classifier-train:ci
         run: |
           uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --output /tmp/job_pipeline.json
