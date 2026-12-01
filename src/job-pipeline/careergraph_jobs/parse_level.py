@@ -23,14 +23,64 @@ import re
 
 from . import parse_contract  # noqa: F401 - puts src/jd-parser on sys.path
 from .contract import careergraph_level
-from qualification_terms import minimum_years  # noqa: E402
+from qualification_terms import DEGREE_PATTERNS, YEARS, minimum_years  # noqa: E402
 
-LEVEL_VERSION = "required-experience-level-v2"
+LEVEL_VERSION = "required-experience-level-v3"
 _YEAR_KINDS = {"experience", "education", "qualification"}
 MAX_ENTRY_YEARS = 2
 # No entry-relevant experience minimum is this large; a bigger number is company
 # history ("for more than 90 years") misread as a requirement.
 MAX_PLAUSIBLE_YEARS = 20
+
+
+_OR = re.compile(r"\bor\b", re.I)
+_OR_EQUIVALENT = re.compile(r"\bor\s+(?:an?\s+|other\s+)?(?:equivalent|comparable)\b", re.I)
+_ARTICLE = re.compile(r"\s*(?:an?|the)\s+", re.I)
+
+
+def _degree_follows(tail: str) -> bool:
+    """True when the words right after "or" name a degree ("or a PhD", "or an MS/PhD")."""
+    tail = tail.lstrip()
+    article = _ARTICLE.match(tail)
+    if article:
+        tail = tail[article.end():]
+    return any(p.match(tail) for p in DEGREE_PATTERNS.values())
+
+
+def _years_alternative(quote: str) -> str | None:
+    """How an "or" in a year requirement offers another way to qualify.
+
+    "equivalent": "or equivalent/comparable ..."           -> years are not a hard minimum
+    "years":      another year amount after the "or"        -> the smallest amount applies
+                  ("1+ years for PhDs or 3+ years for MS", "5+ years, or a Master's and 3+ years")
+    "degree":     a degree right after the "or", no years   -> years are not a hard minimum
+                  ("4+ years of experience or a PhD")
+    None:         the "or" only lists fields, tools or titles ("5+ years as a Data Engineer
+                  or similar", "3+ years in Python or R; BS in CS") -> the years still count
+    """
+    if _OR_EQUIVALENT.search(quote):
+        return "equivalent"
+    spans = [m.span() for m in YEARS.finditer(quote)]
+    if not spans:
+        return None
+    found = None
+    for match in _OR.finditer(quote):
+        before = any(end <= match.start() for _, end in spans)
+        after = any(start >= match.end() for start, _ in spans)
+        if before and after:
+            return "years"
+        if before and _degree_follows(quote[match.end():]):
+            found = "degree"
+    return found
+
+
+_NON_DEGREE_CREDENTIAL = re.compile(r"\b(?:diploma|ged|associate[’']?s?\s+degree)\b", re.I)
+
+
+def _is_degree_path(quote: str) -> bool:
+    """A row that pairs a credential with years ("Bachelor's degree and 2 years of ...")."""
+    return bool(YEARS.search(quote)) and (any(p.search(quote) for p in DEGREE_PATTERNS.values())
+                                          or bool(_NON_DEGREE_CREDENTIAL.search(quote)))
 
 
 def requirement_years(row) -> float | None:
@@ -52,14 +102,18 @@ def requirement_years(row) -> float | None:
         return None
     if structured:
         return min(structured)  # OR paths: the easiest path decides
-    if re.search(r"\bor\b", quote, re.I):
-        return None  # unstructured alternatives ("3 years or equivalent training"): see infer_level
+    alternative = _years_alternative(quote)
+    if alternative == "years":
+        return min(textual)  # alternatives with years: the easiest path decides
+    if alternative:
+        return None  # "3 years or equivalent training", "4 years or a PhD": see infer_level
     return max(textual)  # "2+ years overall, at least 1 year in X": all must hold
 
 
 def _unstructured_alternative(row) -> bool:
     return (not any(p.min_years is not None for p in row.qualification_any_of or [])
-            and bool(minimum_years(row.source_quote)) and bool(re.search(r"\bor\b", row.source_quote, re.I)))
+            and bool(minimum_years(row.source_quote))
+            and _years_alternative(row.source_quote) in {"equivalent", "degree"})
 
 
 def infer_level(title: str, parsed) -> dict:
@@ -68,6 +122,7 @@ def infer_level(title: str, parsed) -> dict:
         return {"version": LEVEL_VERSION, "level": title_level, "recommendation_eligible": True,
                 "reason": "title", "required_min_years": None, "evidence_ids": [], "unresolved_ids": []}
     years, evidence, uncertain = [], [], []
+    paths, path_ids = [], []  # rows that each state one degree + years path
     rows = parsed.requirements
     for row in rows:
         if row.priority == "preferred":
@@ -81,8 +136,17 @@ def infer_level(title: str, parsed) -> dict:
             uncertain.append(row.id)
         if value is None:
             continue
+        if _is_degree_path(row.source_quote):
+            paths.append(value)
+            path_ids.append(row.id)
+            continue
         years.append(value)
         evidence.append(row.id)
+    if paths:
+        # A JD often lists qualification paths on separate lines ("Bachelor's and 1-3 years" /
+        # "Diploma and 3-5 years"); they are alternatives, so the easiest path counts once.
+        years.append(min(paths))
+        evidence.append(path_ids[paths.index(min(paths))])
     minimum = max(years) if years else None  # separate requirements are AND
     excluded = minimum is not None and minimum > MAX_ENTRY_YEARS
     return {"version": LEVEL_VERSION,

@@ -1,0 +1,432 @@
+# PIPELINE DEFINITION
+# Name: careergraph-preprocess-parse
+# Description: Prepare Tracker JDs then parse the finalized queue
+# Inputs:
+#    classifier_backup_url: str [Default: '']
+#    classifier_timeout: float [Default: 30.0]
+#    classifier_url: str
+#    concurrency: int [Default: 2.0]
+#    job_timeout: float [Default: 300.0]
+#    llm_timeout: float [Default: 60.0]
+#    max_attempts: int [Default: 3.0]
+#    max_carry_rate: float [Default: 0.2]
+#    max_failure_rate: float [Default: 0.05]
+#    model: str
+#    parser: str [Default: 'union']
+#    project: str
+#    run_id: str
+#    store: str
+#    tracker_run_id: str
+components:
+  comp-check-jds-component:
+    executorLabel: exec-check-jds-component
+    inputDefinitions:
+      parameters:
+        run_id:
+          parameterType: STRING
+        store:
+          parameterType: STRING
+  comp-finalize-preprocessing-component:
+    executorLabel: exec-finalize-preprocessing-component
+    inputDefinitions:
+      parameters:
+        run_id:
+          parameterType: STRING
+        store:
+          parameterType: STRING
+  comp-ingest-diff-component:
+    executorLabel: exec-ingest-diff-component
+    inputDefinitions:
+      parameters:
+        run_id:
+          parameterType: STRING
+        store:
+          parameterType: STRING
+        tracker_run_id:
+          parameterType: STRING
+  comp-parse-prepared-component:
+    executorLabel: exec-parse-prepared-component
+    inputDefinitions:
+      parameters:
+        classifier_backup_url:
+          parameterType: STRING
+        classifier_timeout:
+          parameterType: NUMBER_DOUBLE
+        classifier_url:
+          parameterType: STRING
+        concurrency:
+          parameterType: NUMBER_INTEGER
+        job_timeout:
+          parameterType: NUMBER_DOUBLE
+        llm_timeout:
+          parameterType: NUMBER_DOUBLE
+        max_attempts:
+          parameterType: NUMBER_INTEGER
+        max_carry_rate:
+          parameterType: NUMBER_DOUBLE
+        max_failure_rate:
+          parameterType: NUMBER_DOUBLE
+        model:
+          parameterType: STRING
+        parser:
+          parameterType: STRING
+        run_id:
+          parameterType: STRING
+        store:
+          parameterType: STRING
+  comp-refresh-source-jds-component:
+    executorLabel: exec-refresh-source-jds-component
+    inputDefinitions:
+      parameters:
+        run_id:
+          parameterType: STRING
+        store:
+          parameterType: STRING
+  comp-screen-titles-component:
+    executorLabel: exec-screen-titles-component
+    inputDefinitions:
+      parameters:
+        run_id:
+          parameterType: STRING
+        store:
+          parameterType: STRING
+  comp-validate-export-component:
+    executorLabel: exec-validate-export-component
+    inputDefinitions:
+      parameters:
+        run_id:
+          parameterType: STRING
+        store:
+          parameterType: STRING
+        tracker_run_id:
+          parameterType: STRING
+deploymentSpec:
+  executors:
+    exec-check-jds-component:
+      container:
+        args:
+        - --store
+        - '{{$.inputs.parameters[''store'']}}'
+        - check-jds
+        - --run-id
+        - '{{$.inputs.parameters[''run_id'']}}'
+        command:
+        - python
+        - -m
+        - careergraph_jobs
+        image: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+        resources:
+          memoryLimit: 2.147483648
+          resourceMemoryLimit: 2Gi
+    exec-finalize-preprocessing-component:
+      container:
+        args:
+        - --store
+        - '{{$.inputs.parameters[''store'']}}'
+        - preprocess-finalize
+        - --run-id
+        - '{{$.inputs.parameters[''run_id'']}}'
+        command:
+        - python
+        - -m
+        - careergraph_jobs
+        image: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+        resources:
+          memoryLimit: 2.147483648
+          resourceMemoryLimit: 2Gi
+    exec-ingest-diff-component:
+      container:
+        args:
+        - --store
+        - '{{$.inputs.parameters[''store'']}}'
+        - ingest
+        - --tracker-run
+        - '{{$.inputs.parameters[''tracker_run_id'']}}'
+        - --run-id
+        - '{{$.inputs.parameters[''run_id'']}}'
+        command:
+        - python
+        - -m
+        - careergraph_jobs
+        image: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+        resources:
+          memoryLimit: 2.147483648
+          resourceMemoryLimit: 2Gi
+    exec-parse-prepared-component:
+      container:
+        args:
+        - --store
+        - '{{$.inputs.parameters[''store'']}}'
+        - parse
+        - --run-id
+        - '{{$.inputs.parameters[''run_id'']}}'
+        - --model
+        - '{{$.inputs.parameters[''model'']}}'
+        - --classifier-url
+        - '{{$.inputs.parameters[''classifier_url'']}}'
+        - --max-failure-rate
+        - '{{$.inputs.parameters[''max_failure_rate'']}}'
+        - --max-carry-rate
+        - '{{$.inputs.parameters[''max_carry_rate'']}}'
+        - --job-timeout
+        - '{{$.inputs.parameters[''job_timeout'']}}'
+        - --concurrency
+        - '{{$.inputs.parameters[''concurrency'']}}'
+        - --backup-url
+        - '{{$.inputs.parameters[''classifier_backup_url'']}}'
+        - --max-attempts
+        - '{{$.inputs.parameters[''max_attempts'']}}'
+        - --classifier-timeout
+        - '{{$.inputs.parameters[''classifier_timeout'']}}'
+        - --llm-timeout
+        - '{{$.inputs.parameters[''llm_timeout'']}}'
+        - --parser
+        - '{{$.inputs.parameters[''parser'']}}'
+        command:
+        - python
+        - -m
+        - careergraph_jobs
+        env:
+        - name: OPENAI_BASE_URL
+          value: https://aiplatform.googleapis.com/v1/projects/{{channel:task=;name=project;type=String;}}/locations/global/endpoints/openapi
+        image: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+        resources:
+          memoryLimit: 4.294967296
+          resourceMemoryLimit: 4Gi
+    exec-refresh-source-jds-component:
+      container:
+        args:
+        - --store
+        - '{{$.inputs.parameters[''store'']}}'
+        - refresh-source-jds
+        - --run-id
+        - '{{$.inputs.parameters[''run_id'']}}'
+        command:
+        - python
+        - -m
+        - careergraph_jobs
+        image: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+        resources:
+          memoryLimit: 2.147483648
+          resourceMemoryLimit: 2Gi
+    exec-screen-titles-component:
+      container:
+        args:
+        - --store
+        - '{{$.inputs.parameters[''store'']}}'
+        - screen-titles
+        - --run-id
+        - '{{$.inputs.parameters[''run_id'']}}'
+        command:
+        - python
+        - -m
+        - careergraph_jobs
+        image: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+        resources:
+          memoryLimit: 2.147483648
+          resourceMemoryLimit: 2Gi
+    exec-validate-export-component:
+      container:
+        args:
+        - --store
+        - '{{$.inputs.parameters[''store'']}}'
+        - validate-export
+        - --tracker-run
+        - '{{$.inputs.parameters[''tracker_run_id'']}}'
+        - --run-id
+        - '{{$.inputs.parameters[''run_id'']}}'
+        command:
+        - python
+        - -m
+        - careergraph_jobs
+        image: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
+        resources:
+          memoryLimit: 2.147483648
+          resourceMemoryLimit: 2Gi
+pipelineInfo:
+  description: Prepare Tracker JDs then parse the finalized queue
+  name: careergraph-preprocess-parse
+root:
+  dag:
+    tasks:
+      check-jds-component:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-check-jds-component
+        dependentTasks:
+        - refresh-source-jds-component
+        inputs:
+          parameters:
+            run_id:
+              componentInputParameter: run_id
+            store:
+              componentInputParameter: store
+        taskInfo:
+          name: check-jds-component
+      finalize-preprocessing-component:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-finalize-preprocessing-component
+        dependentTasks:
+        - check-jds-component
+        inputs:
+          parameters:
+            run_id:
+              componentInputParameter: run_id
+            store:
+              componentInputParameter: store
+        taskInfo:
+          name: finalize-preprocessing-component
+      ingest-diff-component:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-ingest-diff-component
+        dependentTasks:
+        - validate-export-component
+        inputs:
+          parameters:
+            run_id:
+              componentInputParameter: run_id
+            store:
+              componentInputParameter: store
+            tracker_run_id:
+              componentInputParameter: tracker_run_id
+        taskInfo:
+          name: ingest-diff-component
+      parse-prepared-component:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-parse-prepared-component
+        dependentTasks:
+        - finalize-preprocessing-component
+        inputs:
+          parameters:
+            classifier_backup_url:
+              componentInputParameter: classifier_backup_url
+            classifier_timeout:
+              componentInputParameter: classifier_timeout
+            classifier_url:
+              componentInputParameter: classifier_url
+            concurrency:
+              componentInputParameter: concurrency
+            job_timeout:
+              componentInputParameter: job_timeout
+            llm_timeout:
+              componentInputParameter: llm_timeout
+            max_attempts:
+              componentInputParameter: max_attempts
+            max_carry_rate:
+              componentInputParameter: max_carry_rate
+            max_failure_rate:
+              componentInputParameter: max_failure_rate
+            model:
+              componentInputParameter: model
+            parser:
+              componentInputParameter: parser
+            run_id:
+              componentInputParameter: run_id
+            store:
+              componentInputParameter: store
+        taskInfo:
+          name: parse-prepared-component
+      refresh-source-jds-component:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-refresh-source-jds-component
+        dependentTasks:
+        - screen-titles-component
+        inputs:
+          parameters:
+            run_id:
+              componentInputParameter: run_id
+            store:
+              componentInputParameter: store
+        taskInfo:
+          name: refresh-source-jds-component
+      screen-titles-component:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-screen-titles-component
+        dependentTasks:
+        - ingest-diff-component
+        inputs:
+          parameters:
+            run_id:
+              componentInputParameter: run_id
+            store:
+              componentInputParameter: store
+        taskInfo:
+          name: screen-titles-component
+      validate-export-component:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-validate-export-component
+        inputs:
+          parameters:
+            run_id:
+              componentInputParameter: run_id
+            store:
+              componentInputParameter: store
+            tracker_run_id:
+              componentInputParameter: tracker_run_id
+        taskInfo:
+          name: validate-export-component
+  inputDefinitions:
+    parameters:
+      classifier_backup_url:
+        defaultValue: ''
+        isOptional: true
+        parameterType: STRING
+      classifier_timeout:
+        defaultValue: 30.0
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      classifier_url:
+        parameterType: STRING
+      concurrency:
+        defaultValue: 2.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      job_timeout:
+        defaultValue: 300.0
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      llm_timeout:
+        defaultValue: 60.0
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      max_attempts:
+        defaultValue: 3.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      max_carry_rate:
+        defaultValue: 0.2
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      max_failure_rate:
+        defaultValue: 0.05
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      model:
+        parameterType: STRING
+      parser:
+        defaultValue: union
+        isOptional: true
+        parameterType: STRING
+      project:
+        parameterType: STRING
+      run_id:
+        parameterType: STRING
+      store:
+        parameterType: STRING
+      tracker_run_id:
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.16.1

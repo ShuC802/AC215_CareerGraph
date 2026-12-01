@@ -295,6 +295,35 @@ def requirement(years=None, *, quote=None, paths=None, priority="required", stat
     ([requirement(quote="3+ years of Python experience")], None, False, 3),
     ([requirement(quote="Two years of industry experience")], "new_grad", True, 2),
     ([requirement(quote="3 years of experience or equivalent training")], None, True, None),
+    # Regression (release run_tracker-2026-11-29): an "or" that only lists fields or titles
+    # used to hide the minimum, so 81 mid/senior postings were published as new grad.
+    ([requirement(quote="5+ years of experience as a Data Engineer, Analytics Engineer or in a similar "
+                        "Data Science & Analytics role")], None, False, 5),
+    ([requirement(quote="7+ years of experience in data science or analytics within an ads platform, "
+                        "marketplace, or performance-oriented business")], None, False, 7),
+    ([requirement(quote="3+ years of industry experience in applied ML/AI, inclusive of an MS or PhD "
+                        "in Computer Science")], None, True, None),
+    # Real alternatives still lower the minimum or stay uncertain.
+    ([requirement(quote="1-4+ years of professional experience for PhDs or 3-5+ years for Master's")],
+     "new_grad", True, 1),
+    ([requirement(quote="5+ years of experience, or a Master's degree and 3+ years of experience")],
+     None, False, 3),
+    # A degree later in the sentence is not an alternative to the years.
+    ([requirement(quote="5+ years of experience in data science or analytics; Master's degree preferred")],
+     None, False, 5),
+    ([requirement(quote="3+ years of experience in Python or R; BS in Computer Science")], None, False, 3),
+    ([requirement(quote="4+ years of experience or an advanced degree in Statistics")], None, True, None),
+    # Qualification paths listed on separate lines are alternatives: the easiest counts.
+    ([requirement(quote="Diploma and 3 to 5 years of experience with analytic tools"),
+      requirement(quote="Bachelor's degree and 1 to 3 years of experience in data analysis", id="C2")],
+     "new_grad", True, 1),
+    ([requirement(quote="Bachelor's degree and 5+ years of experience"),
+      requirement(quote="Master's degree and 3+ years of experience", id="C2")], None, False, 3),
+    # A path does not cancel a separate experience requirement.
+    ([requirement(quote="Bachelor's degree and 1 year of experience"),
+      requirement(quote="4+ years of experience with production ML systems", id="C2")], None, False, 4),
+    ([requirement(quote="4+ years of experience or a PhD in a quantitative field")], None, True, None),
+    ([requirement(quote="2 years of experience in SQL or Python")], "new_grad", True, 2),
     # Maxima never exclude, even if the LLM stored them as a minimum.
     ([requirement(paths=[3], quote="Up to 3 years of experience")], None, True, None),
     ([requirement(quote="less than two years of experience")], None, True, None),
@@ -324,3 +353,28 @@ def test_defaults_tolerate_isolated_failures_and_cache_ignores_source_edits():
     assert failure_category({"error_type": "TimeoutError", "error": "x"}) == "timeout"
     assert failure_category({"error_type": "ValueError", "error": "LLM omitted candidate IDs"}) == "llm_schema"
     assert failure_category({"stage": "storage", "error_type": "OSError", "error": "disk"}) == "storage:OSError"
+
+
+def test_smoke_phase_stops_a_systematically_failing_batch_early(tmp_path):
+    from careergraph_jobs.prepared_parsing import SMOKE_JOBS
+    store = ParseStore(str(tmp_path))
+    ids = tuple(f"fixture-{n}" for n in range(SMOKE_JOBS + 5))
+    setup_queue(store, ids=ids)
+    with endpoint() as service:
+        with pytest.raises(ParsingDegraded) as error:
+            parse_prepared_run(store, config(service), parse_run_id="parse1", worker_target=reject)
+    summary = error.value.summary
+    assert summary["smoke_aborted"] is True
+    assert summary["job_count"] == len(ids) and summary["processed_count"] == SMOKE_JOBS
+    assert len(store.read_json(summary["statuses_key"])) == SMOKE_JOBS
+
+
+def test_healthy_smoke_phase_continues_to_the_whole_queue(tmp_path):
+    from careergraph_jobs.prepared_parsing import SMOKE_JOBS
+    store = ParseStore(str(tmp_path))
+    ids = tuple(f"fixture-{n}" for n in range(SMOKE_JOBS + 3))
+    setup_queue(store, ids=ids)
+    with endpoint() as service:
+        summary = parse_prepared_run(store, config(service), parse_run_id="parse1")
+    assert summary["smoke_aborted"] is False and summary["processed_count"] == len(ids)
+    assert summary["counts"]["parsed"] + summary["counts"]["reused"] == len(ids)

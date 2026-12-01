@@ -147,7 +147,7 @@ def parse_prepared_component(store: str, run_id: str, model: str, classifier_url
                              classifier_backup_url: str, max_attempts: int, classifier_timeout: float, llm_timeout: float,
                              parser: str):
     return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "parse", "--run-id", run_id, "--model", model,
+        args=["--store", store, "parse", "--run-id", run_id, "--parse-run-id", run_id, "--model", model,
               "--classifier-url", classifier_url, "--max-failure-rate", max_failure_rate,
               "--max-carry-rate", max_carry_rate, "--job-timeout", job_timeout,
               "--concurrency", concurrency, "--backup-url", classifier_backup_url,
@@ -155,11 +155,20 @@ def parse_prepared_component(store: str, run_id: str, model: str, classifier_url
               "--llm-timeout", llm_timeout, "--parser", parser])
 
 
-@dsl.pipeline(name="careergraph-preprocess-parse", description="Prepare Tracker JDs then parse the finalized queue")
+@dsl.container_component
+def publish_parsed_component(store: str, run_id: str, project: str):
+    # The parse step uses the preprocessing run ID as its parsing run ID, so the
+    # release is built from exactly the parse that just finished.
+    return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
+        args=["--store", store, "publish-parsed", "--parse-run-id", run_id, "--project", project])
+
+
+@dsl.pipeline(name="careergraph-preprocess-parse",
+              description="Prepare Tracker JDs, parse the finalized queue, then publish the app release")
 def preprocess_parse_pipeline(store: str, tracker_run_id: str, run_id: str, model: str,
                               project: str, classifier_url: str,
                               max_failure_rate: float = 0.05, max_carry_rate: float = 0.2,
-                              job_timeout: float = 300.0, concurrency: int = 2,
+                              job_timeout: float = 300.0, concurrency: int = 4,
                               classifier_backup_url: str = "", max_attempts: int = 3,
                               classifier_timeout: float = 30.0, llm_timeout: float = 60.0,
                               parser: str = "union"):
@@ -172,6 +181,9 @@ def preprocess_parse_pipeline(store: str, tracker_run_id: str, run_id: str, mode
         parser=parser).after(finalized)
     parsed.set_env_variable("OPENAI_BASE_URL", vertex_openai_url())
     parsed.set_memory_limit("4Gi")
+    # Runs only when parsing succeeded (a degraded batch fails the parse task), so
+    # live/current.json never moves to a release built from a bad batch.
+    publish_parsed_component(store=store, run_id=run_id, project=project).after(parsed)
 
 
 if __name__ == "__main__":

@@ -29,3 +29,33 @@ def test_invalid_kind_part_is_ignored_without_losing_valid_part():
     assert [(r.kind, r.source_quote) for r in result.requirements] == [
         ("capability", "strong analytical judgment")]
     assert ("invalid_kind_part_ignored", {"clause_id": "C1", "raw_kind": "unknown_kind"}) in notes
+
+
+def _parse(text, parts):
+    response = {"items": [{"clause_id": "C1", "parts": parts}]}
+
+    class Client:
+        models = SimpleNamespace(generate_content=lambda **_: SimpleNamespace(text=json.dumps(response)))
+
+    notes = []
+    job = SimpleNamespace(job_id="t", snapshot_id="snap_2026-11-29", description_text=text)
+    result = parse_job(job, Client(), model="m", on_note=lambda event, **d: notes.append((event, d)))
+    return result, notes
+
+
+def test_ungrounded_quote_part_is_ignored_without_losing_valid_part():
+    text = "Experience with SQL and strong analytical judgment."
+    result, notes = _parse(text, [
+        {"quote": "Experience with PostgreSQL", "priority": "required", "kind": "capability"},
+        {"quote": "strong analytical judgment", "priority": "required", "kind": "capability"}])
+    assert [r.source_quote for r in result.requirements] == ["strong analytical judgment"]
+    assert notes[0][0] == "ungrounded_quote_part_ignored" and notes[0][1]["clause_id"] == "C1"
+
+
+def test_invalid_priority_part_is_ignored_without_losing_valid_part():
+    text = "Experience with SQL and strong analytical judgment."
+    result, notes = _parse(text, [
+        {"quote": "Experience with SQL", "priority": "nice to have", "kind": "capability"},
+        {"quote": "strong analytical judgment", "priority": "required", "kind": "capability"}])
+    assert [r.source_quote for r in result.requirements] == ["strong analytical judgment"]
+    assert ("invalid_priority_part_ignored", {"clause_id": "C1", "raw_priority": "nice to have"}) in notes
