@@ -5,7 +5,7 @@ const API = window.CAREERGRAPH_API_URL ||
 const roles = [['DA','Data Analyst'],['DS','Data Scientist'],['MLE','Machine Learning Engineer'],['DE','Data Engineer']];
 const levels = [['intern','Internship'],['campus','Campus hire'],['new_grad','New grad (0–2 years)']];
 const stages = { queued:'Waiting to start', resume_parsing:'Reading your resume', retrieval:'Finding relevant jobs',
-  matching:'Checking job requirements', recommendation:'Preparing recommendations' };
+  matching:'Checking job requirements', recommendation:'Preparing recommendations', complete:'Loading your results' };
 const actions = { apply:'Apply', reframe:'Reframe', build:'Build', needs_review:'Needs review', preliminary:'Candidate' };
 
 function OfflineBanner() {

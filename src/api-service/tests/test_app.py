@@ -222,3 +222,28 @@ def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
     old = {key: value for key, value in report.items() if key not in {"jobs_within_reach", "to_build"}}
     assert api.view(old)["plan"] == {"within_reach": 0, "show_on_resume": [], "to_build": [],
                                      "more_show_on_resume": 0, "more_to_build": 0}
+
+
+def test_location_warning_flags_every_non_us_baseline_location():
+    def warns(location):
+        return any(text.startswith("Listed location") for text in api.posting_warnings({"location": location, "title": ""}))
+
+    locations = {job.get("location") for job in json.loads(api.JOBS.read_text(encoding="utf-8"))}
+    # Not warned: every US location, empty and "N Locations", "Remote", and Stripe's bare "Dublin" (no country stated).
+    assert {location for location in locations if warns(location)} == {
+        "Almaty, Kazakhstan", "Asia", "Barcelona", "Belgrade", "Bengaluru, India", "Bengaluru, Karnātaka, India",
+        "Bogota / CUN / Colombia; Bogota D.C. / DC / Colombia; Mexico City / CDMX / Mexico; Sao Paulo / SP / Brazil",
+        "Bogota, Colombia", "Bordeaux", "Brazil - Sao Paulo", "CZE - Prague", "Canada",
+        "Canada - Remote (ON, AB, BC, or NS Only)", "Canadian Head Office", "Cheonan-si, Chungcheongnam-do", "Cyprus",
+        "Davalgonių g., Neveronys, Kauno r. sav., Lithuania", "Dubai, United Arab Emirates",
+        "Dublin, Ireland; London, England", "France - Paris", "France - Remote",
+        "Gdańsk, Pomeranian Voivodeship, Poland; Warszawa, Masovian Voivodeship, Poland", "Gurgaon, India",
+        "Gurugram, Haryana, India", "Hyderabad - TS - IN", "India - Hyderabad", "London",
+        "London, England, United Kingdom", "London, UK", "MYS - Kuala Lumpur", "Mexico - Mexico City",
+        "New Delhi, Delhi, India", "Norway (Oslo)", "PANAMA BUSINESS CENTER", "Paris", "Penang",
+        "Petaling Jaya, , Malaysia", "Prague, Czech Republic", "Remote (Ukraine)", "Remote - Singapore",
+        "SINGAPORE GENERAL OFFICE", "Sant Cugat del Valles, Barcelona, Spain", "Seoul", "Seoul, Korea",
+        "Shenzhen, China", "Singapore", "Singapore - Singapore", "Singapore, , Singapore", "Singapore, Singapore",
+        "Singapore-Yishun", "Sofia, Bulgaria - Hybrid", "Spain - Madrid", "Stockholm", "São Paulo", "Toronto",
+        "Toronto, Canada", "Trento", "United Kingdom", "United Kingdom - London", "Uppsala, Sweden"}
+    assert not warns("Albuquerque, New Mexico")

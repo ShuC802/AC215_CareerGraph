@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import traceback
+import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -90,10 +91,14 @@ def command(folder: Path, stage: str, args: list[str]) -> None:
         raise RuntimeError(f"{stage} exited with code {completed.returncode}; see {stage}.log")
 
 
+# ponytail: free-text place list; it misses places it does not name and flags US towns named
+# after them (Panama City, FL). Upgrade: a country field from the ingestion pipeline.
 NON_US_LOCATIONS = re.compile(
-    r"\b(?:India|United Arab Emirates|Dubai|Abu Dhabi|Colombia|Bogota|Canada|Toronto|"
-    r"United Kingdom|London|Sweden|Stockholm|Malaysia|Kuala Lumpur|Penang|"
-    r"Kazakhstan|Almaty|France|Paris|Brazil|Sao Paulo|Singapore)\b", re.I)
+    r"\b(?:India|Hyderabad|United Arab Emirates|Dubai|Abu Dhabi|Colombia|Bogota|Canada|Canadian|Toronto|"
+    r"United Kingdom|London|Ireland|Sweden|Stockholm|Norway|Malaysia|Kuala Lumpur|Penang|"
+    r"Kazakhstan|Almaty|France|Paris|Bordeaux|Brazil|Sao Paulo|(?<!New )Mexico|Panama|Singapore|"
+    r"Asia|China|Korea|Seoul|Cheonan|Spain|Barcelona|Italy|Trento|Czech|Prague|Poland|Lithuania|"
+    r"Serbia|Belgrade|Bulgaria|Cyprus|Ukraine)\b", re.I)
 NATIONALITY_RESTRICTION = re.compile(
     r"\b(?:Emirati|Saudi|UAE|U\.S\.|US)\s+(?:National|Citizen)(?:s|ship)?\b", re.I)
 
@@ -101,7 +106,8 @@ NATIONALITY_RESTRICTION = re.compile(
 def posting_warnings(job: dict) -> list[str]:
     warnings = []
     location = job.get("location") or ""
-    if NON_US_LOCATIONS.search(location):
+    folded = "".join(c for c in unicodedata.normalize("NFKD", location) if not unicodedata.combining(c))  # São -> Sao
+    if NON_US_LOCATIONS.search(folded):
         warnings.append(f"Listed location: {location}. Confirm location and work authorization before applying.")
     if NATIONALITY_RESTRICTION.search(job["title"]):
         warnings.append("The title states a nationality or citizenship restriction; confirm eligibility in the original posting.")
