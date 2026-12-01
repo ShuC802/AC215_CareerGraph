@@ -234,8 +234,8 @@ docs are at `http://localhost:8000/docs`.
 | POST | `/runs` | `multipart/form-data`: exactly one of `resume_file` (PDF/DOCX, ≤ 10 MB) or `sample_resume=true`; `role_families` (repeat: `DA`, `DS`, `MLE`, `DE`); `levels` (repeat: `intern`, `campus`, `new_grad`); optional `fresh=true` | `202 {run_id, status: "queued"}`, or `202 {run_id, status: "complete", reused: true}` for an identical earlier request on the repository baseline; `422 {detail}` for invalid input (or an upload in offline mode) |
 | GET | `/runs/{run_id}` | – | `200 {run_id, status: queued \| running \| complete \| failed, stage, updated_at, pool_count?, candidate_count?, matched_count?, message?}`; `404` |
 | GET | `/runs/{run_id}/result` | – | `200` result (below); `409` while no candidates are ready; `404` |
-| GET | `/experimental/skill-predictions` | – | `200 {experimental, skills, fitted_on_sha256}` |
-| POST | `/experimental/skill-predictions` | JSON `{skills: [str], top_k?: 1–50}` | `200 {experimental, method, skills, ignored, predictions}`; `422` if no skill is known |
+| GET | `/experimental/skill-predictions` | – | `200 {experimental, skills, fitted_on_sha256}`; `503` if the catalog cannot be read or is too small to fit |
+| POST | `/experimental/skill-predictions` | JSON `{skills: [str], top_k?: 1–50}` | `200 {experimental, method, skills, ignored, predictions}`; `422` if no skill is known; `503` as for GET |
 
 Result shapes by phase:
 

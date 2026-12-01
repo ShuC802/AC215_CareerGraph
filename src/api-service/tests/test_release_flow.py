@@ -19,10 +19,13 @@ sys.path.insert(0, str(REPO / "src" / "api-service"))
 import app as api  # noqa: E402
 import catalog as catalog_module  # noqa: E402
 import retrieve  # noqa: E402
+import skill_predictions  # noqa: E402
+from skill_factor.data import sha256_file as sha256  # noqa: E402  (on sys.path via skill_predictions)
 
 spec = importlib.util.spec_from_file_location("make_local_release", REPO / "scripts" / "make_local_release.py")
 make_local_release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(make_local_release)
+PYTHON_JD = {"requirements": [{"source_quote": "Experience with Python and PyTorch"}]}
 
 
 @pytest.fixture
@@ -140,6 +143,39 @@ def test_tampered_release_is_rejected(client, store):
     response = client.get("/catalog")
     assert response.status_code == 503
     assert "checksum" in response.json()["detail"]
+    assert client.get("/experimental/skill-predictions").status_code == 503
+
+
+def test_related_skills_are_fitted_on_the_release(client, store):
+    make_local_release.make_release(store, "full_copy")   # all baseline jobs, JD file written anew
+    catalog = catalog_module.load_catalog_release()
+    baseline = sha256(REPO / "data" / "processed" / "jd_requirements.jsonl")
+    assert sha256(catalog.jds) != baseline
+    assert api.related(PYTHON_JD, catalog)["listed"] == ["python", "pytorch"]
+    fits = skill_predictions.predictor.cache_info().misses
+    bundle, _ = skill_predictions.predictor(catalog.jobs, catalog.jds)
+    assert skill_predictions.predictor.cache_info().misses == fits   # the model the card line used
+    assert sha256(catalog.jds) in bundle.provenance.values()
+    assert baseline not in bundle.provenance.values()
+    assert client.get("/experimental/skill-predictions").json()["fitted_on_sha256"] == bundle.provenance
+
+
+def test_too_small_release_has_no_related_skills_and_is_fitted_once(client, monkeypatch):
+    fits = []
+    fit = skill_predictions.build_dataset
+    monkeypatch.setattr(skill_predictions, "build_dataset",
+                        lambda *args, **kwargs: fits.append(kwargs["jds_path"]) or fit(*args, **kwargs))
+    created = client.post("/runs", data={"sample_resume": "true", "role_families": ["DS"],
+                                         "levels": ["new_grad"]})
+    assert wait_for(client, created.json()["run_id"])["status"] == "complete"
+    for _ in range(2):   # each poll builds the cards again
+        cards = client.get(f"/runs/{created.json()['run_id']}/result").json()["jobs"]
+        assert cards and all(card["related_skills"] is None for card in cards)   # no baseline numbers
+    catalog = catalog_module.load_catalog_release()
+    assert api.related(PYTHON_JD, catalog) is None
+    assert client.get("/experimental/skill-predictions").status_code == 503
+    # 12 postings: no skill reaches the vocabulary threshold, and the failed fit is remembered.
+    assert fits == [catalog.jds]
 
 
 def test_make_release_refuses_overwrite_and_bad_ids(store):

@@ -89,7 +89,10 @@ curl -sS -X POST http://127.0.0.1:8080/api/experimental/skill-predictions \
   data files the model was fitted on.
 
 The model is fitted in memory at the first request (under one second), from
-the job snapshot in the API image. No model file is stored.
+the postings of the job catalog the cards come from: the repository baseline,
+or the published release when `CAREERGRAPH_DATA_STORE` is set. No model file is
+stored. A release too small to fit gives no "Related skills" line, and the
+routes return HTTP `503`, as they do when the release store cannot be read.
 
 ## Files
 
