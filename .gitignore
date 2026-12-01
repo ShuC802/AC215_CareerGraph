@@ -230,3 +230,4 @@ cloud/line_classifier_serve/model/
 # MS4 testing outputs
 node_modules/
 e2e-artifacts/
+.pytest-tmp/

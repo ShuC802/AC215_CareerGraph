@@ -148,7 +148,7 @@
   <text x="970" y="774" class="small">Cloud Storage</text>
   <text x="970" y="804" class="text">jobs · parsed requirements · embeddings</text>
   <text x="970" y="834" class="small">live/current.json always points to</text>
-  <text x="970" y="854" class="small">the newest release (396 jobs on 29 Nov)</text>
+  <text x="970" y="854" class="small">the newest release (updated daily)</text>
   <path d="M1145,718 L1145,604" class="line" marker-end="url(#arrow)"/>
   <rect x="1155" y="650" width="170" height="22" rx="4" fill="#fbf6ea"/>
   <text x="1157" y="666" class="label">jobs for stages 2 + 3</text>

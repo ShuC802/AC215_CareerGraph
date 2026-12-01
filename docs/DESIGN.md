@@ -294,9 +294,9 @@ careergraph/
 | Item | Status |
 |---|---|
 | One-command local run (`docker compose up -d --build`), frontend at `localhost:8080`, API at `/api` | Done; offline demo without credentials |
-| Daily pipeline: preprocessing, parsing with the line classifier, release publishing | Done; first release `run_tracker-2026-11-29_cd25b8af` (848 queued postings → 396 entry-level jobs) |
+| Daily pipeline: preprocessing, parsing with the line classifier, release publishing | Done; a new release is published every day (848 queued postings → 309 entry-level jobs after the level-rule fix) |
 | App reads the published release (`CAREERGRAPH_DATA_STORE`) | Done; tested with local releases in CI and with the cloud release |
-| End-to-end online run: real resume extraction, embeddings, LLM judge, 396-job release | Done; screenshots to be added here |
+| End-to-end online run: real resume extraction, embeddings, LLM judge, daily release | Done; screenshots to be added here |
 | Cloud Run deployment of API + worker, deploy-on-merge | Milestone 5 |
 
 Known limitations:
