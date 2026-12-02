@@ -45,6 +45,7 @@ recommendation quality, which still needs the online model.
 | Matching and recommendations | `src/matcher/tests/` (146 cases incl. profile fixtures), `src/recommender/tests/` |
 | Shared infrastructure | `shared/tests/test_job_store.py` (snapshot import, hash checks, saved parses), `test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
 | API | `src/api-service/tests/test_app.py` (endpoints, validation, progressive results), `test_offline_flow.py` (full sample run end to end, saved-run reuse, upload refusal, mode switch) |
+| Boilerplate filter | `src/api-service/tests/test_boilerplate.py`: 16 real boilerplate quotes are removed, 8 real requirements that share words with them are kept; `test_offline_flow.py` checks no boilerplate reaches the matcher |
 | Job catalog releases | `src/api-service/tests/test_release_flow.py`: the app reads jobs from a published release (`CAREERGRAPH_DATA_STORE`), pins it per request, rejects tampered files; see `src/api-service/RELEASE_CONTRACT.md` |
 | Browser | `tests/e2e/test_user_flow.py`: continue is blocked until a resume is chosen; offline banner shown; role and level are required; the sample resume produces job cards with a valid action badge and job link; going back keeps preferences |
 | Pipelines | `src/job-pipeline/tests/` (including Workday source retrieval and lifecycle/quality-gate regression), `cloud/line_classifier_train/test_steps.py`, `src/skill-factor/tests/`, plus compiling both Vertex AI pipeline definitions |

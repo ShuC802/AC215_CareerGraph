@@ -21,6 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src" / "retrieval"))
 from retrieve import JDS, JOBS, RERANK_VERSION, load_catalog, project_id, shortlist  # noqa: E402
 from catalog import Catalog, load_catalog_release  # noqa: E402
+from boilerplate import VERSION as BOILERPLATE_VERSION, strip_boilerplate  # noqa: E402
 from careergraph_jobs.storage import ObjectStore  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
 from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
@@ -273,12 +274,17 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
             write_json(folder / "result.json", view(empty, catalog))
             state(folder, "complete", "complete", pool_count=0, candidate_count=0)
             return
-        selected_jds = []
+        selected_jds, removed = [], {}
         for line in catalog.jds.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 jd = json.loads(line)
                 if jd["job_id"] in chosen:
+                    # Temporary: drop employer boilerplate the parser kept (see boilerplate.py).
+                    jd, dropped = strip_boilerplate(jd)
                     selected_jds.append(jd)
+                    if dropped:
+                        removed[jd["job_id"]] = dropped
+        write_json(folder / "boilerplate_removed.json", {"version": BOILERPLATE_VERSION, "jobs": removed})
         shortlist_path = folder / "shortlist.jsonl"
         shortlist_path.write_text("\n".join(json.dumps(j, ensure_ascii=False) for j in selected_jds) + "\n",
                                   encoding="utf-8")

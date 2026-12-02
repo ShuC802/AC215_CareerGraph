@@ -132,6 +132,10 @@ and makes no model calls.
   the release it started with, so its results never mix two catalogs.
 * **Progressive results.** The API answers `202 Accepted` immediately; the
   frontend polls and shows stage, then candidates, then checked jobs.
+* **Boilerplate filter before matching.** Whole-phrase rules remove
+  equal-opportunity, accommodation, pay and benefits text that the parser kept
+  as requirements; tests pin real requirements that share words with them
+  ("inclusive of an MS", "Workers Compensation line of business").
 * **Rules first, LLM second.** Aliases and deterministic rules decide what they
   can; the LLM only judges the remainder, which keeps cost down and makes
   most decisions reproducible.
@@ -306,8 +310,15 @@ Known limitations:
 * Jobs without an explicit level are published as `new_grad`; the original basis
   is kept in the release's `job_levels.jsonl`, and those job cards say that the
   experience level was not confirmed.
-* Some boilerplate (accessibility, inclusion, working-hours statements) still
-  appears as requirements; the parser's LLM review is being tightened.
+* Employer boilerplate kept by the parser (equal-opportunity and accommodation
+  notices, pay ranges, benefits; about 37% of postings, already in the MS2
+  parser) is removed by a phrase filter in the API before matching
+  (`src/api-service/boilerplate.py`; removals are saved per run in
+  `boilerplate_removed.json`). This is a temporary safety net. The line
+  classifier alone admits far less noise (19 noise lines versus 233 for the MS2
+  rules on the 36 reviewed test postings), but the union parser never lets it
+  veto lines the rules keep, to avoid losing requirements. Letting the classifier
+  veto very low-scoring lines, after measuring the recall cost, is planned for MS5.
 * Recommendation quality depends on JD parsing; postings with no extractable
   required requirements are shown as *Needs review* with a warning.
 
