@@ -112,6 +112,7 @@ and early job cards appear while it runs.
 | Job data the app reads (release format) | [RELEASE_CONTRACT.md](src/api-service/RELEASE_CONTRACT.md) |
 | Daily job pipeline | [cloud/README.md](cloud/README.md), [PARSING.md](src/job-pipeline/PARSING.md) |
 | Line classifier: training and serving (MS3) | [training](cloud/line_classifier_train/README.md), [serving](cloud/line_classifier_serve/README.md) |
+| **MS4 submission index** (every requirement → file and evidence) | [deliverables/MS4](deliverables/MS4/README.md) |
 | Earlier milestones | [MS3 deliverables](deliverables/README.md), [MS3 README](deliverables/MS3-README.md), [MS2 deliverables](deliverables/MS2-deliverables/README.md) |
 
 ## 5. Tests

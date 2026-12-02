@@ -1,5 +1,7 @@
 # Milestone 3 deliverables
 
+> Milestone 4: see [MS4/README.md](MS4/README.md).
+
 This is the Milestone 3 submission index. The earlier application's evidence and
 documentation are in [MS2-deliverables](MS2-deliverables/README.md). The
 [repository README](MS3-README.md#milestone-3-deliverables) highlights what
