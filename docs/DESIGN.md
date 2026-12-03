@@ -38,7 +38,7 @@ The interaction was designed in MS2 as three steps: resume, preferences, matches
 |---|---|---|---|
 | 1 | Upload your resume | Chooses a PDF/DOCX (≤ 10 MB) or the synthetic sample resume | Checks file type and size in the browser; **Continue** stays disabled until a resume is chosen |
 | 2 | Choose your preferences | Selects one or more role families (DA, DS, MLE, DE) and levels (internship, campus hire, new grad) | **View matches** stays disabled until at least one role and one level are chosen |
-| 3 | Matches | Waits, then reads job cards and opens the original posting | Shows the current stage, then retrieved candidates, then checked job cards as they finish (progressive results) |
+| 3 | Matches | Waits, then reads job cards and opens the original posting | Shows the current stage, then retrieved candidates, then checked job cards as they finish (progressive results). When matching is complete, a **plan across jobs** appears above the cards |
 
 | 1. Resume | 2. Preferences |
 |---|---|
@@ -48,6 +48,10 @@ The interaction was designed in MS2 as three steps: resume, preferences, matches
 |---|---|
 | ![Loading state](images/ui-3-loading.png) | ![Results](images/ui-4-results.png) |
 
+| 3c. Plan across jobs, above the first card (matching complete) |
+|---|
+| ![Plan across jobs](images/ui-6-plan.png) |
+
 ### Usability states
 
 | State | How it is shown |
@@ -56,6 +60,7 @@ The interaction was designed in MS2 as three steps: resume, preferences, matches
 | Empty | *No jobs match these role and experience selections.* |
 | Error | Invalid files, API errors, and failed runs show an inline alert (`role="alert"`). If the API is down, the first screen says so (below). |
 | Offline demo | A banner explains that no cloud credentials are configured: only the sample resume can be used, ranking is keyword-only, and requirements that need the LLM judge are marked as not checked. |
+| Plan across jobs | Shown above the cards when matching is complete. It lists up to five skills that are only in the resume's skills section (*Show what you already have*) and up to five skills or capabilities the resume does not show (*Learn or get experience*), each with the jobs that ask for it. It counts only jobs within reach: the eligibility conditions do not rule the user out and required coverage is at least 50% (a met requirement counts 1, a partly met one 0.5; soft skills are not counted). A job that the API moved to *Needs review* (the posting has no required requirement that counts toward coverage, or the title states a nationality or citizenship restriction) is left out. If no job is within reach, the panel says so. |
 | Job catalog | The footer shows which job catalog is in use (repository baseline or a published release) and how many jobs it has. |
 
 ![API unreachable](images/ui-5-api-unreachable.png)

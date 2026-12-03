@@ -62,7 +62,8 @@ line, for example: "Postings that list python, sql, tableau often also list:
 spark 42% · git 35% · aws 31%". The API finds the posting's skills in its
 requirement quotes with `mentioned_skills`, the function that also prepared the
 training data, and adds the three highest-ranked other skills to the card. A
-card whose posting lists none of the model's 26 skills has no such line. If
+card whose posting lists none of the model's skills (26 for the repository
+baseline) has no such line. If
 this step fails, the card is shown without the line.
 
 **As an API route.** `src/api-service/skill_predictions.py` also adds two
@@ -83,10 +84,15 @@ curl -sS -X POST http://127.0.0.1:8080/api/experimental/skill-predictions \
 
 - `skills` in the answer are the request's skills after alias lookup, with the
   same alias patterns that found skills in the postings.
-- `ignored` lists request entries that are not among the model's 26 skills.
+- `ignored` lists request entries that are not among the model's skills.
   A request with no known skill returns HTTP `422`.
-- `GET` on the same address lists the 26 skills and the hashes of the three
-  data files the model was fitted on.
+- `GET` on the same address lists the model's skills and the hashes of the
+  three data files the model was fitted on.
+
+The skill list depends on the catalog: a skill is kept only when at least 7
+of the training postings mention it and at least 7 do not. The numbers in this
+README, including the 26 skills and the example answer above, are for the
+repository baseline. The model fitted on a published release was not evaluated.
 
 The model is fitted in memory at the first request (under one second), from
 the postings of the job catalog the cards come from: the repository baseline,

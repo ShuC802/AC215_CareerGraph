@@ -50,3 +50,15 @@ Machine Learning Engineer, new grad.
 **6. CI: all three jobs pass; coverage report in the run summary**
 
 ![CI](ci-success.png)
+
+The same three jobs pass on the `milestone4` branch with the merged code:
+[run 47046887054](https://github.com/ShuC802/AC215_CareerGraph/actions/runs/47046887054)
+on commit `21c2195` (483 unit and integration tests, 5 browser tests, coverage 74%).
+
+**7. Plan across jobs, above the first job card**
+
+From the `milestone4` branch (merged code): live models on the 239 jobs stored
+in the repository (no data store), sample resume, Data Scientist + Machine
+Learning Engineer, new grad.
+
+![Plan across jobs](../../docs/images/ui-6-plan.png)
