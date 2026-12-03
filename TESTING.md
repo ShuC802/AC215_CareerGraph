@@ -55,6 +55,18 @@ recommendation quality, which still needs the online model.
 
 Tests that need PostgreSQL with pgvector are skipped locally unless
 `RETRIEVAL_TEST_DATABASE_URL` is set; CI starts a pgvector service so they run there.
+To run them locally, start the same database and set the variable before the
+test commands below (the database tests are then no longer skipped):
+
+```sh
+docker run -d --name cg-pgvector -p 127.0.0.1:5432:5432 -e POSTGRES_DB=careergraph -e POSTGRES_USER=careergraph -e POSTGRES_PASSWORD=careergraph pgvector/pgvector:0.8.2-pg17
+```
+
+bash: `export RETRIEVAL_TEST_DATABASE_URL=postgresql://careergraph:careergraph@127.0.0.1:5432/careergraph`
+
+PowerShell: `$env:RETRIEVAL_TEST_DATABASE_URL = "postgresql://careergraph:careergraph@127.0.0.1:5432/careergraph"`
+
+Remove the database afterwards with `docker rm -f cg-pgvector`.
 
 ## Coverage
 
@@ -141,9 +153,8 @@ screenshot to `e2e-artifacts/`.
 
 ## Continuous integration
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to
-`main`, `integrated`, `rag`, `milestone2`–`milestone4`, and `ms4-*` branches,
-on pull requests into those branches, and manually. It has three parallel jobs:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push
+to any branch, on every pull request, and manually. It has three parallel jobs:
 
 1. **Lint**: ruff, then `npm ci` and ESLint.
 2. **Unit + integration tests**: starts pgvector, installs locked dependencies,

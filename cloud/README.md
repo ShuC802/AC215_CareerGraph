@@ -1,5 +1,10 @@
 # CareerGraph MS3: preprocessing before JD parsing
 
+> **MS4 note.** This file describes the MS3 preprocessing stage only. The
+> `preprocess-parse` pipeline in `cloud/job_pipeline.py` also parses requirements
+> and publishes the job release that the app reads: see
+> [PARSING.md](../src/job-pipeline/PARSING.md) and section 2 of [docs/DESIGN.md](../docs/DESIGN.md#2-solution-architecture).
+
 ## What exists now
 
 The Tracker's manual export to `gs://ms3_data_ingestion/careergraph/exports/` has
@@ -174,7 +179,7 @@ GCP, pushes the image to Artifact Registry, and uploads both
 `careergraph/specs/preprocess_pipeline-<SHA>.yaml` and the current spec
 `careergraph/specs/preprocess_pipeline.yaml`. If pushing the image fails, the
 spec is not updated. The older `.github/workflows/ci.yml` continues to check
-the demo app on `main` and `integrated`; its full-pipeline tests are not a gate
+the demo app on every push and pull request; its full-pipeline tests are not a gate
 for this branch. This workflow does **not** run Vertex, parse JDs, schedule
 Tracker, or publish a search release. No Cloud Build GitHub connection or JSON
 service-account key is needed. `cloud/cloudbuild.preprocess.yaml` remains only

@@ -23,7 +23,7 @@ docker compose up -d --build
 | Open | Address |
 |---|---|
 | App | http://localhost:8080 |
-| API | http://localhost:8000 |
+| API (health check) | http://localhost:8000/health |
 | API docs (try every endpoint) | http://localhost:8000/docs |
 
 Stop with `docker compose down`.
@@ -32,6 +32,31 @@ Stop with `docker compose down`.
 > a synthetic sample resume and the 239 jobs stored in this repository, and
 > calls no AI model. A banner on the page says so. For real results, see section 2.
 > If you already created a `.env` in section 2, start with the section 2 command instead.
+
+### Using the app
+
+1. Choose a PDF or DOCX resume (up to 10 MB). In offline demo mode the file
+   input is disabled, so click **Use a sample resume**.
+2. Click **Continue**, then select at least one role and one level.
+3. Click **View matches**. The page shows the current stage, then early cards,
+   then up to eight checked job cards. When matching is complete, a plan
+   across jobs appears above the cards.
+4. Read each card: its action, the notes that cite your resume lines, and
+   **View original job**.
+
+| Action | Meaning |
+|---|---|
+| **Apply** | No eligibility condition is failed, and every required technical qualification is shown |
+| **Reframe** | A required technical qualification is only partly shown; follow the note (add a bullet that uses the skill, or add scope and results to the cited bullet) |
+| **Build** | A required technical qualification is not shown in the resume |
+| **Needs review** | An eligibility condition is not met, or a requirement could not be checked; read the original posting |
+
+The first matching rule wins, in this order: an eligibility condition is not met
+(Needs review); a required technical qualification is missing (Build); one could
+not be checked (Needs review); one is partly shown (Reframe); otherwise Apply. A
+posting with no checkable required qualification, or with a nationality or
+citizenship restriction in its title, is also Needs review. Exact rules:
+[matcher README](src/matcher/README.md#recommended-action).
 
 ## 2. Run with live models and today's jobs
 
@@ -97,11 +122,15 @@ and early job cards appear while it runs.
 | `src/retrieval` | Shortlists jobs by role, level and similarity |
 | `src/matcher` | Checks each job requirement against the resume (rules, then LLM) |
 | `src/recommender` | Turns the checks into an action and short notes per job |
+| `src/skill-factor` | Experimental "Related skills" line: skills that often appear with the ones a posting lists |
 | `src/job-pipeline`, `cloud/` | Daily Google Cloud pipeline that prepares the job data |
 | `src/jd-parser`, `src/line-classifier` | Finds the requirements in a job posting (rules + MS3 classifier) |
 | `schemas/`, `shared/` | Data formats and helpers used by every step |
 | `tests/e2e` | Browser tests |
 | `docs/` | Design document, diagrams, API spec |
+
+Which parts run in the two app containers and which run in Google Cloud:
+[where each part runs](deliverables/MS4/README.md#where-each-earlier-milestone-part-runs).
 
 ## 4. Documentation
 

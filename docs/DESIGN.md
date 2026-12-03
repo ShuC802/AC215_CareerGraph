@@ -206,7 +206,9 @@ sequenceDiagram
     and Waiting: the frontend keeps asking for progress
         loop every 3 seconds, until the status is "complete"
             F->>A: GET /runs/{run_id}
-            A-->>F: current stage, plus the jobs checked so far
+            A-->>F: status and current stage
+            F->>A: GET /runs/{run_id}/result (from the matching stage on)
+            A-->>F: candidates, then the jobs checked so far
             F-->>U: progress message and early job cards
         end
     end
@@ -221,7 +223,7 @@ sequenceDiagram
 ```
 
 Phase 2 has two lanes because the API answers at once and the work continues in
-the background: while steps 6–9 run, the frontend repeats steps 10–12 every
+the background: while steps 6–9 run, the frontend repeats steps 10–14 every
 3 seconds, so the user sees the current stage and early job cards. Steps 6–8 are
 the only calls to Google Cloud models. In offline demo mode they
 are skipped: stage 1 uses the stored sample profile, stage 2 ranks by keywords,
@@ -268,9 +270,12 @@ runs the same pipeline for the Cloud Run deployment planned for Milestone 5.
 
 ## 7. Code organization
 
-Frontend, backend, and data-science code live in separate folders; each
-component has its own `tests/` folder and, where it runs alone, its own
-`pyproject.toml` and lock file.
+Frontend, backend, and data-science code live in separate folders. Most
+components have their own `tests/` folder. Retrieval is tested in
+`src/api-service/tests` and the frontend by the browser tests in `tests/e2e`.
+The line classifier's pipeline steps and HTTP server are tested in `cloud/`;
+`src/line-classifier` itself has no tests. A Python component that runs alone
+has its own `pyproject.toml` and lock file.
 
 ```text
 careergraph/
@@ -290,7 +295,10 @@ careergraph/
 ├── shared/                  SHARED     LLM client, job store, skill normalizer
 ├── data/                    DATA       239-job baseline, aliases, demo profile, labels
 ├── tests/e2e/               TESTS      Playwright browser tests
+├── scripts/                 SCRIPTS    local release maker, parser evaluation, MS2 start script
+├── run_pipeline.py          SCRIPTS    command-line run for one resume: JD parsing, extraction, matching, report
 ├── docs/                    DOCS       this design document, screenshots, OpenAPI spec
+├── deliverables/            DOCS       submission index and evidence for MS2, MS3 and MS4
 ├── compose.yaml             one-command local run (frontend + api)
 ├── compose.local.yaml       adds local Google credentials, read-only
 ├── compose.rag.yaml         adds pgvector for the RAG context

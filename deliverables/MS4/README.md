@@ -16,10 +16,28 @@ Setup and usage: [repository README](../../README.md).
 | **2. APIs and frontend** | API: [src/api-service](../../src/api-service) · Frontend: [src/frontend-app](../../src/frontend-app) |
 | README | [README.md](../../README.md): components, setup, usage |
 | Containerization | [compose.yaml](../../compose.yaml): `frontend` (nginx + React) and `api` (FastAPI) containers |
-| Local URLs | App http://localhost:8080 · API http://localhost:8000 · API docs http://localhost:8000/docs |
+| Local URLs | App http://localhost:8080 · API http://localhost:8000/health · API docs http://localhost:8000/docs |
 | **3. Continuous integration** | [.github/workflows/ci.yml](../../.github/workflows/ci.yml): lint (ruff, ESLint), tests with coverage, Docker build + browser tests on every push and pull request |
 | **4. Automated tests** | Unit, integration and system tests; coverage **74%** (gate: 50%). See [TESTING.md](../../TESTING.md) |
 | **5. Test documentation** | [TESTING.md](../../TESTING.md): tools, strategy, what each test covers, how to run locally |
+
+## Where each earlier-milestone part runs
+
+`docker compose up` starts two containers, `frontend` and `api`. The other parts
+run as listed here.
+
+| Part | From | Image | Where it runs | How it reaches the app |
+|---|---|---|---|---|
+| Resume extractor, retrieval, matcher, recommender | MS2 | Inside the `api` image ([Dockerfile](../../src/api-service/Dockerfile)) | `api` container | Run for each new match request (offline demo mode skips the resume extractor) |
+| Related-skills model (`src/skill-factor`) | MS3 | Inside the `api` image | `api` container | Fitted in memory at the first request; adds the "Related skills" line to job cards |
+| pgvector context for the matcher | MS2 | `pgvector/pgvector` | Optional third container: add [compose.rag.yaml](../../compose.rag.yaml) ([steps](../../src/retrieval/README.md)) | Off by default; the job shortlist works without it |
+| Daily job pipeline, with the JD parser | MS3, extended in MS4 | [src/job-pipeline/Dockerfile](../../src/job-pipeline/Dockerfile), built in CI | Vertex AI Pipelines | Publishes the job release that the app reads when `CAREERGRAPH_DATA_STORE` is set |
+| Line classifier service | MS3 | [cloud/line_classifier_serve/Dockerfile](../../cloud/line_classifier_serve/Dockerfile) | Cloud Run ([guide](../../cloud/line_classifier_serve/README.md)) | Called by the daily job pipeline, not by the app |
+| Line classifier training | MS3 | [cloud/line_classifier_train/Dockerfile](../../cloud/line_classifier_train/Dockerfile) | Vertex AI custom job ([guide](../../cloud/line_classifier_train/README.md)) | Produces the model that the service serves |
+
+The default start reads the 239 jobs stored in the repository. Output of the
+MS3 pipeline and classifier reaches the app only through a job release, when
+`CAREERGRAPH_DATA_STORE` points to the release store ([README section 2](../../README.md#2-run-with-live-models-and-todays-jobs)).
 
 ## Evidence
 
