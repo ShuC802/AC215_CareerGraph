@@ -96,15 +96,18 @@ def load_deduplicated_records(
     *,
     smoke: bool = False,
     seed: int = 7810,
+    jobs_path: Path | None = None,
+    jds_path: Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, re.Pattern[str]], dict[str, str]]:
-    jobs_path = repo_root / "data" / "jobs" / "job.json"
-    jds_path = repo_root / "data" / "processed" / "jd_requirements.jsonl"
+    """jobs_path and jds_path default to the repository baseline; a job release passes its own files."""
+    jobs_path = jobs_path or repo_root / "data" / "jobs" / "job.json"
+    jds_path = jds_path or repo_root / "data" / "processed" / "jd_requirements.jsonl"
     aliases_path = repo_root / "data" / "aliases.json"
 
+    # Each file is named by its path inside the repository (the full path for a file outside it).
     source_hashes = {
-        "data/jobs/job.json": sha256_file(jobs_path),
-        "data/processed/jd_requirements.jsonl": sha256_file(jds_path),
-        "data/aliases.json": sha256_file(aliases_path),
+        (path.relative_to(repo_root).as_posix() if path.is_relative_to(repo_root) else str(path)): sha256_file(path)
+        for path in (jobs_path, jds_path, aliases_path)
     }
 
     raw_jobs = json.loads(jobs_path.read_text(encoding="utf-8"))
@@ -290,8 +293,11 @@ def build_dataset(
     min_train_mentions: int | None = None,
     mask_fraction: float = 0.5,
     n_masks_per_job: int | None = None,
+    jobs_path: Path | None = None,
+    jds_path: Path | None = None,
 ) -> PreparedDataset:
-    records, patterns, source_hashes = load_deduplicated_records(repo_root, smoke=smoke, seed=seed)
+    records, patterns, source_hashes = load_deduplicated_records(repo_root, smoke=smoke, seed=seed,
+                                                                 jobs_path=jobs_path, jds_path=jds_path)
     total_raw = records[0]["_total_raw_jobs"] if records else 0
     employers = len({r["company"] for r in records})
 

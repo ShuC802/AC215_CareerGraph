@@ -130,10 +130,11 @@ def level_bases(catalog: Catalog | None) -> dict[str, str]:
     return {row["job_id"]: row.get("level_basis") for row in rows}
 
 
-def related(jd: dict) -> dict | None:
-    """Related skills for one job card. The experimental line must never break the matches page."""
+def related(jd: dict, catalog: Catalog | None = None) -> dict | None:
+    """Related skills for one job card, from the postings of the card's catalog.
+    The experimental line must never break the matches page."""
     try:
-        return related_skills(jd)
+        return related_skills(jd, catalog)
     except Exception:
         traceback.print_exc()
         return None
@@ -194,7 +195,7 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
                       "notes": advice["notes"], "more_notes": advice["more_notes"],
-                      "related_skills": related(jd),
+                      "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
     cards = cards[:8]

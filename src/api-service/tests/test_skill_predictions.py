@@ -37,7 +37,7 @@ def test_related_skills_for_one_job_card(monkeypatch):
     assert [item["skill"] for item in related["often_also"]] == ["tensorflow", "sql", "deep learning"]
     assert api.related({"requirements": [{"source_quote": "Strong communication"}]}) is None  # no known skill
     # A failure in the experimental line must not break the matches page.
-    monkeypatch.setattr(api, "related_skills", lambda jd: 1 / 0)
+    monkeypatch.setattr(api, "related_skills", lambda jd, catalog: 1 / 0)
     assert api.related({"requirements": []}) is None
 
 
