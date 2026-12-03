@@ -148,7 +148,11 @@ def judge(requirements: list[dict], resume: dict, call_json, model: str, max_att
     messages = build_messages(requirements, resume, checked_elsewhere, source_context)
     clean, notes = {}, []
     for attempt in range(1, max_attempts + 1):
-        payload = call_json(messages, model)
+        try:
+            payload = call_json(messages, model)
+        except RuntimeError as exc:     # llm_client: answer cut off at the token limit, empty, or not JSON
+            notes.append(f"attempt {attempt}: no usable answer ({exc})")
+            continue                    # one job must not end the run; what stays unjudged is "uncertain" below
         got, problems, n = check_judgments(payload, requirements, valid_ids)
         clean.update({k: v for k, v in got.items() if k not in clean})
         notes += n

@@ -36,7 +36,7 @@ Each requirement gets a status, reason, and resume evidence where applicable.
 
 **LLM safeguards**
 
-Up to 3 evidence IDs per judgment. Invalid IDs are removed; `supported`/`partial` without valid evidence becomes `uncertain`. Missing/duplicate judgments get one retry; remaining gaps become `uncertain` (the recommender counts them in one "could not be checked automatically" note instead of quoting the failure). The judge also sees the Skills section: a skill listed only there is `uncertain`, never "not mentioned". Skills checked by code are marked separately. Resume and job text are treated as data.
+Up to 3 evidence IDs per judgment. Invalid IDs are removed; `supported`/`partial` without valid evidence becomes `uncertain`. Missing/duplicate judgments get one retry; remaining gaps become `uncertain` (the recommender counts them in one "could not be checked automatically" note instead of quoting the failure). A model answer that is cut off at the token limit, empty, or not valid JSON is handled the same way, so one job cannot stop the whole run; other errors (for example a wrong model name) still stop it. The judge also sees the Skills section: a skill listed only there is `uncertain`, never "not mentioned". Skills checked by code are marked separately. Resume and job text are treated as data.
 
 ## Recommended action
 
