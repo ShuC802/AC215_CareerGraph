@@ -175,3 +175,75 @@ def test_saved_run_does_not_replay_between_baseline_and_rag(client, monkeypatch)
     assert api.saved_run(b"synthetic", preferences) == folder.name
     monkeypatch.delenv("RETRIEVAL_DATABASE_URL")
     assert api.saved_run(b"synthetic", preferences) is None
+
+
+def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
+    titles = {"a": "Data Scientist", "b": "Data Analyst", "c": "Data Scientist (US Citizen)",
+              "d": "Data Analyst", "e": "Data Engineer"}
+    jobs = [{"job_id": job_id, "snapshot_id": "s1", "company": f"Co {job_id}", "title": title, "location": None,
+             "source": {"url": "https://example.com"}, "role_family": "DS", "level": "new_grad"}
+            for job_id, title in titles.items()]
+    jds = {job_id: {"job_id": job_id, "requirements": [{"priority": "required"}]} for job_id in titles}
+    jds["d"]["requirements"] = [{"priority": "preferred"}]           # nothing required: the card needs review
+    monkeypatch.setattr(api, "catalog_rows", lambda catalog=None: (jobs, jds))
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: None)
+
+    def where(job_id, priority="required"):
+        return {"job_id": job_id, "requirement_id": "R1", "priority": priority}
+
+    def gap(name, *jobs):
+        return {"name": name, "kind": "skill", "jobs": list(jobs)}
+
+    report = {"resume_id": "r1", "jobs": [{"job_id": job_id, "rank": rank, "action": "apply", "eligibility": "met",
+                                           "required_coverage": 0.8, "notes": [], "more_notes": 0}
+                                          for rank, job_id in enumerate(titles, 1)],
+              # c: nationality in the title, d: forced to review, e: not within reach, x: not in the catalog
+              "jobs_within_reach": ["a", "b", "c", "d", "x"],
+              "show_on_resume": [{"skill": "tableau", "jobs": [where("d")]},
+                                 {"skill": "sql", "jobs": [where("b", "preferred"), where("a", "preferred"),
+                                                           where("a"), where("c"), where("e")]}],
+              "to_build": [gap("scala", where("a", "preferred")), gap("go", where("b", "preferred")),
+                           gap("aws", where("a", "preferred"), where("b", "preferred")), gap("dbt", where("a")),
+                           gap("rust", where("e")), gap("airflow", where("b")), gap("spark", where("b"), where("a")),
+                           {"name": "Build dashboards", "kind": "capability",
+                            "jobs": [where("a"), where("a", "preferred")]}]}
+    result = api.plan(report, ["a", "b"], {job["job_id"]: job for job in jobs})
+    assert api.view(report)["plan"] == result
+    assert result["within_reach"] == 2
+    assert result["show_on_resume"] == [{"label": "sql", "required_in": 1, "jobs": [
+        {"job_id": "a", "company": "Co a", "title": "Data Scientist", "priority": "required"},
+        {"job_id": "b", "company": "Co b", "title": "Data Analyst", "priority": "preferred"}]}]
+    assert [(item["label"], item["kind"], item["required_in"], len(item["jobs"])) for item in result["to_build"]] == [
+        ("spark", "skill", 2, 2), ("Build dashboards", "capability", 1, 1), ("airflow", "skill", 1, 1),
+        ("dbt", "skill", 1, 1), ("aws", "skill", 0, 2)]
+    assert [job["job_id"] for job in result["to_build"][0]["jobs"]] == ["a", "b"]        # rank order
+    assert (result["more_show_on_resume"], result["more_to_build"]) == (0, 2)            # go, scala cut
+
+    old = {key: value for key, value in report.items() if key not in {"jobs_within_reach", "to_build"}}
+    assert api.view(old)["plan"] == {"within_reach": 0, "show_on_resume": [], "to_build": [],
+                                     "more_show_on_resume": 0, "more_to_build": 0}
+
+
+def test_location_warning_flags_every_non_us_baseline_location():
+    def warns(location):
+        return any(text.startswith("Listed location") for text in api.posting_warnings({"location": location, "title": ""}))
+
+    locations = {job.get("location") for job in json.loads(api.JOBS.read_text(encoding="utf-8"))}
+    # Not warned: every US location, empty and "N Locations", "Remote", and Stripe's bare "Dublin" (no country stated).
+    assert {location for location in locations if warns(location)} == {
+        "Almaty, Kazakhstan", "Asia", "Barcelona", "Belgrade", "Bengaluru, India", "Bengaluru, Karnātaka, India",
+        "Bogota / CUN / Colombia; Bogota D.C. / DC / Colombia; Mexico City / CDMX / Mexico; Sao Paulo / SP / Brazil",
+        "Bogota, Colombia", "Bordeaux", "Brazil - Sao Paulo", "CZE - Prague", "Canada",
+        "Canada - Remote (ON, AB, BC, or NS Only)", "Canadian Head Office", "Cheonan-si, Chungcheongnam-do", "Cyprus",
+        "Davalgonių g., Neveronys, Kauno r. sav., Lithuania", "Dubai, United Arab Emirates",
+        "Dublin, Ireland; London, England", "France - Paris", "France - Remote",
+        "Gdańsk, Pomeranian Voivodeship, Poland; Warszawa, Masovian Voivodeship, Poland", "Gurgaon, India",
+        "Gurugram, Haryana, India", "Hyderabad - TS - IN", "India - Hyderabad", "London",
+        "London, England, United Kingdom", "London, UK", "MYS - Kuala Lumpur", "Mexico - Mexico City",
+        "New Delhi, Delhi, India", "Norway (Oslo)", "PANAMA BUSINESS CENTER", "Paris", "Penang",
+        "Petaling Jaya, , Malaysia", "Prague, Czech Republic", "Remote (Ukraine)", "Remote - Singapore",
+        "SINGAPORE GENERAL OFFICE", "Sant Cugat del Valles, Barcelona, Spain", "Seoul", "Seoul, Korea",
+        "Shenzhen, China", "Singapore", "Singapore - Singapore", "Singapore, , Singapore", "Singapore, Singapore",
+        "Singapore-Yishun", "Sofia, Bulgaria - Hybrid", "Spain - Madrid", "Stockholm", "São Paulo", "Toronto",
+        "Toronto, Canada", "Trento", "United Kingdom", "United Kingdom - London", "Uppsala, Sweden"}
+    assert not warns("Albuquerque, New Mexico")

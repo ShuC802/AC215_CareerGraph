@@ -245,8 +245,9 @@ Result shapes by phase:
 
 ```text
 phase "preliminary": {phase, pool_count, candidate_count, showing, jobs: [card]}   # retrieval only, unverified
-phase "partial":     {phase, candidate_count, resume_id, recommender_version, total_matched, showing, jobs: [card]}
-phase "complete":    {phase, resume_id, recommender_version, total_matched, showing, jobs: [card]}
+phase "partial":     {phase, candidate_count, resume_id, recommender_version, total_matched, showing, jobs: [card], plan}
+phase "complete":    {phase, resume_id, recommender_version, total_matched, showing, jobs: [card], plan}
+plan: {within_reach, show_on_resume: [item], to_build: [item], more_show_on_resume, more_to_build}   # top 5 per list; item: {label, kind (to_build only), required_in, jobs: [{job_id, company, title, priority}]}
 
 card: {job_id, rank, company, title, location, url, role_family, level,
        action: apply | reframe | build | needs_review | preliminary,

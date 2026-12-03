@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import traceback
+import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -91,10 +92,14 @@ def command(folder: Path, stage: str, args: list[str]) -> None:
         raise RuntimeError(f"{stage} exited with code {completed.returncode}; see {stage}.log")
 
 
+# ponytail: free-text place list; it misses places it does not name and flags US towns named
+# after them (Panama City, FL). Upgrade: a country field from the ingestion pipeline.
 NON_US_LOCATIONS = re.compile(
-    r"\b(?:India|United Arab Emirates|Dubai|Abu Dhabi|Colombia|Bogota|Canada|Toronto|"
-    r"United Kingdom|London|Sweden|Stockholm|Malaysia|Kuala Lumpur|Penang|"
-    r"Kazakhstan|Almaty|France|Paris|Brazil|Sao Paulo|Singapore)\b", re.I)
+    r"\b(?:India|Hyderabad|United Arab Emirates|Dubai|Abu Dhabi|Colombia|Bogota|Canada|Canadian|Toronto|"
+    r"United Kingdom|London|Ireland|Sweden|Stockholm|Norway|Malaysia|Kuala Lumpur|Penang|"
+    r"Kazakhstan|Almaty|France|Paris|Bordeaux|Brazil|Sao Paulo|(?<!New )Mexico|Panama|Singapore|"
+    r"Asia|China|Korea|Seoul|Cheonan|Spain|Barcelona|Italy|Trento|Czech|Prague|Poland|Lithuania|"
+    r"Serbia|Belgrade|Bulgaria|Cyprus|Ukraine)\b", re.I)
 NATIONALITY_RESTRICTION = re.compile(
     r"\b(?:Emirati|Saudi|UAE|U\.S\.|US)\s+(?:National|Citizen)(?:s|ship)?\b", re.I)
 
@@ -102,7 +107,8 @@ NATIONALITY_RESTRICTION = re.compile(
 def posting_warnings(job: dict) -> list[str]:
     warnings = []
     location = job.get("location") or ""
-    if NON_US_LOCATIONS.search(location):
+    folded = "".join(c for c in unicodedata.normalize("NFKD", location) if not unicodedata.combining(c))  # São -> Sao
+    if NON_US_LOCATIONS.search(folded):
         warnings.append(f"Listed location: {location}. Confirm location and work authorization before applying.")
     if NATIONALITY_RESTRICTION.search(job["title"]):
         warnings.append("The title states a nationality or citizenship restriction; confirm eligibility in the original posting.")
@@ -133,12 +139,40 @@ def related(jd: dict) -> dict | None:
         return None
 
 
+PLAN_SIZE = 5
+
+
+def plan(report: dict, reach: list[str], by_id: dict) -> dict:
+    """The recommender's cross-job lists, limited to `reach`: jobs within reach that the cards also trust.
+
+    One entry per job (required wins over preferred), jobs in rank order, most-required items first.
+    Reports without these lists give an empty plan."""
+    def items(section: str) -> list[dict]:
+        found = []
+        for item in report.get(section, []):
+            priority = {}
+            for where in item["jobs"]:
+                if priority.get(where["job_id"]) != "required":
+                    priority[where["job_id"]] = where["priority"]
+            jobs = [{"job_id": job_id, "company": by_id[job_id]["company"], "title": by_id[job_id]["title"],
+                     "priority": priority[job_id]} for job_id in reach if job_id in priority]
+            if jobs:
+                found.append({"label": item.get("skill") or item["name"],
+                              **({"kind": item["kind"]} if "kind" in item else {}),
+                              "required_in": sum(job["priority"] == "required" for job in jobs), "jobs": jobs})
+        return sorted(found, key=lambda entry: (-entry["required_in"], -len(entry["jobs"]), entry["label"]))
+
+    show, build = items("show_on_resume"), items("to_build")
+    return {"within_reach": len(reach), "show_on_resume": show[:PLAN_SIZE], "to_build": build[:PLAN_SIZE],
+            "more_show_on_resume": max(0, len(show) - PLAN_SIZE), "more_to_build": max(0, len(build) - PLAN_SIZE)}
+
+
 def view(report: dict, catalog: Catalog | None = None) -> dict:
     """Join internal report IDs with job metadata and guard uncertain recommendations."""
     jobs, jds = catalog_rows(catalog)
     by_id = {job["job_id"]: job for job in jobs}
     bases = level_bases(catalog)
-    cards = []
+    cards, trusted = [], set()
     for advice in report["jobs"]:
         job = by_id[advice["job_id"]]
         jd = jds[advice["job_id"]]
@@ -148,6 +182,8 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
         restricted = bool(NATIONALITY_RESTRICTION.search(job["title"]))
         if not assessable:
             warnings.append("No assessable required requirements were extracted; coverage and readiness cannot be assessed.")
+        elif not restricted:
+            trusted.add(job["job_id"])
         cards.append({"job_id": job["job_id"], "rank": advice["rank"],
                       "snapshot_id": job["snapshot_id"],
                       "company": job["company"], "title": job["title"],
@@ -162,9 +198,10 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "quality_warning": " ".join(warnings) or None})
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
     cards = cards[:8]
+    reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
-            "showing": len(cards), "phase": "complete", "jobs": cards}
+            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id)}
 
 
 def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:

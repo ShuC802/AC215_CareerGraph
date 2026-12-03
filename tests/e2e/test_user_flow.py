@@ -63,6 +63,8 @@ def test_sample_resume_gets_recommendation_cards(home: Page):
     expect(cards.first).to_be_visible(timeout=MATCH_TIMEOUT_MS)
     expect(home.locator(".result-count")).to_have_text(re.compile(r"\d+ jobs checked · Showing \d+"),
                                                         timeout=MATCH_TIMEOUT_MS)
+    # The plan across jobs (or its empty state) appears once matching is complete.
+    expect(home.get_by_role("region", name="Your plan across jobs")).to_contain_text("within reach", timeout=MATCH_TIMEOUT_MS)
     assert 1 <= cards.count() <= 8
     first = cards.first
     expect(first.locator(".badge")).to_have_text(re.compile("Apply|Reframe|Build|Needs review"))
