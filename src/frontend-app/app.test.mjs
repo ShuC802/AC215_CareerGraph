@@ -1,0 +1,193 @@
+// Unit tests for the components in app.js, with Node's built-in test runner (no dependencies).
+// Run: node --test app.test.mjs
+//
+// app.js is a browser script without exports, so it is loaded into a vm context that stands in for
+// the page: the real vendored React, plus stubs for the few browser globals app.js touches.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+const state = [];   // every value a component passes to a useState setter
+const browser = { location: { port: '' }, document: { getElementById: () => null },
+  ReactDOM: { createRoot: () => ({ render() {} }) } };
+browser.window = browser.self = browser;   // in a browser the global object is also `window` and `self`
+const context = vm.createContext(browser);
+vm.runInContext(read('vendor/react.production.min.js'), context);
+// ponytail: hooks need React's renderer, so useState is a plain stand-in and each component is called
+// as a function. This checks what a component shows for given props. The polling in App is covered
+// only by the browser tests (tests/e2e); use a DOM test library if component state needs unit tests.
+context.React.useState = initial => [initial, value => state.push(value)];
+vm.runInContext(read('app.js'), context);
+const { JobCard, MatchesPage, PlanPanel, PreferencesStep, ResumeStep } = context;
+
+/** Every HTML element under a node, with function components called. */
+function elements(node, found = []) {
+  if (Array.isArray(node)) node.forEach(child => elements(child, found));
+  else if (node && typeof node === 'object') {
+    if (typeof node.type === 'function') elements(node.type(node.props), found);
+    else {
+      if (typeof node.type === 'string') found.push(node);
+      elements(node.props.children, found);
+    }
+  }
+  return found;
+}
+
+/** The text a node shows. */
+function text(node) {
+  if (node == null || typeof node === 'boolean') return '';
+  if (Array.isArray(node)) return node.map(text).join('');
+  if (typeof node !== 'object') return String(node);
+  return typeof node.type === 'function' ? text(node.type(node.props)) : text(node.props.children);
+}
+
+const find = (node, wanted) => elements(node).find(wanted);
+const button = (node, label) => find(node, el => el.type === 'button' && text(el) === label);
+
+const job = { job_id: 'j1', title: 'Data Scientist', company: 'Acme', location: 'Boston, MA',
+  url: 'https://example.com/j1', action: 'reframe', eligibility: 'not_met', required_coverage: 0.625,
+  notes: [], more_notes: 0, related_skills: null };
+const where = (company, priority = 'required') => ({ job_id: company, company, title: 'Data Scientist', priority });
+const plan = { within_reach: 3, show_on_resume: [], more_show_on_resume: 0, more_to_build: 4,
+  to_build: [{ label: 'spark', kind: 'skill', required_in: 2, jobs: [where('Acme'), where('Beta')] },
+    { label: 'dbt', kind: 'skill', required_in: 0, jobs: [where('Acme', 'preferred'), where('Gamma', 'preferred')] }] };
+const matches = props => MatchesPage({ onBack() {}, onFresh() {}, reused: false, run: null, result: null,
+  error: '', offline: false, ...props });
+const resumeStep = props => ResumeStep({ resume: null, onChange() {}, onNext() {}, offline: false, ...props });
+
+test('job card shows the action, eligibility, coverage and posting link', () => {
+  const card = JobCard({ job });
+  assert.equal(text(find(card, el => el.props.className === 'badge badge-reframe')), 'Reframe');
+  assert.match(text(card), /Acme · Boston, MA/);
+  assert.match(text(card), /Eligibility: not met · Required coverage: 63%/);
+  assert.equal(find(card, el => el.type === 'a').props.href, 'https://example.com/j1');
+});
+
+test('job card says when coverage cannot be assessed, and marks unchecked candidates', () => {
+  assert.match(text(JobCard({ job: { ...job, required_coverage: null } })), /Required coverage: Unable to assess/);
+  const candidate = JobCard({ job: { ...job, action: 'preliminary' } });
+  assert.equal(text(find(candidate, el => el.props.className === 'badge badge-preliminary')), 'Candidate');
+  assert.match(text(candidate), /still being checked/);
+  assert.doesNotMatch(text(candidate), /Required coverage/);
+});
+
+test('job card labels notes by type and shows warnings and related skills only when present', () => {
+  const notes = ['build', 'reframe', 'review', 'build'].map((type, i) => ({ type, text: `note ${i}` }));
+  const full = text(JobCard({ job: { ...job, notes, more_notes: 2, level_basis: 'unspecified',
+    quality_warning: 'Listed location: Paris.',
+    related_skills: { listed: ['python', 'sql'], often_also: [{ skill: 'spark', probability: 0.424 }] } } }));
+  assert.match(full, /Missing: note 0.*Show more: note 1.*Check: note 2/);
+  assert.match(full, /See more details.*note 3.*2 additional notes are omitted/);
+  assert.match(full, /Listed location: Paris\./);
+  assert.match(full, /Experience level not confirmed/);
+  assert.match(full, /Postings that list python, sql often also list: spark 42%/);
+  for (const absent of [/Why this recommendation/, /Related skills/, /Experience level not confirmed/]) {
+    assert.doesNotMatch(text(JobCard({ job })), absent);
+  }
+});
+
+test('plan panel counts each item over the jobs within reach', () => {
+  const panel = text(PlanPanel({ plan, offline: false }));
+  assert.match(panel, /Based on your 3 jobs within reach\./);
+  assert.match(panel, /spark · required in 2 of 3 jobs within reach/);
+  assert.match(panel, /Acme – Data Scientist · Beta – Data Scientist/);
+  assert.match(panel, /dbt · nice to have in 2 of 3 jobs within reach/);
+  assert.match(panel, /Acme – Data Scientist \(nice to have\)/);
+  assert.match(panel, /Nothing to add for the jobs within reach\./);   // the empty "show" list
+  assert.match(panel, /4 more not shown\./);
+  assert.match(text(PlanPanel({ plan: { ...plan, within_reach: 1 }, offline: false })),
+    /Based on your 1 job within reach\./);
+});
+
+test('plan panel explains an empty plan, and why in offline mode', () => {
+  const empty = { ...plan, within_reach: 0, to_build: [] };
+  const online = text(PlanPanel({ plan: empty, offline: false }));
+  assert.match(online, /No job is within reach yet/);
+  assert.doesNotMatch(online, /offline run/);
+  assert.doesNotMatch(online, /Learn or get experience/);
+  assert.match(text(PlanPanel({ plan: empty, offline: true })), /This is an offline run/);
+});
+
+test('matches page names the running stage until a result arrives, or shows the error', () => {
+  assert.match(text(matches({ run: { stage: 'matching' } })), /Checking job requirements/);
+  assert.match(text(matches({})), /Starting your match/);
+  const failed = matches({ error: 'Matching could not be completed.' });
+  assert.equal(text(find(failed, el => el.props.role === 'alert')), 'Matching could not be completed.');
+  assert.equal(find(failed, el => el.props.role === 'status'), undefined);
+});
+
+test('matches page shows the plan only for a complete result that has jobs', () => {
+  const result = { phase: 'complete', total_matched: 5, candidate_count: 9, showing: 1, jobs: [job], plan };
+  const done = text(matches({ result }));
+  assert.match(done, /5 jobs checked · Showing 1/);
+  assert.match(done, /Your plan across jobs/);
+  const partial = text(matches({ result: { ...result, phase: 'partial' } }));
+  assert.match(partial, /5 of 9 jobs checked · Showing 1\. Recommendations may change/);
+  assert.doesNotMatch(partial, /Your plan across jobs/);
+  const early = text(matches({ result: { ...result, phase: 'preliminary', jobs: [{ ...job, action: 'preliminary' }] } }));
+  assert.match(early, /9 candidates found · Showing 1/);
+  assert.doesNotMatch(early, /Your plan across jobs/);
+  const none = text(matches({ result: { ...result, jobs: [], showing: 0 } }));
+  assert.match(none, /No jobs match these role and experience selections\./);
+  assert.doesNotMatch(none, /Your plan across jobs/);
+  assert.doesNotMatch(text(matches({ result: { ...result, plan: null } })), /Your plan across jobs/);   // older saved results
+});
+
+test('a saved result offers a fresh run', () => {
+  let fresh = 0;
+  const result = { phase: 'complete', total_matched: 1, showing: 1, jobs: [job], plan: null };
+  const saved = matches({ result, reused: true, onFresh: () => { fresh += 1; } });
+  assert.match(text(saved), /Showing a saved result/);
+  button(saved, 'Run fresh matching').props.onClick();
+  assert.equal(fresh, 1);
+  assert.doesNotMatch(text(matches({ result })), /Showing a saved result/);
+});
+
+test('view matches needs at least one role and one level', () => {
+  const view = preferences => button(
+    PreferencesStep({ preferences, onChange() {}, onBack() {}, onMatch() {} }), 'View matches');
+  assert.equal(view({ roles: [], levels: [] }).props.disabled, true);
+  assert.equal(view({ roles: ['DS'], levels: [] }).props.disabled, true);
+  assert.equal(view({ roles: [], levels: ['new_grad'] }).props.disabled, true);
+  assert.equal(view({ roles: ['DS'], levels: ['new_grad'] }).props.disabled, false);
+});
+
+test('a role checkbox adds the role, and removes it when clicked again', () => {
+  const changes = [];
+  const boxes = preferences => elements(PreferencesStep({ preferences, onChange: value => changes.push(value),
+    onBack() {}, onMatch() {} })).filter(el => el.type === 'input');
+  boxes({ roles: [], levels: [] })[1].props.onChange();       // the second role is Data Scientist
+  boxes({ roles: ['DS'], levels: [] })[1].props.onChange();
+  // Compared as JSON: the values come from the vm context, so they are not deep-equal to arrays made here.
+  assert.equal(JSON.stringify(changes), JSON.stringify([{ roles: ['DS'], levels: [] }, { roles: [], levels: [] }]));
+});
+
+test('resume step accepts PDF and DOCX up to 10 MB and refuses other files', () => {
+  const chosen = [];
+  const input = find(resumeStep({ onChange: file => chosen.push(file.name) }), el => el.type === 'input');
+  const pick = (name, size) => {
+    const target = { files: [{ name, size }], value: name };
+    input.props.onChange({ target });
+    return target.value;   // the component clears the input when it refuses a file
+  };
+  assert.equal(pick('cv.PDF', 10 * 1024 * 1024), 'cv.PDF');   // exactly 10 MB is allowed
+  assert.equal(pick('cv.docx', 1), 'cv.docx');
+  for (const [name, size] of [['cv.txt', 100], ['cv.pdf', 0], ['cv.pdf', 10 * 1024 * 1024 + 1]]) {
+    assert.equal(pick(name, size), '');
+    assert.equal(state.at(-1), 'Choose a PDF or DOCX file, up to 10 MB.');
+  }
+  assert.deepEqual(chosen, ['cv.PDF', 'cv.docx']);
+});
+
+test('offline mode disables the upload, and continue waits for a resume', () => {
+  const upload = props => find(resumeStep(props), el => el.type === 'input');
+  assert.equal(upload({ offline: true }).props.disabled, true);
+  assert.equal(upload({}).props.disabled, false);
+  assert.equal(button(resumeStep({}), 'Continue').props.disabled, true);
+  assert.equal(button(resumeStep({ resume: { name: 'cv.pdf' } }), 'Continue').props.disabled, false);
+  let picked = null;
+  button(resumeStep({ onChange: value => { picked = value; } }), 'Use a sample resume').props.onClick();
+  assert.equal(picked.sample, true);
+});

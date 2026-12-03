@@ -7,6 +7,7 @@ in GitHub Actions.
 | Level | What it proves | Tool | Where |
 |---|---|---|---|
 | Unit | One function or module behaves correctly on its own | pytest | `*/tests/test_*.py` next to each component, `shared/tests/` |
+| Unit (frontend) | One React component shows the right thing for given props | Node.js test runner (`node --test`), no extra packages | `src/frontend-app/app.test.mjs` |
 | Integration | Components work together through their real interfaces (API → retrieval → matcher subprocess → recommender subprocess → saved run files) | pytest + FastAPI `TestClient` | `src/api-service/tests/test_offline_flow.py`, `test_app.py`, `test_rag_handoff.py` |
 | System (end to end) | A user can finish the main task in a real browser against the real containers | Playwright (Chromium) | `tests/e2e/test_user_flow.py` |
 
@@ -42,11 +43,12 @@ recommendation quality, which still needs the online model.
 | Resume reading and extraction | `src/resume-extractor/tests/test_document_reader.py` (PDF/DOCX, invalid files, page limit), `test_extract.py` (line references, retry rules) |
 | JD parsing | `src/jd-parser/tests/` (clause routing, classifier-first selection, narrow rescue, heading/OR context, grounded classified parser and output validation) |
 | Retrieval | `src/api-service/tests/test_offline_retrieval.py` (role filter, ranking, empty pool, empty resume), `test_rag_handoff.py` (pgvector, runs when a database is available) |
-| Matching and recommendations | `src/matcher/tests/` (146 cases incl. profile fixtures), `src/recommender/tests/` |
+| Matching and recommendations | `src/matcher/tests/` (147 cases incl. profile fixtures), `src/recommender/tests/` |
 | Shared infrastructure | `shared/tests/test_job_store.py` (snapshot import, hash checks, saved parses), `test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
 | API | `src/api-service/tests/test_app.py` (endpoints, validation, progressive results; the plan across jobs counts only trusted jobs within reach; the non-US location warning is checked against every location in the baseline jobs), `test_offline_flow.py` (full sample run end to end, saved-run reuse, upload refusal, mode switch), `test_skill_predictions.py` (related-skills routes and the card line) |
 | Boilerplate filter | `src/api-service/tests/test_boilerplate.py`: 16 real boilerplate quotes are removed, 8 real requirements that share words with them are kept; `test_offline_flow.py` checks no boilerplate reaches the matcher |
 | Job catalog releases | `src/api-service/tests/test_release_flow.py`: the app reads jobs from a published release (`CAREERGRAPH_DATA_STORE`), pins it per request, rejects tampered files; related skills are fitted on the release, and a release too small to fit gives no related skills and the fit is tried only once; see `src/api-service/RELEASE_CONTRACT.md` |
+| Frontend components | `src/frontend-app/app.test.mjs` (12 tests): job card (action, coverage, notes, related skills), plan panel (counts, empty state, offline sentence), matches page (stage name, error, when the plan is shown, saved result), preferences (role and level required), resume step (PDF/DOCX up to 10 MB, upload disabled offline). The polling in `App` is covered only by the browser tests |
 | Browser | `tests/e2e/test_user_flow.py`: continue is blocked until a resume is chosen; offline banner shown; role and level are required; the sample resume produces job cards with a valid action badge and job link; the plan across jobs (or its empty state) appears when matching is complete; going back keeps preferences |
 | Pipelines | `src/job-pipeline/tests/` (including Workday source retrieval and lifecycle/quality-gate regression), `cloud/line_classifier_train/test_steps.py`, `src/skill-factor/tests/`, plus compiling both Vertex AI pipeline definitions |
 | Classifier serving | `cloud/line_classifier_serve/test_server.py` (real local HTTP server with a fake model; request validation and prediction response; no model weights or cloud calls) |
@@ -133,7 +135,13 @@ uv sync --locked --project src/skill-factor --group dev --python 3.12
 uv run --no-sync --project src/skill-factor python -m pytest -q src/skill-factor/tests
 ```
 
-**3. Browser system tests**
+**3. Frontend unit tests** (needs Node.js; no `npm ci`; checked with Node.js 20, 22, 24 and 25)
+
+```sh
+cd src/frontend-app; node --test app.test.mjs; cd ../..
+```
+
+**4. Browser system tests**
 
 Start the app in offline mode (Docker Desktop running), then run Playwright:
 
@@ -160,8 +168,8 @@ to any branch, on every pull request, and manually. It has three parallel jobs:
 2. **Unit + integration tests**: starts pgvector, installs locked dependencies,
    runs every suite (one failing suite does not hide the others), writes the
    coverage table to the run summary, uploads `coverage.xml` and `htmlcov/` as
-   the `coverage-report` artifact, and fails below 50%. It also compiles both
-   Vertex AI pipeline definitions.
+   the `coverage-report` artifact, and fails below 50%. It also runs the
+   frontend unit tests and compiles both Vertex AI pipeline definitions.
 3. **Docker build + browser system test**: builds all images, starts the app
    with `CAREERGRAPH_OFFLINE=1`, checks the frontend and `/api/health`, runs the
    Playwright tests against `http://127.0.0.1:8080`, and uploads screenshots if

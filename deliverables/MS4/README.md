@@ -18,7 +18,7 @@ Setup and usage: [repository README](../../README.md).
 | Containerization | [compose.yaml](../../compose.yaml): `frontend` (nginx + React) and `api` (FastAPI) containers |
 | Local URLs | App http://localhost:8080 · API http://localhost:8000/health · API docs http://localhost:8000/docs |
 | **3. Continuous integration** | [.github/workflows/ci.yml](../../.github/workflows/ci.yml): lint (ruff, ESLint), tests with coverage, Docker build + browser tests on every push and pull request |
-| **4. Automated tests** | Unit, integration and system tests; coverage **74%** (gate: 50%). See [TESTING.md](../../TESTING.md) |
+| **4. Automated tests** | Unit (API, backend and frontend), integration and system tests; coverage **74%** (gate: 50%, API and backend code). See [TESTING.md](../../TESTING.md) |
 | **5. Test documentation** | [TESTING.md](../../TESTING.md): tools, strategy, what each test covers, how to run locally |
 
 ## Where each earlier-milestone part runs

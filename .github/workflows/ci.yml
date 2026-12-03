@@ -84,6 +84,11 @@ jobs:
           done
           exit "$test_status"
 
+      - name: Frontend unit tests (Node test runner, no dependencies)
+        if: always()
+        working-directory: src/frontend-app
+        run: node --version && node --test app.test.mjs
+
       - name: Coverage report (fails below 50%)
         if: always()
         shell: bash

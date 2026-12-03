@@ -15,6 +15,7 @@ The sample control asks the API to use its saved synthetic resume. A real file i
 - app.js: ResumeStep, Choices, PreferencesStep, MatchesPage, and App.
 - styles.css: minimal responsive styling.
 - server.mjs: local static file server.
+- app.test.mjs: unit tests for the components. Run `node --test app.test.mjs` (needs Node.js, no install).
 - vendor/: React, ReactDOM, and their MIT license.
 
 `app.js` sends the file and independent preferences to `POST /runs`, polls `GET /runs/{id}`, and reads `GET /runs/{id}/result`. Page navigation still uses React state rather than a router. Returning to preferences keeps the selected values in memory.

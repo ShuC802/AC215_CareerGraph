@@ -123,7 +123,7 @@ and makes no model calls.
 | Optional RAG | PostgreSQL + **pgvector** (`compose.rag.yaml`) | Gives the matcher 1–2 relevant JD chunks as extra context |
 | Packaging | **Docker Compose**: `api` and `frontend` containers, named volume | `docker compose up` starts everything; credentials are mounted read-only only when needed (`compose.local.yaml`) |
 | Python tooling | **uv** with locked dependencies per component, Python 3.12 | Reproducible environments in CI and on every laptop |
-| Quality | GitHub Actions, pytest + pytest-cov, Playwright, ruff, ESLint | See [TESTING.md](../TESTING.md) |
+| Quality | GitHub Actions, pytest + pytest-cov, Node.js test runner, Playwright, ruff, ESLint | See [TESTING.md](../TESTING.md) |
 
 ### Design patterns
 
@@ -272,7 +272,8 @@ runs the same pipeline for the Cloud Run deployment planned for Milestone 5.
 
 Frontend, backend, and data-science code live in separate folders. Most
 components have their own `tests/` folder. Retrieval is tested in
-`src/api-service/tests` and the frontend by the browser tests in `tests/e2e`.
+`src/api-service/tests`. The frontend has unit tests in
+`src/frontend-app/app.test.mjs` and browser tests in `tests/e2e`.
 The line classifier's pipeline steps and HTTP server are tested in `cloud/`;
 `src/line-classifier` itself has no tests. A Python component that runs alone
 has its own `pyproject.toml` and lock file.
@@ -280,7 +281,7 @@ has its own `pyproject.toml` and lock file.
 ```text
 careergraph/
 ├── src/
-│   ├── frontend-app/        FRONTEND   React UI, nginx config, Dockerfile, ESLint config
+│   ├── frontend-app/        FRONTEND   React UI, unit tests, nginx config, Dockerfile, ESLint config
 │   ├── api-service/         BACKEND    FastAPI app, catalog loader, cloud worker, Dockerfile, tests
 │   ├── resume-extractor/    BACKEND    document reader + LLM resume extraction
 │   ├── retrieval/           BACKEND    shortlist (embeddings + BM25), optional pgvector chunk store
