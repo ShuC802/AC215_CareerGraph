@@ -2,9 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, integrated, rag, milestone2, milestone3, milestone4, "ms4-*"]
   push:
-    branches: [main, integrated, rag, milestone2, milestone3, milestone4, "ms4-*"]
   workflow_dispatch:
 
 permissions:
