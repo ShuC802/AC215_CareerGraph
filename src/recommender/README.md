@@ -1,4 +1,4 @@
-# Recommender (MS2, v0.5)
+# Recommender (MS2, v0.6)
 
 The matcher's results for one resume (one `match_result.json` per job), the `jd_requirements`, and the `resume_profile` become one **recommendation report** (`schemas/models.py::RecommendationReport`). The report has:
 
@@ -42,6 +42,7 @@ All code, no LLM. The action itself is decided once, by the matcher (`src/matche
   - Capabilities the LLM found no evidence for. Soft skills and degree requirements are excluded.
   - When a capability shares its JD line with named skills, its name says so, e.g. "Knowledge of SQL and data modeling fundamentals (besides SQL)", so a covered skill is not presented as missing.
 - **Which jobs count:** both lists use only the jobs **within reach**: not ruled out (eligibility is not `not_met`) and at least 50% required coverage. They are listed in `jobs_within_reach`. A Data Engineer posting that a DS student covers 30% of should not fill her "to build" list with ETL tools. Each entry lists its jobs and whether the item is required or preferred there, most required first. The printout says "required in 1 of 2 jobs within reach".
+- **Skills read from the JD text (v0.6):** the parser stores most JD lines as free text with no named skill (24 of 3,277 requirements in the 239 stored jobs have one), so the LLM judges them. When the LLM does not find such a line supported, the recommender searches its text for alias-table skills, with the matcher's whole-word search. A skill that is only in the skills section goes to `show_on_resume`. For a line with no evidence at all, a skill that is nowhere in the resume goes to `to_build`, and it replaces the sentence. Fields of work (machine learning, deep learning, NLP, LLM) are not counted as skills. Limit: a skill named only as an example ("e.g. Pandas") counts as asked for. Skill names are shown as the resume spells them, else as the first posting does ("SQL", not the alias table's "sql").
 - **Merging:** capabilities merge across jobs only when the JD text is identical (e.g. Stripe's "Proficiency with AI tools…" in two postings). An OR group ("Spark or Hadoop") is merged into a single skill it contains ("spark").
 
 ## Checks (`validate_report`, run on every report)

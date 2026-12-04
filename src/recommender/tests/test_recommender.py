@@ -159,13 +159,35 @@ def test_show_on_resume_vs_to_build():
     # Python is in 07's skills list but no bullet uses it -> a resume fix, not something to learn
     assert "python" in show and "python" not in build
     assert jobs_of(show["python"]) == {"old:4569", "old:9746", "src:1787486aa4792c7cab27"}
-    # Spark is nowhere -> to build; "Spark or Hadoop" (Stripe DS) is folded into "spark"
-    assert "spark or hadoop" not in build and build["spark"]["kind"] == "skill"
-    assert jobs_of(build["spark"]) == {"old:9746", "src:1787486aa4792c7cab27"}
+    # Spark is nowhere -> to build; "Spark or Hadoop" (Stripe DS) is folded into Spark.
+    # Names are spelled as the resume lists them ("python"), else as the posting does ("Spark").
+    assert not {"spark or hadoop", "Spark or Hadoop", "spark"} & set(build) and build["Spark"]["kind"] == "skill"
+    assert jobs_of(build["Spark"]) == {"old:9746", "src:1787486aa4792c7cab27"}
     # jobs 07 is not eligible for (Lyft, Pinterest) are not within reach and not counted
     assert not set(report["jobs_within_reach"]) & {"old:16873", "old:43303"}
     for item in report["show_on_resume"] + report["to_build"]:
         assert jobs_of(item) <= set(report["jobs_within_reach"])
+
+
+def test_skills_named_in_a_free_text_line_fill_the_lists():
+    # Mercor R1 has no skills_any_of: "... strong knowledge of SQL, Python, and modern data stack tools
+    # (Fivetran, dbt, Snowflake ...)". The LLM judges it. When it is not supported, the skills are read from its text.
+    name, where = "07_messy_format", {"job_id": "old:4569", "requirement_id": "R1", "priority": "required"}
+    report, problems = R.build_report(PROFILES[name], pairs_for(name, make_judge(["modern data stack"])))
+    assert problems == []
+    show = {g["skill"]: g for g in report["show_on_resume"]}
+    build = {g["name"]: g for g in report["to_build"]}
+    assert where in show["python"]["jobs"]                               # listed, but no bullet uses it -> show it
+    assert build["Fivetran"] == {"name": "Fivetran", "kind": "skill", "jobs": [where]}    # nowhere -> learn it
+    assert not {"sql", "dbt", "snowflake"} & {n.lower() for n in build}  # a bullet already uses these
+    assert not any(n.startswith("Proven experience") for n in build)     # the skill stands for the sentence
+    # the same line, found supported, adds nothing
+    base, _ = R.build_report(PROFILES[name], pairs_for(name, make_judge()))
+    assert where not in next(g for g in base["show_on_resume"] if g["skill"] == "python")["jobs"]
+    assert "Fivetran" not in {g["name"] for g in base["to_build"]}
+    # a field of work is not a skill to list: Mercor R9 names "machine learning" only
+    fields, _ = R.build_report(PROFILES[name], pairs_for(name, make_judge(["machine learning workflows"])))
+    assert "machine learning" not in {g["name"].lower() for g in fields["to_build"]}
 
 
 def test_jobs_out_of_reach_do_not_fill_the_lists():

@@ -214,8 +214,8 @@ def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
         {"job_id": "a", "company": "Co a", "title": "Data Scientist", "priority": "required"},
         {"job_id": "b", "company": "Co b", "title": "Data Analyst", "priority": "preferred"}]}]
     assert [(item["label"], item["kind"], item["required_in"], len(item["jobs"])) for item in result["to_build"]] == [
-        ("spark", "skill", 2, 2), ("Build dashboards", "capability", 1, 1), ("airflow", "skill", 1, 1),
-        ("dbt", "skill", 1, 1), ("aws", "skill", 0, 2)]
+        ("spark", "skill", 2, 2), ("airflow", "skill", 1, 1), ("dbt", "skill", 1, 1),      # equal counts: skills first
+        ("Build dashboards", "capability", 1, 1), ("aws", "skill", 0, 2)]
     assert [job["job_id"] for job in result["to_build"][0]["jobs"]] == ["a", "b"]        # rank order
     assert (result["more_show_on_resume"], result["more_to_build"]) == (0, 2)            # go, scala cut
 

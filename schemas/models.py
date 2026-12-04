@@ -244,13 +244,13 @@ class GapJob(Strict):
 
 class ResumeFix(Strict):
     """A skill the candidate lists but no bullet shows: fix the resume, nothing to learn."""
-    skill: str = Field(description="Canonical skill name(s) from the alias table; 'a or b' for an OR group")
+    skill: str = Field(description="Alias-table skill name(s), spelled as the resume or the posting does; 'a or b' for an OR group")
     jobs: list[GapJob]
 
 
 class BuildGap(Strict):
     """Something no resume line shows: learn it or get experience with it."""
-    name: str = Field(description="Canonical skill name, or a short label of the JD requirement")
+    name: str = Field(description="Alias-table skill name, spelled as the posting does, or a short label of the JD requirement")
     kind: Literal["skill", "capability"] = Field(
         description="skill: a named tool/language (alias table); capability: a kind of work judged by the LLM")
     jobs: list[GapJob]

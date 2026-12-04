@@ -161,7 +161,9 @@ def plan(report: dict, reach: list[str], by_id: dict) -> dict:
                 found.append({"label": item.get("skill") or item["name"],
                               **({"kind": item["kind"]} if "kind" in item else {}),
                               "required_in": sum(job["priority"] == "required" for job in jobs), "jobs": jobs})
-        return sorted(found, key=lambda entry: (-entry["required_in"], -len(entry["jobs"]), entry["label"]))
+        # Equally important items: a named skill before a JD sentence, because it is the more concrete advice.
+        return sorted(found, key=lambda entry: (-entry["required_in"], -len(entry["jobs"]),
+                                                entry.get("kind") == "capability", entry["label"]))
 
     show, build = items("show_on_resume"), items("to_build")
     return {"within_reach": len(reach), "show_on_resume": show[:PLAN_SIZE], "to_build": build[:PLAN_SIZE],
