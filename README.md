@@ -138,6 +138,7 @@ Which parts run in the two app containers and which run in Google Cloud:
 |---|---|
 | Design: UI flow, architecture, data flow, sequence, API, code layout | [docs/DESIGN.md](docs/DESIGN.md) |
 | Tests, coverage, CI, and how to run them | [TESTING.md](TESTING.md) |
+| Deployment to Kubernetes (GKE + Pulumi), scaling | [deploy/README.md](deploy/README.md) |
 | Job data the app reads (release format) | [RELEASE_CONTRACT.md](src/api-service/RELEASE_CONTRACT.md) |
 | Daily job pipeline | [cloud/README.md](cloud/README.md), [PARSING.md](src/job-pipeline/PARSING.md) |
 | Line classifier: training and serving (MS3) | [training](cloud/line_classifier_train/README.md), [serving](cloud/line_classifier_serve/README.md) |

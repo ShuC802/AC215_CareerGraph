@@ -105,3 +105,26 @@ def test_offline_mode_setting(monkeypatch, setting, project, expected):
     monkeypatch.setenv("GCP_PROJECT_ID", project)
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     assert api.offline_mode() is expected
+
+
+def test_shared_run_store_lets_any_replica_answer(client, monkeypatch, tmp_path):
+    """Kubernetes runs several API pods. The pod that did the work keeps files on its own disk,
+    but status and results are mirrored to the shared run store, so another pod (simulated here
+    by deleting the local run folder) still answers the poll and returns the result."""
+    import shutil
+    from careergraph_jobs.storage import ObjectStore
+
+    store = ObjectStore(str(tmp_path / "shared-store"))
+    monkeypatch.setattr(api, "RUN_STORE", store)
+    monkeypatch.delenv("CAREERGRAPH_TASKS_QUEUE", raising=False)
+    created = client.post("/runs", data={"sample_resume": "true", "role_families": ["DS"],
+                                         "levels": ["new_grad"]})
+    assert created.status_code == 202
+    run_id = created.json()["run_id"]
+    assert wait_for(client, run_id)["status"] == "complete"
+
+    shutil.rmtree(api.RUNS / run_id)   # "another pod": nothing on local disk
+    assert client.get(f"/runs/{run_id}").json()["status"] == "complete"
+    result = client.get(f"/runs/{run_id}/result").json()
+    assert result["phase"] == "complete" and result["jobs"]
+    assert store.exists(f"resume-runs/{run_id}/resume.txt")   # the input is stored too

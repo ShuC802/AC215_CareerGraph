@@ -37,7 +37,8 @@ OFFLINE_UPLOAD_MESSAGE = ("This app is running in offline demo mode (no Google C
 MAX_BYTES = 10 * 1024 * 1024
 ROLES = {"DA", "DS", "MLE", "DE"}
 LEVELS = {"intern", "campus", "new_grad"}
-POOL = ThreadPoolExecutor(max_workers=1)
+# Runs processed at the same time in one API process (each run calls the LLM; keep this small).
+POOL = ThreadPoolExecutor(max_workers=int(os.getenv("CAREERGRAPH_RUN_WORKERS", "1")))
 RUN_STORE_ROOT = os.getenv("CAREERGRAPH_RUN_STORE")
 RUN_STORE = ObjectStore(RUN_STORE_ROOT) if RUN_STORE_ROOT else None
 
@@ -357,6 +358,7 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
               candidate_count=len(chosen), matched_count=len(report["jobs"]))
     except Exception as exc:  # Keep the upload route responsive; details stay in local logs.
         (folder / "error.log").write_text(traceback.format_exc(), encoding="utf-8")
+        print(f"run {folder.name} failed:\n{traceback.format_exc()}", file=sys.stderr)  # kubectl logs
         state(folder, "failed", "failed", message=str(exc))
 
 
@@ -423,6 +425,18 @@ async def start(resume_file: UploadFile | None = File(None),
                              {"run_id": run_id, "input_name": input_name, "release_id": catalog.release_id})
         RUN_STORE.write_json(f"resume-runs/{run_id}/status.json",
                              {"run_id": run_id, "status": "queued", "stage": "queued", "updated_at": now()})
+        if not os.getenv("CAREERGRAPH_TASKS_QUEUE"):
+            # Kubernetes: several API pods share one run store. This pod does the work; every
+            # status and result file it writes is mirrored to the store (write_json), so a poll
+            # that lands on any other pod reads the same state.
+            folder = RUNS / run_id
+            folder.mkdir(parents=True)
+            (folder / input_name).write_bytes(content)
+            write_json(folder / "preferences.json", preferences)
+            write_json(folder / "release.json", {"release_id": catalog.release_id})
+            write_json(folder / "retrieval_mode.json", {"mode": retrieval_mode()})
+            POOL.submit(process, folder, input_name, preferences, catalog)
+            return {"run_id": run_id, "status": "queued", "release_id": catalog.release_id}
         try:
             from google.cloud import tasks_v2
             worker_url = os.environ["CAREERGRAPH_WORKER_URL"].rstrip("/")
