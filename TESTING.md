@@ -9,6 +9,7 @@ in GitHub Actions.
 | Unit | One function or module behaves correctly on its own | pytest | `*/tests/test_*.py` next to each component, `shared/tests/` |
 | Unit (frontend) | One React component shows the right thing for given props | Node.js test runner (`node --test`), no extra packages | `src/frontend-app/app.test.mjs` |
 | Integration | Components work together through their real interfaces (API → retrieval → matcher subprocess → recommender subprocess → saved run files) | pytest + FastAPI `TestClient` | `src/api-service/tests/test_offline_flow.py`, `test_app.py`, `test_rag_handoff.py` |
+| Integration (HTTP) | The running API container answers real HTTP requests correctly: health, catalog, input validation (422), unknown runs (404), and a full sample run to job cards | pytest + Python `urllib` (no app code imported) | `tests/integration/test_api_http.py` |
 | System (end to end) | A user can finish the main task in a real browser against the real containers | Playwright (Chromium) | `tests/e2e/test_user_flow.py` |
 
 Static checks run before the tests: **ruff** for Python (`ruff.toml`) and
@@ -76,12 +77,29 @@ Coverage is measured over the backend packages listed in `.coveragerc`
 (API service, retrieval, matcher, recommender, resume extractor, JD parser,
 `shared/`, `schemas/`). Test files and offline evaluation scripts are excluded.
 The suites run in separate processes and append to one report. CI fails if total
-coverage drops below **50%**.
+coverage drops below **70%**.
 
 The CI summary and uploaded `coverage-report` artifact contain the coverage for
-the current commit. The total must remain at least **50%** after including the
-classifier-first parser. Pipeline and serving suites also run, but are outside
-the backend coverage denominator configured in `.coveragerc`.
+the current commit (about 75% on the MS4 code). The total must remain at least
+**70%**. Pipeline and serving suites also run, but are outside the backend
+coverage denominator configured in `.coveragerc`.
+
+### Modules without automated tests (and why)
+
+These files are inside the coverage scope but have 0% or low coverage. They are
+counted in the total (not excluded), so the 70% is measured honestly.
+
+| File | Coverage | What it is | Why it has no automated test / how it is checked |
+|---|---|---|---|
+| `src/jd-parser/evaluate_jd_run.py`, `run_experiment.py` | 0% | Offline evaluation scripts that compare parser versions against hand labels | Research scripts run by hand; their output tables are in `src/job-pipeline/EVALUATION.md`. The parser code they call is tested |
+| `src/resume-extractor/run_batch.py` | 0% | Batch-extracts many resumes with the live model | Needs Vertex AI credentials and costs money; the single-resume path it loops over is tested in `test_extract.py` |
+| `src/recommender/report.py`, `run_fixtures.py` | 0% (as files) | Command-line wrappers around `recommender.py` | `report.py` is run as a subprocess by every API flow test (`test_offline_flow.py`), which coverage in a child process does not record; `recommender.py` itself is 97% |
+| `src/api-service/worker.py` | 0% | Cloud Tasks worker (serverless path, not used by Docker Compose) | Planned: replaced or tested with the Kubernetes run-state change in MS5 |
+| `schemas/validate.py` | 0% | Command-line schema checker for data files | Run by hand on new data; the Pydantic models it uses are 96% covered |
+| `shared/llm_client.py` | ~47% | Wrapper around the Vertex AI OpenAI-compatible endpoint | JSON parsing, cache and rate-limit backoff are tested with a fake client; real network calls need credentials |
+| `src/retrieval/chunk_store.py`, `retrieve.py` (vector part) | ~55–66% | pgvector storage and embedding search | Database tests run in CI (pgvector service) but are skipped locally without a database; the embedding call needs credentials |
+| `src/line-classifier/` training scripts, Colab notebook | not in scope | Model training and labeling tools | Run by hand or in Vertex AI; the training step and serving container have their own suites (`cloud/line_classifier_*`) |
+
 
 ## Run locally
 
@@ -109,7 +127,7 @@ rm -f .coverage .coverage.*
 for suite in shared/tests src/api-service/tests src/resume-extractor/tests src/jd-parser/tests src/matcher/tests src/recommender/tests; do
   uv run --no-sync --project src/api-service python -m pytest -q "$suite" --cov --cov-config=.coveragerc --cov-append --cov-report=
 done
-uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=50
+uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=70
 ```
 
 PowerShell:
@@ -119,7 +137,7 @@ Remove-Item .coverage, .coverage.* -ErrorAction SilentlyContinue
 foreach ($suite in "shared/tests","src/api-service/tests","src/resume-extractor/tests","src/jd-parser/tests","src/matcher/tests","src/recommender/tests") {
   uv run --no-sync --project src/api-service python -m pytest -q $suite --cov --cov-config=.coveragerc --cov-append --cov-report=
 }
-uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=50
+uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=70
 ```
 
 Add `coverage html --rcfile=.coveragerc` to get a browsable report in `htmlcov/`.
@@ -141,12 +159,15 @@ uv run --no-sync --project src/skill-factor python -m pytest -q src/skill-factor
 cd src/frontend-app; node --test app.test.mjs; cd ../..
 ```
 
-**4. Browser system tests**
+**4. HTTP integration and browser system tests**
 
-Start the app in offline mode (Docker Desktop running), then run Playwright:
+Start the app in offline mode (Docker Desktop running), then run the HTTP
+tests against the API port and Playwright against the frontend:
 
 ```sh
 docker compose up -d --build --wait
+uv sync --locked --project tests/integration
+uv run --no-sync --project tests/integration python -m pytest -v tests/integration
 uv sync --locked --project tests/e2e
 uv run --no-sync --project tests/e2e playwright install chromium
 uv run --no-sync --project tests/e2e python -m pytest -q tests/e2e
@@ -159,24 +180,49 @@ If your `.env` sets `GCP_PROJECT_ID`, Compose starts in online mode; set
 of Docker, set `CAREERGRAPH_URL=http://127.0.0.1:5173`. A failing test saves a
 screenshot to `e2e-artifacts/`.
 
-## Continuous integration
+## Continuous integration and deployment (CI/CD)
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push
-to any branch, on every pull request, and manually. It has three parallel jobs:
+Two workflows in `.github/workflows/`:
+
+| Workflow | When | What |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | every pull request, every push to a branch other than `main`, manually | checks only; no credentials, no model calls, nothing published |
+| [`cd.yml`](.github/workflows/cd.yml) | every push (merge) to `main`, manually | runs `ci.yml` on the merged code, then builds, pushes and deploys |
+
+**`ci.yml`** has three parallel jobs:
 
 1. **Lint**: ruff, then `npm ci` and ESLint.
-2. **Unit + integration tests**: starts pgvector, installs locked dependencies,
-   runs every suite (one failing suite does not hide the others), writes the
-   coverage table to the run summary, uploads `coverage.xml` and `htmlcov/` as
-   the `coverage-report` artifact, and fails below 50%. It also runs the
-   frontend unit tests and compiles both Vertex AI pipeline definitions.
-3. **Docker build + browser system test**: builds all images, starts the app
-   with `CAREERGRAPH_OFFLINE=1`, checks the frontend and `/api/health`, runs the
-   Playwright tests against `http://127.0.0.1:8080`, and uploads screenshots if
-   a browser test fails.
+2. **Unit tests per container**: starts pgvector, installs locked dependencies,
+   and runs one step per container image (api, resume-extractor, jd-parser,
+   matcher, recommender, frontend, job-pipeline, line-classifier-train,
+   line-classifier-serve) plus the skill-factor model, so a red step names the
+   service that broke. Every step runs even if an earlier one fails. It then
+   writes the coverage table to the run summary, uploads `coverage.xml` and
+   `htmlcov/` as the `coverage-report` artifact, **fails below 70%**, and
+   compiles the Vertex AI pipeline definitions.
+3. **Docker build + API integration + browser tests**: builds all images,
+   starts the app with `CAREERGRAPH_OFFLINE=1`, runs the HTTP integration tests
+   (`tests/integration/`) against the exposed API at `http://127.0.0.1:8000` and
+   through the frontend proxy, then the Playwright tests against
+   `http://127.0.0.1:8080`; uploads screenshots if a browser test fails.
 
-CI uses no GitHub secrets or GCP credentials, does not call models, and does not
-deploy. Live model quality is checked manually with credentials.
+**`cd.yml`** (merge to `main`):
+
+1. `ci` — the whole `ci.yml` above, on the merged commit. Nothing is built if it fails.
+2. `build-push` — builds the `api` and `frontend` images, tags them with the
+   commit SHA (so every deployed version maps to one commit), logs in to Google
+   Cloud with GitHub OIDC (no stored key) and pushes to Artifact Registry.
+3. `deploy` — gets GKE credentials, `kubectl set image` on the `api` and
+   `frontend` Deployments, waits for `rollout status` (undoes the rollout if the
+   new pods do not become ready), then runs the integration tests against the
+   public URL in read-only mode (`CAREERGRAPH_SMOKE=1`: no run is started, so no
+   model cost). Skipped until the repository variable `GKE_CLUSTER` is set.
+
+Deploys run one at a time and are never cancelled halfway. One-time Google Cloud
+setup (Artifact Registry repository, deployer service account, GitHub OIDC
+trust limited to `main` of this repository): `bash scripts/setup_cicd_gcp.sh
+<PROJECT_ID>`, then add the repository variables it prints. `main` is protected:
+changes arrive by pull request, and the `ci.yml` checks must pass before merging.
 
 The separate `.github/workflows/preprocess.yml` publishes preprocessing images
 and pipeline specs on `ms4-jasper`. Its tests retain the Workday and lifecycle

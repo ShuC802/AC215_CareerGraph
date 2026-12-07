@@ -152,6 +152,7 @@ uv sync --locked --project src/api-service --group dev
 uv run --no-sync --project src/api-service python -m pytest -q src/api-service/tests
 ```
 
-Every push runs lint, all test suites with a 50% coverage minimum, and browser
-tests against the Docker containers in GitHub Actions. Full commands for every
-suite, coverage, and browser tests: [TESTING.md](TESTING.md).
+Every pull request runs lint, unit tests for every container with a 70% coverage
+minimum, HTTP integration tests against the running API, and browser tests in
+GitHub Actions. Every merge to `main` runs the same checks, then builds the
+images and deploys them. Commands and details: [TESTING.md](TESTING.md).

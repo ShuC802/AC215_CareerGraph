@@ -1,9 +1,13 @@
 name: CI
 
+# Every pull request and every branch push runs CI. Pushes to main run the same
+# checks through cd.yml (workflow_call), which then builds, pushes and deploys.
 on:
   pull_request:
   push:
+    branches-ignore: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -35,7 +39,7 @@ jobs:
           npm run lint
 
   tests:
-    name: Unit + integration tests (coverage gate 50%)
+    name: Unit tests per container (coverage gate 70%)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -66,37 +70,61 @@ jobs:
           uv sync --locked --project src/api-service --group dev
           uv sync --locked --project src/job-pipeline --extra test --extra compile
           uv sync --locked --project src/skill-factor --group dev
-      - name: Run every offline suite
-        shell: bash
+      # One step per container image (each has a Dockerfile), so a failure points at one service.
+      # Separate processes avoid collisions between component module names. The backend suites
+      # share one environment and append their coverage into one report (.coveragerc).
+      - name: "Container api: shared code + API service"
+        if: always()
         run: |
-          test_status=0
-          # Separate processes avoid collisions between component module names.
-          # job-pipeline runs in its own environment: its launcher test imports the Vertex AI library.
-          uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests || test_status=1
-          uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py || test_status=1
-          uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_serve/test_server.py || test_status=1
-          uv run --no-sync --project src/skill-factor python -m pytest -q "src/skill-factor/tests" || test_status=1
-          # These suites share one environment, so their coverage is appended into one report.
           rm -f .coverage .coverage.*
-          for suite in shared/tests src/api-service/tests src/resume-extractor/tests src/jd-parser/tests src/matcher/tests src/recommender/tests; do
-            uv run --no-sync --project src/api-service python -m pytest -q "$suite" \
-              --cov --cov-config=.coveragerc --cov-append --cov-report= || test_status=1
-          done
-          exit "$test_status"
-
-      - name: Frontend unit tests (Node test runner, no dependencies)
+          uv run --no-sync --project src/api-service python -m pytest -q shared/tests src/api-service/tests \
+            --cov --cov-config=.coveragerc --cov-append --cov-report=
+      - name: "Container resume-extractor"
+        if: always()
+        run: >-
+          uv run --no-sync --project src/api-service python -m pytest -q src/resume-extractor/tests
+          --cov --cov-config=.coveragerc --cov-append --cov-report=
+      - name: "Container jd-parser"
+        if: always()
+        run: >-
+          uv run --no-sync --project src/api-service python -m pytest -q src/jd-parser/tests
+          --cov --cov-config=.coveragerc --cov-append --cov-report=
+      - name: "Container matcher"
+        if: always()
+        run: >-
+          uv run --no-sync --project src/api-service python -m pytest -q src/matcher/tests
+          --cov --cov-config=.coveragerc --cov-append --cov-report=
+      - name: "Container recommender"
+        if: always()
+        run: >-
+          uv run --no-sync --project src/api-service python -m pytest -q src/recommender/tests
+          --cov --cov-config=.coveragerc --cov-append --cov-report=
+      - name: "Container frontend: component tests (Node test runner, no dependencies)"
         if: always()
         working-directory: src/frontend-app
         run: node --version && node --test app.test.mjs
+      # job-pipeline runs in its own environment: its launcher test imports the Vertex AI library.
+      - name: "Container job-pipeline"
+        if: always()
+        run: uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests
+      - name: "Container line-classifier-train"
+        if: always()
+        run: uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py
+      - name: "Container line-classifier-serve"
+        if: always()
+        run: uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_serve/test_server.py
+      - name: "Skill-factor model (runs inside the job pipeline)"
+        if: always()
+        run: uv run --no-sync --project src/skill-factor python -m pytest -q src/skill-factor/tests
 
-      - name: Coverage report (fails below 50%)
+      - name: Coverage report (fails below 70%)
         if: always()
         shell: bash
         run: |
           uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --format=markdown >> "$GITHUB_STEP_SUMMARY"
           uv run --no-sync --project src/api-service coverage xml --rcfile=.coveragerc -o coverage.xml
           uv run --no-sync --project src/api-service coverage html --rcfile=.coveragerc -d htmlcov
-          uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=50
+          uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=70
 
       - name: Upload coverage report
         if: always()
@@ -121,7 +149,7 @@ jobs:
           uv run --no-sync --project src/job-pipeline python cloud/line_classifier_pipeline.py --output /tmp/line_classifier_pipeline.yaml
 
   docker:
-    name: Docker build + browser system test
+    name: Docker build + API integration + browser tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -148,6 +176,13 @@ jobs:
           version: "0.11.7"
           python-version: "3.12"
           enable-cache: false
+      - name: Integration tests against the exposed API (real HTTP, real containers)
+        env:
+          CAREERGRAPH_API_URL: http://127.0.0.1:8000
+          CAREERGRAPH_WEB_URL: http://127.0.0.1:8080
+        run: |
+          uv sync --locked --project tests/integration
+          uv run --no-sync --project tests/integration python -m pytest -v tests/integration
       - name: Install the browser test runner
         run: |
           uv sync --locked --project tests/e2e

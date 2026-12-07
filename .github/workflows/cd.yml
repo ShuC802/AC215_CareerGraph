@@ -1,0 +1,157 @@
+name: CD
+
+# On every merge to main:
+#   1. run the full CI (ci.yml) on the merged code;
+#   2. build the api and frontend images, tag them with the commit SHA and push them
+#      to Artifact Registry (keyless login with GitHub OIDC, no JSON key in GitHub);
+#   3. roll the new images out on the GKE cluster, wait for the rollout, then run the
+#      read-only API checks against the public URL. A failed rollout is undone.
+# Step 3 is skipped until the repository variable GKE_CLUSTER is set (cluster not yet created).
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables; none are secret):
+#   GCP_PROJECT_ID   deploy project, e.g. ms3-run-513900
+#   GCP_REGION       e.g. us-central1
+#   GAR_REPOSITORY   Artifact Registry Docker repository, e.g. careergraph
+#   WIF_PROVIDER     projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   DEPLOY_SA        service account the workflow acts as, e.g. careergraph-deployer@<project>.iam.gserviceaccount.com
+#   GKE_CLUSTER      cluster name (leave unset until the cluster exists)
+#   GKE_LOCATION     cluster region or zone, e.g. us-central1
+#   K8S_NAMESPACE    e.g. careergraph
+#   PUBLIC_URL       public address of the app, e.g. http://<static-ip>
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time, never cancelled halfway; a newer merge waits and then deploys.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI on the merged code
+    uses: ./.github/workflows/ci.yml
+
+  build-push:
+    name: Build and push images (tag = commit SHA)
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # lets the job ask GitHub for an OIDC token to log in to Google Cloud
+    outputs:
+      registry: ${{ steps.names.outputs.registry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check deploy settings
+        id: names
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GAR_REPOSITORY: ${{ vars.GAR_REPOSITORY }}
+          WIF_PROVIDER: ${{ vars.WIF_PROVIDER }}
+          DEPLOY_SA: ${{ vars.DEPLOY_SA }}
+        run: |
+          missing=""
+          for name in GCP_PROJECT_ID GCP_REGION GAR_REPOSITORY WIF_PROVIDER DEPLOY_SA; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Set these repository variables before deploying:$missing"
+            exit 1
+          fi
+          echo "registry=$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/$GAR_REPOSITORY" >> "$GITHUB_OUTPUT"
+      - name: Build images
+        env:
+          REGISTRY: ${{ steps.names.outputs.registry }}
+        run: |
+          docker build -f src/api-service/Dockerfile -t "$REGISTRY/api:$GITHUB_SHA" .
+          docker build -f src/frontend-app/Dockerfile -t "$REGISTRY/frontend:$GITHUB_SHA" .
+      - name: Log in to Google Cloud with GitHub OIDC
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+          token_format: access_token
+      - name: Push images to Artifact Registry
+        env:
+          REGISTRY: ${{ steps.names.outputs.registry }}
+          GCP_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          printf '%s' "$GCP_ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://${REGISTRY%%/*}"
+          docker push "$REGISTRY/api:$GITHUB_SHA"
+          docker push "$REGISTRY/frontend:$GITHUB_SHA"
+          {
+            echo "### Images pushed"
+            echo "- \`$REGISTRY/api:$GITHUB_SHA\`"
+            echo "- \`$REGISTRY/frontend:$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to GKE and smoke-test the public URL
+    needs: build-push
+    if: vars.GKE_CLUSTER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGISTRY: ${{ needs.build-push.outputs.registry }}
+      NAMESPACE: ${{ vars.K8S_NAMESPACE || 'careergraph' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+      - name: Roll out the new images
+        run: |
+          kubectl -n "$NAMESPACE" set image deployment/api api="$REGISTRY/api:$GITHUB_SHA"
+          kubectl -n "$NAMESPACE" set image deployment/frontend frontend="$REGISTRY/frontend:$GITHUB_SHA"
+          kubectl -n "$NAMESPACE" annotate deployment/api deployment/frontend --overwrite \
+            kubernetes.io/change-cause="CD $GITHUB_EVENT_NAME ${GITHUB_SHA::7}"
+      - name: Wait for the rollout (undo it if pods do not become ready)
+        run: |
+          for app in api frontend; do
+            if ! kubectl -n "$NAMESPACE" rollout status "deployment/$app" --timeout=300s; then
+              echo "::error::$app did not become ready; rolling back to the previous version"
+              kubectl -n "$NAMESPACE" rollout undo "deployment/$app"
+              kubectl -n "$NAMESPACE" describe "deployment/$app" | tail -30
+              exit 1
+            fi
+          done
+          kubectl -n "$NAMESPACE" get deployments,pods -o wide
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.7"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Smoke-test the public URL (read-only, starts no run)
+        env:
+          CAREERGRAPH_API_URL: ${{ vars.PUBLIC_URL }}/api
+          CAREERGRAPH_WEB_URL: ${{ vars.PUBLIC_URL }}
+          CAREERGRAPH_SMOKE: "1"
+        run: |
+          uv sync --locked --project tests/integration
+          uv run --no-sync --project tests/integration python -m pytest -v tests/integration
