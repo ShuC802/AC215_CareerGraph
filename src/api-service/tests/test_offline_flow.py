@@ -128,3 +128,27 @@ def test_shared_run_store_lets_any_replica_answer(client, monkeypatch, tmp_path)
     result = client.get(f"/runs/{run_id}/result").json()
     assert result["phase"] == "complete" and result["jobs"]
     assert store.exists(f"resume-runs/{run_id}/resume.txt")   # the input is stored too
+
+
+def test_a_failed_run_is_visible_from_any_replica(client, monkeypatch, tmp_path):
+    """If a stage crashes on the pod doing the work, the poll on another pod must say "failed"
+    (not hang at "running" forever), and the result route must not pretend there are cards."""
+    import shutil
+    from careergraph_jobs.storage import ObjectStore
+
+    store = ObjectStore(str(tmp_path / "shared-store"))
+    monkeypatch.setattr(api, "RUN_STORE", store)
+    monkeypatch.delenv("CAREERGRAPH_TASKS_QUEUE", raising=False)
+
+    def crash(folder, stage, args):
+        raise RuntimeError(f"{stage} exited with code 1; see {stage}.log")
+    monkeypatch.setattr(api, "command", crash)
+
+    run_id = client.post("/runs", data={"sample_resume": "true", "role_families": ["DS"],
+                                        "levels": ["new_grad"]}).json()["run_id"]
+    assert wait_for(client, run_id)["status"] == "failed"
+    shutil.rmtree(api.RUNS / run_id)
+    state = client.get(f"/runs/{run_id}").json()
+    assert state["status"] == "failed" and "matching exited" in state["message"]
+    result = client.get(f"/runs/{run_id}/result")
+    assert result.status_code == 200 and result.json()["phase"] != "complete"   # shortlist only, no verdicts

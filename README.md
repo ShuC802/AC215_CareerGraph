@@ -4,18 +4,31 @@ Upload a resume, choose job roles and levels, and get up to eight job cards:
 **Apply**, **Reframe**, **Build**, or **Needs review**. Each card shows the job's
 requirements and the resume lines that meet them.
 
-Harvard AC215 · Milestone 4 · jobs are refreshed daily from real postings.
+Harvard AC215 · Milestone 5 · jobs are refreshed daily from real postings.
+
+**Try it: http://136.113.97.231** (running on Google Kubernetes Engine until Dec 15, 2026;
+use **Use a sample resume**: the site is plain HTTP, see [known issues](#known-issues)).
 
 ![CareerGraph results page](docs/images/ui-4-results.png)
 
 ---
+
+## Prerequisites
+
+| To do | You need |
+|---|---|
+| Use the app | A browser and the link above |
+| Run it on your laptop (section 1, offline demo) | [Docker Desktop](https://docs.docker.com/desktop/) |
+| Run it locally with live models (section 2) | Docker, the `gcloud` CLI, your own Google Cloud project with Vertex AI and `gpt-oss-120b` enabled |
+| Deploy it to Kubernetes (section 4) | Owner on a Google Cloud project with billing; the `gcloud` CLI, `kubectl`, Pulumi. [Cloud Shell](https://shell.cloud.google.com) has all of these except Pulumi, which installs with one command |
+| Run the tests | [uv](https://docs.astral.sh/uv/), Node.js 20+ |
 
 ## 1. Quick start (no setup)
 
 Needs only [Docker Desktop](https://docs.docker.com/desktop/), running.
 
 ```sh
-git clone --branch milestone4 https://github.com/ShuC802/AC215_CareerGraph.git
+git clone https://github.com/ShuC802/AC215_CareerGraph.git
 cd AC215_CareerGraph
 docker compose up -d --build
 ```
@@ -132,12 +145,47 @@ and early job cards appear while it runs.
 Which parts run in the two app containers and which run in Google Cloud:
 [where each part runs](deliverables/MS4/README.md#where-each-earlier-milestone-part-runs).
 
-## 4. Documentation
+## 4. Deployment (Kubernetes) and CI/CD
+
+The public site runs on a GKE Autopilot cluster created by Pulumi code in
+[`deploy/`](deploy/README.md): one static IP, a frontend Service open to the
+internet, an internal API Service, and API pods that share one Cloud Storage
+bucket for run status and results, so any pod can answer any request. Pods reach
+Vertex AI and the job data through Workload Identity; there is no key file.
+
+| What | How |
+|---|---|
+| First deployment | [deploy/README.md](deploy/README.md): a one-time setup script, then `pulumi up` |
+| Every later change | Merge a pull request into `main`. `.github/workflows/cd.yml` runs all tests, builds and pushes the images (tagged with the commit SHA), rolls them out, and tests the public URL. A failed rollout is undone |
+| Pull requests | `.github/workflows/ci.yml`: lint, unit tests for every container with a coverage gate, HTTP integration tests against the running API, browser tests. Details: [TESTING.md](TESTING.md) |
+| Scale by hand | `kubectl -n careergraph scale deployment/api --replicas=3` ([demo steps](deploy/README.md#manual-scaling-the-ms5-demo)) |
+| Remove everything | `pulumi destroy` in `deploy/` |
+
+## Known issues
+
+- **HTTP only.** The public site has no HTTPS (that needs a domain name), so
+  uploaded resumes are not encrypted in transit. Use the sample resume on the
+  public site; upload your own only when running locally.
+- **Job data quality.** Some extracted requirements are company boilerplate or
+  fragments (for example "About Expedia Group" or a bare salary number). They
+  come from the requirement parser in the daily pipeline; the boilerplate
+  filter in `src/api-service/boilerplate.py` removes the known patterns only.
+- **Experience level** is often not stated in a posting; such jobs are listed as
+  entry level, and the card says so.
+- **Location** is free text; non-US postings get a warning on the card rather
+  than being filtered out.
+- On Kubernetes the page shows the shortlist and then the final cards, without
+  the card-by-card progress seen locally. A pod that is replaced while a run
+  is in progress gets 5 minutes to finish it.
+- The public site is meant for the course showcase and will be shut down after
+  Dec 15, 2026, to stop billing.
+
+## 5. Documentation
 
 | Topic | Where |
 |---|---|
 | Design: UI flow, architecture, data flow, sequence, API, code layout | [docs/DESIGN.md](docs/DESIGN.md) |
-| Tests, coverage, CI, and how to run them | [TESTING.md](TESTING.md) |
+| Tests, coverage, CI/CD, and how to run them | [TESTING.md](TESTING.md) |
 | Deployment to Kubernetes (GKE + Pulumi), scaling | [deploy/README.md](deploy/README.md) |
 | Job data the app reads (release format) | [RELEASE_CONTRACT.md](src/api-service/RELEASE_CONTRACT.md) |
 | Daily job pipeline | [cloud/README.md](cloud/README.md), [PARSING.md](src/job-pipeline/PARSING.md) |
@@ -145,7 +193,7 @@ Which parts run in the two app containers and which run in Google Cloud:
 | **MS4 submission index** (every requirement → file and evidence) | [deliverables/MS4](deliverables/MS4/README.md) |
 | Earlier milestones | [MS3 deliverables](deliverables/README.md), [MS3 README](deliverables/MS3-README.md), [MS2 deliverables](deliverables/MS2-deliverables/README.md) |
 
-## 5. Tests
+## 6. Tests
 
 ```sh
 uvx ruff@0.15.2 check .                                   # Python lint
@@ -153,7 +201,7 @@ uv sync --locked --project src/api-service --group dev
 uv run --no-sync --project src/api-service python -m pytest -q src/api-service/tests
 ```
 
-Every pull request runs lint, unit tests for every container with a 70% coverage
+Every pull request runs lint, unit tests for every container with a 75% coverage
 minimum, HTTP integration tests against the running API, and browser tests in
 GitHub Actions. Every merge to `main` runs the same checks, then builds the
 images and deploys them. Commands and details: [TESTING.md](TESTING.md).
