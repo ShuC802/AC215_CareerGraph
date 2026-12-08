@@ -11,10 +11,13 @@ from fastapi.testclient import TestClient
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "src" / "api-service"))
 import app as api  # noqa: E402
+import catalog as catalog_module  # noqa: E402
+from careergraph_jobs.storage import ObjectStore  # noqa: E402
 
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
+    monkeypatch.delenv("RETRIEVAL_DATABASE_URL", raising=False)
     monkeypatch.setattr(api, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(api, "POOL", Mock())
     with TestClient(api.app) as test_client:
@@ -41,7 +44,7 @@ def test_sample_request_saves_independent_preferences_and_queues_work(client):
     run_id = response.json()["run_id"]
     assert len(run_id) == 32
     folder = api.RUNS / run_id
-    assert json.loads((folder / "preferences.json").read_text()) == {
+    assert json.loads((folder / "preferences.json").read_text(encoding="utf-8")) == {
         "role_families": ["DS", "MLE"], "levels": ["intern", "new_grad"]}
     assert (folder / "resume.txt").exists()
     assert client.get(f"/runs/{run_id}").json()["status"] == "queued"
@@ -57,13 +60,14 @@ def test_result_changes_from_preliminary_to_complete(client, monkeypatch):
     assert client.get(f"/runs/{run_id}/result").json()["phase"] == "preliminary"
 
     api.write_json(folder / "report.json", {"jobs": []})
-    monkeypatch.setattr(api, "view", lambda report: {"phase": "complete", "jobs": report["jobs"]})
+    monkeypatch.setattr(api, "view", lambda report, catalog=None: {"phase": "complete", "jobs": report["jobs"]})
     api.state(folder, "complete", "complete")
     assert client.get(f"/runs/{run_id}/result").json() == {"phase": "complete", "jobs": []}
     assert client.get("/runs/not-a-run-id").status_code == 404
 
 
-def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_path):
+@pytest.mark.parametrize("rag", [False, True])
+def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_path, rag):
     run_id = "b" * 32
     folder = api.RUNS / run_id
     folder.mkdir(parents=True)
@@ -71,14 +75,19 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
     preferences = {"role_families": ["DS"], "levels": ["new_grad"]}
     api.write_json(folder / "preferences.json", preferences)
     jd_path = tmp_path / "jds.jsonl"
+    requirements = [{"id": "R1", "source_quote": "Python"}, {"id": "R2", "source_quote": "SQL"}]
     jd_path.write_text(json.dumps({"job_id": "job-1", "snapshot_id": "s1",
-                                   "requirements": []}) + "\n", encoding="utf-8")
-    monkeypatch.setattr(api, "JDS", jd_path)
-    monkeypatch.setattr(api, "shortlist", lambda profile, selected: {
-        "job_ids": ["job-1"], "pool_count": 1, "groups": [], "embedding": {}})
-    monkeypatch.setattr(api, "preliminary", lambda retrieval: {
+                                   "requirements": requirements}) + "\n", encoding="utf-8")
+    job_path = tmp_path / "jobs.json"
+    job_path.write_text("[]", encoding="utf-8")
+    catalog = api.Catalog("test-release", job_path, jd_path, tmp_path / "vectors.jsonl")
+    retrieval = {"job_ids": ["job-1"], "pool_count": 1, "groups": [], "embedding": {}}
+    if rag:
+        retrieval["context"] = {"chunks": [{"job_id": "job-1", "text": "Python"}]}
+    monkeypatch.setattr(api, "shortlist", lambda profile, selected, **kwargs: retrieval)
+    monkeypatch.setattr(api, "preliminary", lambda retrieval, catalog=None: {
         "phase": "preliminary", "candidate_count": 1, "jobs": []})
-    monkeypatch.setattr(api, "view", lambda report: {
+    monkeypatch.setattr(api, "view", lambda report, catalog=None: {
         "phase": "complete", "jobs": report["jobs"]})
     stages = []
 
@@ -87,14 +96,154 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
         if stage == "resume_parsing":
             api.write_json(run_folder / "profile" / "resume_profile.json",
                            {"resume_id": run_id, "evidence": [{"source_text": "Python"}]})
+        elif stage == "matching":
+            assert ("--context" in args) == rag
+            if rag:
+                context_path = Path(args[args.index("--context") + 1])
+                assert json.loads(context_path.read_text(encoding="utf-8")) == retrieval["context"]
+            assert json.loads((run_folder / "shortlist.jsonl").read_text(encoding="utf-8"))["requirements"] == requirements
         elif stage == "recommendation":
             api.write_json(run_folder / "report.json", {"jobs": [{"job_id": "job-1"}]})
 
     monkeypatch.setattr(api, "command", fake_command)
-    api.process(folder, "resume.txt", preferences)
+    api.process(folder, "resume.txt", preferences, catalog)
 
     assert stages == ["resume_parsing", "matching", "recommendation"]
-    assert json.loads((folder / "retrieval.json").read_text())["job_ids"] == ["job-1"]
-    assert json.loads((folder / "shortlist.jsonl").read_text())["job_id"] == "job-1"
+    assert json.loads((folder / "retrieval.json").read_text(encoding="utf-8"))["job_ids"] == ["job-1"]
+    assert json.loads((folder / "shortlist.jsonl").read_text(encoding="utf-8"))["job_id"] == "job-1"
     assert client.get(f"/runs/{run_id}").json()["status"] == "complete"
     assert client.get(f"/runs/{run_id}/result").json()["jobs"] == [{"job_id": "job-1"}]
+
+
+def test_cloud_request_queues_worker_and_persists_pinned_release(client, monkeypatch, tmp_path):
+    store = ObjectStore(str(tmp_path / "objects"))
+    monkeypatch.setattr(api, "RUN_STORE", store)
+    monkeypatch.setattr(api, "load_catalog_release", lambda: api.Catalog(
+        "release1", tmp_path / "jobs.json", tmp_path / "jds.jsonl", tmp_path / "vectors.jsonl"))
+    monkeypatch.setenv("CAREERGRAPH_WORKER_URL", "https://worker.example")
+    monkeypatch.setenv("CAREERGRAPH_TASKS_QUEUE", "projects/test/locations/us-central1/queues/resumes")
+    monkeypatch.setenv("CAREERGRAPH_TASKS_SA", "tasks@test.iam.gserviceaccount.com")
+    from google.cloud import tasks_v2
+    task_client = Mock()
+    monkeypatch.setattr(tasks_v2, "CloudTasksClient", lambda: task_client)
+    response = client.post("/runs", data={"sample_resume": "true", "role_families": "DS", "levels": "new_grad"})
+    assert response.status_code == 202
+    run_id = response.json()["run_id"]
+    assert store.read_json(f"resume-runs/{run_id}/request.json")["release_id"] == "release1"
+    assert client.get(f"/runs/{run_id}").json()["status"] == "queued"
+    assert task_client.create_task.call_args.kwargs["task"]["http_request"]["url"].endswith(run_id)
+    api.POOL.submit.assert_not_called()
+
+
+def test_catalog_pins_immutable_release(monkeypatch, tmp_path):
+    store = ObjectStore(str(tmp_path / "objects"))
+    store.write_json("live/current.json", {"release_id": "one"})
+    store.write_json("releases/one/jobs.json", [{"job_id": "a"}])
+    store.write_bytes("releases/one/jds.jsonl", b'{"job_id":"a"}\n')
+    store.write_bytes("releases/one/vectors.jsonl", b'{"job_id":"a"}\n')
+    import hashlib
+    store.write_json("releases/one/manifest.json", {
+        "release_id": "one", "indexed_job_count": 1,
+        "jobs_key": "releases/one/jobs.json", "parses_key": "releases/one/jds.jsonl",
+        "vectors_key": "releases/one/vectors.jsonl",
+        "artifact_sha256": {
+            "jobs": hashlib.sha256(store.read_bytes("releases/one/jobs.json")).hexdigest(),
+            "parses": hashlib.sha256(store.read_bytes("releases/one/jds.jsonl")).hexdigest(),
+            "vectors": hashlib.sha256(store.read_bytes("releases/one/vectors.jsonl")).hexdigest(),
+        }})
+    monkeypatch.setattr(catalog_module, "REPO", tmp_path)
+    monkeypatch.setenv("CAREERGRAPH_DATA_STORE", str(tmp_path / "objects"))
+    pinned = catalog_module.load_catalog_release()
+    store.write_json("live/current.json", {"release_id": "two"}, create_only=False)
+    assert catalog_module.load_catalog_release("one").jobs == pinned.jobs
+
+
+def test_saved_run_does_not_replay_between_baseline_and_rag(client, monkeypatch):
+    preferences = {"role_families": ["DS"], "levels": ["new_grad"]}
+    folder = api.RUNS / ("c" * 32)
+    folder.mkdir(parents=True)
+    (folder / "resume.txt").write_bytes(b"synthetic")
+    api.write_json(folder / "preferences.json", preferences)
+    api.write_json(folder / "report.json", {"jobs": [], "recommender_version": "recommender-v0.4+aliases"})
+    api.state(folder, "complete", "complete")
+    assert api.saved_run(b"synthetic", preferences) is None            # made by older recommender code
+    api.write_json(folder / "report.json", {"jobs": [], "recommender_version": f"{api.RECOMMENDER_VERSION}+aliases"})
+    assert api.saved_run(b"synthetic", preferences) == folder.name
+    monkeypatch.setenv("RETRIEVAL_DATABASE_URL", "postgresql://test")
+    assert api.saved_run(b"synthetic", preferences) is None
+    api.write_json(folder / "retrieval_mode.json", {"mode": api.retrieval_mode()})
+    assert api.saved_run(b"synthetic", preferences) == folder.name
+    monkeypatch.delenv("RETRIEVAL_DATABASE_URL")
+    assert api.saved_run(b"synthetic", preferences) is None
+
+
+def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
+    titles = {"a": "Data Scientist", "b": "Data Analyst", "c": "Data Scientist (US Citizen)",
+              "d": "Data Analyst", "e": "Data Engineer"}
+    jobs = [{"job_id": job_id, "snapshot_id": "s1", "company": f"Co {job_id}", "title": title, "location": None,
+             "source": {"url": "https://example.com"}, "role_family": "DS", "level": "new_grad"}
+            for job_id, title in titles.items()]
+    jds = {job_id: {"job_id": job_id, "requirements": [{"priority": "required"}]} for job_id in titles}
+    jds["d"]["requirements"] = [{"priority": "preferred"}]           # nothing required: the card needs review
+    monkeypatch.setattr(api, "catalog_rows", lambda catalog=None: (jobs, jds))
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: None)
+
+    def where(job_id, priority="required"):
+        return {"job_id": job_id, "requirement_id": "R1", "priority": priority}
+
+    def gap(name, *jobs):
+        return {"name": name, "kind": "skill", "jobs": list(jobs)}
+
+    report = {"resume_id": "r1", "jobs": [{"job_id": job_id, "rank": rank, "action": "apply", "eligibility": "met",
+                                           "required_coverage": 0.8, "notes": [], "more_notes": 0}
+                                          for rank, job_id in enumerate(titles, 1)],
+              # c: nationality in the title, d: forced to review, e: not within reach, x: not in the catalog
+              "jobs_within_reach": ["a", "b", "c", "d", "x"],
+              "show_on_resume": [{"skill": "tableau", "jobs": [where("d")]},
+                                 {"skill": "sql", "jobs": [where("b", "preferred"), where("a", "preferred"),
+                                                           where("a"), where("c"), where("e")]}],
+              "to_build": [gap("scala", where("a", "preferred")), gap("go", where("b", "preferred")),
+                           gap("aws", where("a", "preferred"), where("b", "preferred")), gap("dbt", where("a")),
+                           gap("rust", where("e")), gap("airflow", where("b")), gap("spark", where("b"), where("a")),
+                           {"name": "Build dashboards", "kind": "capability",
+                            "jobs": [where("a"), where("a", "preferred")]}]}
+    result = api.plan(report, ["a", "b"], {job["job_id"]: job for job in jobs})
+    assert api.view(report)["plan"] == result
+    assert result["within_reach"] == 2
+    assert result["show_on_resume"] == [{"label": "sql", "required_in": 1, "jobs": [
+        {"job_id": "a", "company": "Co a", "title": "Data Scientist", "priority": "required"},
+        {"job_id": "b", "company": "Co b", "title": "Data Analyst", "priority": "preferred"}]}]
+    assert [(item["label"], item["kind"], item["required_in"], len(item["jobs"])) for item in result["to_build"]] == [
+        ("spark", "skill", 2, 2), ("airflow", "skill", 1, 1), ("dbt", "skill", 1, 1),      # equal counts: skills first
+        ("Build dashboards", "capability", 1, 1), ("aws", "skill", 0, 2)]
+    assert [job["job_id"] for job in result["to_build"][0]["jobs"]] == ["a", "b"]        # rank order
+    assert (result["more_show_on_resume"], result["more_to_build"]) == (0, 2)            # go, scala cut
+
+    old = {key: value for key, value in report.items() if key not in {"jobs_within_reach", "to_build"}}
+    assert api.view(old)["plan"] == {"within_reach": 0, "show_on_resume": [], "to_build": [],
+                                     "more_show_on_resume": 0, "more_to_build": 0}
+
+
+def test_location_warning_flags_every_non_us_baseline_location():
+    def warns(location):
+        return any(text.startswith("Listed location") for text in api.posting_warnings({"location": location, "title": ""}))
+
+    locations = {job.get("location") for job in json.loads(api.JOBS.read_text(encoding="utf-8"))}
+    # Not warned: every US location, empty and "N Locations", "Remote", and Stripe's bare "Dublin" (no country stated).
+    assert {location for location in locations if warns(location)} == {
+        "Almaty, Kazakhstan", "Asia", "Barcelona", "Belgrade", "Bengaluru, India", "Bengaluru, Karnātaka, India",
+        "Bogota / CUN / Colombia; Bogota D.C. / DC / Colombia; Mexico City / CDMX / Mexico; Sao Paulo / SP / Brazil",
+        "Bogota, Colombia", "Bordeaux", "Brazil - Sao Paulo", "CZE - Prague", "Canada",
+        "Canada - Remote (ON, AB, BC, or NS Only)", "Canadian Head Office", "Cheonan-si, Chungcheongnam-do", "Cyprus",
+        "Davalgonių g., Neveronys, Kauno r. sav., Lithuania", "Dubai, United Arab Emirates",
+        "Dublin, Ireland; London, England", "France - Paris", "France - Remote",
+        "Gdańsk, Pomeranian Voivodeship, Poland; Warszawa, Masovian Voivodeship, Poland", "Gurgaon, India",
+        "Gurugram, Haryana, India", "Hyderabad - TS - IN", "India - Hyderabad", "London",
+        "London, England, United Kingdom", "London, UK", "MYS - Kuala Lumpur", "Mexico - Mexico City",
+        "New Delhi, Delhi, India", "Norway (Oslo)", "PANAMA BUSINESS CENTER", "Paris", "Penang",
+        "Petaling Jaya, , Malaysia", "Prague, Czech Republic", "Remote (Ukraine)", "Remote - Singapore",
+        "SINGAPORE GENERAL OFFICE", "Sant Cugat del Valles, Barcelona, Spain", "Seoul", "Seoul, Korea",
+        "Shenzhen, China", "Singapore", "Singapore - Singapore", "Singapore, , Singapore", "Singapore, Singapore",
+        "Singapore-Yishun", "Sofia, Bulgaria - Hybrid", "Spain - Madrid", "Stockholm", "São Paulo", "Toronto",
+        "Toronto, Canada", "Trento", "United Kingdom", "United Kingdom - London", "Uppsala, Sweden"}
+    assert not warns("Albuquerque, New Mexico")

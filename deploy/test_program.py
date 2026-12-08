@@ -1,0 +1,90 @@
+"""Checks the Pulumi program without Google Cloud: Pulumi's mock mode records every resource.
+
+Run from the deploy folder after `pip install -r requirements.txt pytest`:  python -m pytest -q
+"""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pulumi
+
+created: dict[str, dict] = {}
+
+
+class Mocks(pulumi.runtime.Mocks):
+    def new_resource(self, args: pulumi.runtime.MockResourceArgs):
+        outputs = dict(args.inputs)
+        if args.typ == "gcp:compute/address:Address":
+            outputs["address"] = "203.0.113.10"
+        if args.typ == "gcp:serviceaccount/account:Account":
+            outputs["email"] = f"{args.inputs['accountId']}@demo-project.iam.gserviceaccount.com"
+            outputs["name"] = f"projects/demo-project/serviceAccounts/{outputs['email']}"
+        if args.typ == "gcp:container/cluster:Cluster":
+            outputs.update(endpoint="10.0.0.1", masterAuth={"clusterCaCertificate": "Q0E="})
+        created[f"{args.typ}::{args.name}"] = outputs
+        return f"{args.name}-id", outputs
+
+    def call(self, args: pulumi.runtime.MockCallArgs):
+        return {}
+
+
+pulumi.runtime.set_mocks(Mocks(), project="careergraph", stack="test", preview=False)
+pulumi.runtime.set_all_config({"gcp:project": "demo-project", "gcp:region": "us-central1",
+                               "careergraph:imageTag": "abc1234"})
+
+# Load deploy/__main__.py by path ("import __main__" would give pytest's own main module).
+_spec = importlib.util.spec_from_file_location("careergraph_program", Path(__file__).with_name("__main__.py"))
+program = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(program)
+
+
+@pulumi.runtime.test
+def test_public_url_uses_the_static_ip():
+    return program.public_ip.address.apply(lambda ip: assert_equal(ip, "203.0.113.10"))
+
+
+def assert_equal(actual, expected):
+    assert actual == expected, (actual, expected)
+
+
+@pulumi.runtime.test
+def test_api_pods_share_the_run_store_and_use_the_commit_image():
+    def check(spec):
+        container = spec["template"]["spec"]["containers"][0]
+        env = {item["name"]: item["value"] for item in container["env"]}
+        assert container["image"] == "us-central1-docker.pkg.dev/demo-project/careergraph/api:abc1234"
+        assert env["CAREERGRAPH_RUN_STORE"] == "gs://demo-project-careergraph-runs/runs"
+        assert env["CAREERGRAPH_OFFLINE"] == "0"
+        assert "/projects/demo-project/" in env["OPENAI_BASE_URL"]
+        assert spec["replicas"] == 2
+        assert spec["template"]["spec"]["service_account_name"] == "careergraph-api"
+        assert spec["strategy"]["rolling_update"]["max_unavailable"] == 0
+    return program.api.spec.apply(check)
+
+
+@pulumi.runtime.test
+def test_only_the_frontend_is_public():
+    def check(_):
+        services = {name.split("::")[1]: outputs for name, outputs in created.items()
+                    if name.startswith("kubernetes:core/v1:Service::")}
+        assert services["frontend"]["spec"]["type"] == "LoadBalancer"
+        assert services["frontend"]["spec"]["loadBalancerIP"] == "203.0.113.10"
+        assert services["api"]["spec"].get("type", "ClusterIP") == "ClusterIP"
+        assert services["api"]["metadata"]["name"] == "api"   # nginx proxies to http://api:8000
+    return pulumi.Output.all(program.api.id, program.frontend.id, program.public_ip.address).apply(check)
+
+
+@pulumi.runtime.test
+def test_pods_get_google_access_through_workload_identity_not_keys():
+    def check(_):
+        binding = created["gcp:serviceaccount/iAMMember:IAMMember::app-workload-identity"]
+        assert binding["role"] == "roles/iam.workloadIdentityUser"
+        assert binding["member"] == "serviceAccount:demo-project.svc.id.goog[careergraph/careergraph-api]"
+        ksa = created["kubernetes:core/v1:ServiceAccount::careergraph-api"]
+        assert ksa["metadata"]["annotations"]["iam.gke.io/gcp-service-account"].startswith("careergraph-app@")
+        assert not any("serviceaccount/key" in name.lower() for name in created)
+        bucket = created["gcp:storage/bucket:Bucket::careergraph-runs"]
+        assert bucket["publicAccessPrevention"] == "enforced"
+        assert json.dumps(bucket["lifecycleRules"]).count('"age": 7') == 1
+    return pulumi.Output.all(program.ksa.id, program.runs_bucket.id, program.api.id).apply(check)

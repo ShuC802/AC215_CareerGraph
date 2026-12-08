@@ -28,15 +28,16 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path[:0] = [str(REPO / "schemas"), str(REPO / "shared")]
 
-from judge import JUDGE_VERSION, is_soft, judge  # noqa: E402
+from judge import CONTEXT_JUDGE_VERSION, JUDGE_VERSION, is_soft, judge  # noqa: E402
 from models import JDRequirements, Job, MatchResult, Preferences, ResumeProfile  # noqa: E402
 from normalize import Normalizer  # noqa: E402
 import llm_client  # noqa: E402,F401  (loads the repo .env, if any)
 from recommend import recommend, score, summarize  # noqa: E402
 from rules import (Result, SkillIndex, classify_experience, duration_years, match_degree_years,  # noqa: E402
                    match_skill, match_unresolved_eligibility)
+from source_context import validate_source_context  # noqa: E402
 
-MATCHER_VERSION = "matcher-v0.3"
+MATCHER_VERSION = "matcher-v0.4"
 QUAL_TO_SKILL_STATUS = {"met": "supported", "not_met": "insufficient", "unknown": "uncertain"}
 
 
@@ -52,8 +53,13 @@ def route(req: dict) -> str:
     return "llm"
 
 
-def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, judge_call, model: str):
+def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, judge_call, model: str,
+              source_context: list[dict] | None = None):
     """Return (match_result dict, notes list). judge_call(messages, model) -> payload dict."""
+    if source_context is not None and (not 1 <= len(source_context) <= 2 or any(
+        c["job_id"] != jd["job_id"] or c["snapshot_id"] != jd["snapshot_id"] for c in source_context
+    )):
+        raise ValueError("Retrieved JD context must contain 1-2 chunks from this job and snapshot")
     idx = SkillIndex(resume, normalizer)
     parent = {ev["id"]: ev["parent_id"] for ev in resume["evidence"]}
     exp_by_id = {e["id"]: e for e in resume["experience"]}
@@ -112,7 +118,8 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
 
     notes = []
     if to_llm:
-        judged, notes = judge(to_llm, resume, judge_call, model, checked_elsewhere=checked_elsewhere)
+        judged, notes = judge(to_llm, resume, judge_call, model, checked_elsewhere=checked_elsewhere,
+                              source_context=source_context)
         for req in to_llm:
             j = judged[req["id"]]
             ids = j["evidence_ids"]
@@ -127,7 +134,8 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
         "resume_id": resume["resume_id"],
         "job_id": jd["job_id"],
         "snapshot_id": jd["snapshot_id"],
-        "matcher_version": f"{MATCHER_VERSION}+{JUDGE_VERSION}+{normalizer.version}",
+        "matcher_version": f"{MATCHER_VERSION}+{JUDGE_VERSION}+{normalizer.version}"
+                           + (f"+{CONTEXT_JUDGE_VERSION}" if source_context else ""),
         "results": [r.as_dict() for r in ordered],
         "summary": summarize(ordered, jd["requirements"]),
         "recommendation": recommend(ordered, jd["requirements"]),
@@ -228,6 +236,7 @@ def main() -> int:
     ap.add_argument("--preferences", type=Path, required=True, help="one request's independent preferences JSON")
     ap.add_argument("--jobs", type=Path, required=True, help="raw job.json with role_family and level for hard filtering")
     ap.add_argument("--jd", type=Path, required=True, help="jd_requirements .json, .jsonl, or a folder of .json")
+    ap.add_argument("--context", type=Path, help="retrieved JD chunks for precisely the filtered shortlist")
     ap.add_argument("--out", type=Path, default=Path("out"))
     ap.add_argument("--as-of", type=date.fromisoformat, default=date.today(), help="date used for 'Present' and enrollment")
     ap.add_argument("--judgments", type=Path, help="saved LLM judgments (offline replay)")
@@ -251,6 +260,12 @@ def main() -> int:
         if job.role_family in preferences.role_families and job.level in preferences.levels:
             jds.append(jd)
     print(f"Preference filter selected {len(jds)} parsed jobs", flush=True)
+    contexts = {}
+    if args.context:
+        try:
+            contexts = validate_source_context(json.loads(args.context.read_text(encoding="utf-8")), jobs, jds)
+        except ValueError as exc:
+            sys.exit(f"Invalid --context: {exc}")
     model = os.environ.get("OPENAI_MODEL", "")
     if not (args.judgments or args.offline) and not model:
         sys.exit("Set OPENAI_BASE_URL / OPENAI_MODEL for the LLM judge, or pass --judgments for an offline run.")
@@ -258,7 +273,8 @@ def main() -> int:
     judge_call = make_judge_call(args.judgments, args.offline)
 
     def run(jd):
-        match, notes = match_one(resume, jd, normalizer=normalizer, as_of=args.as_of, judge_call=judge_call, model=model)
+        match, notes = match_one(resume, jd, normalizer=normalizer, as_of=args.as_of, judge_call=judge_call,
+                                 model=model, source_context=contexts.get(jd["job_id"]))
         return jd, match, notes, validate_match(match, jd, resume)
 
     args.out.mkdir(parents=True, exist_ok=True)

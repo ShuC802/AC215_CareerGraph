@@ -1,0 +1,60 @@
+{
+  "resume_id": "8a907ec47ce94af1a3c07b69e81c6155",
+  "recommender_version": "recommender-v0.5+aliases-v0.5-conservative",
+  "jobs": [
+    {
+      "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+      "rank": 1,
+      "action": "needs_review",
+      "eligibility": "not_met",
+      "required_coverage": 0.5,
+      "notes": [
+        {
+          "type": "review",
+          "text": "Not eligible: The posting requires \"graduating in December 2027 or spring/summer 2028\", but your M.S. Data Science ends 2026.",
+          "cites": [
+            "R4"
+          ]
+        }
+      ],
+      "more_notes": 0
+    },
+    {
+      "job_id": "src:3fb2cfad126157906f7d",
+      "rank": 2,
+      "action": "needs_review",
+      "eligibility": "not_met",
+      "required_coverage": 0.5,
+      "notes": [
+        {
+          "type": "review",
+          "text": "Not eligible: The posting requires \"graduating in December 2027 or spring/summer 2028\", but your M.S. Data Science ends 2026.",
+          "cites": [
+            "R4"
+          ]
+        }
+      ],
+      "more_notes": 0
+    },
+    {
+      "job_id": "src:d4145d95f60178abb57b",
+      "rank": 3,
+      "action": "needs_review",
+      "eligibility": "not_met",
+      "required_coverage": 0.28,
+      "notes": [
+        {
+          "type": "review",
+          "text": "Not eligible: Requires a current bachelor's program, and you are not enrolled in one (as of 2026-10-20).",
+          "cites": [
+            "R2"
+          ]
+        }
+      ],
+      "more_notes": 0
+    }
+  ],
+  "jobs_within_reach": [],
+  "show_on_resume": [],
+  "to_build": []
+}

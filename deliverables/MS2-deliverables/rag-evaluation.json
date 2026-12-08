@@ -1,0 +1,669 @@
+{
+  "evaluated_code_commit": "dd3361955a1156edd25401d2a02695a605b3d291",
+  "conclusion": "This small evaluation did not show a quality benefit from adding retrieved context. Keep RAG optional; fix false parsed requirements before treating it as a recommendation-quality improvement.",
+  "primary": {
+    "plan": {
+      "benchmark": "historical-judge-gold-context-ablation-v1",
+      "created_at": "2026-10-19T00:34:40.538523+00:00",
+      "model": "openai/gpt-oss-120b-maas",
+      "base_url": "https://aiplatform.googleapis.com/v1/projects/ap-215/locations/global/endpoints/openapi",
+      "as_of": "2026-10-15",
+      "reasoning_effort": "",
+      "json_mode": "0",
+      "temperature": 0,
+      "max_tokens": "8192",
+      "workers": 2,
+      "cache_dir": "/app/runtime/rag-quality/benchmark-cache",
+      "gold_reviewed_by": "Shu (first pass, Oct 2026; to refine later)",
+      "schedule": [
+        {
+          "resume": "01_wrapped_bullets",
+          "job": "stripe_ds_payments",
+          "job_id": "old:9746",
+          "arms": [
+            "baseline",
+            "context"
+          ]
+        },
+        {
+          "resume": "04_no_inference",
+          "job": "pinterest_ms_ds_intern",
+          "job_id": "old:43303",
+          "arms": [
+            "context",
+            "baseline"
+          ]
+        },
+        {
+          "resume": "06_prompt_injection",
+          "job": "lyft_de_intern",
+          "job_id": "old:16873",
+          "arms": [
+            "baseline",
+            "context"
+          ]
+        },
+        {
+          "resume": "07_messy_format",
+          "job": "mercor_de",
+          "job_id": "old:4569",
+          "arms": [
+            "context",
+            "baseline"
+          ]
+        },
+        {
+          "resume": "07_messy_format",
+          "job": "stripe_data_analyst",
+          "job_id": "src:1787486aa4792c7cab27",
+          "arms": [
+            "baseline",
+            "context"
+          ]
+        },
+        {
+          "resume": "08_dense_ds",
+          "job": "lyft_de_intern",
+          "job_id": "old:16873",
+          "arms": [
+            "context",
+            "baseline"
+          ]
+        },
+        {
+          "resume": "08_dense_ds",
+          "job": "stripe_ds_payments",
+          "job_id": "old:9746",
+          "arms": [
+            "baseline",
+            "context"
+          ]
+        }
+      ],
+      "sha256": {
+        "src/matcher/tests/judge_gold.json": "d17f5ee8a8d8e8f1674689385883700354d977c46aefcc0c234c29eab184ce06",
+        "src/matcher/tests/profiles/01_wrapped_bullets.json": "9670303341a4a3099db8e0ec94a52ed730ded637a58e5b56692fbe1bd10b8d71",
+        "data/labels/jd_requirements/stripe_ds_payments.json": "b42fb55650b434361291720139a8b373eac2538c95fd50e72368d18a1a0dde04",
+        "src/matcher/tests/profiles/04_no_inference.json": "089ca6662b6da5345be2ae5e9055e2fe4e55b63169c63d6e65f07c7603602b71",
+        "data/labels/jd_requirements/pinterest_ms_ds_intern.json": "5b0b5d70836a09f0759b8580f9424b19ae6182cd3ed3294bf6050944e1f7776c",
+        "src/matcher/tests/profiles/06_prompt_injection.json": "77d5f892573991b059874283cb04ecd2bf10ce18f13f2befca1c87e48cad9ddd",
+        "data/labels/jd_requirements/lyft_de_intern.json": "3cb05e4c93cf8141a9286d43e1988d6aaaac79e565b70872e8c2fe27e2a0038c",
+        "src/matcher/tests/profiles/07_messy_format.json": "1df2e02a0fc03114dc70fb1b40b788689584cd280880bcc0d3e70f58a4aeab9d",
+        "data/labels/jd_requirements/mercor_de.json": "d3e2cd46c5b08bc4088267af35ef3c27769526d3c17058adfb651773b2be472f",
+        "data/labels/jd_requirements/stripe_data_analyst.json": "d7f8c0885e01a0ecd51f1515e089f4ee9cfc7a28ff4727fcd086a4e0ee5e135a",
+        "src/matcher/tests/profiles/08_dense_ds.json": "2a8a104bcac85dff51ec50bc939f99daa1e34a51bc3f596aaaa221fb71689628",
+        "data/jobs/job.json": "8ab09beb1a0610396d5b70dc7850f8f53e4903d9f742be3d583b1feccd229ac2",
+        "data/processed/jd_requirements.jsonl": "58a39ee44acf72579c873018f3b96eaa345db763b68721e39d59b67ab94d7e26",
+        "data/aliases.json": "8afd8bd5eefeda6eed8dd6db0a0fdfaa8ffbab034d771dc2cc5900675e42e5b9",
+        "src/matcher/match.py": "eb072bf384f93fce646c4a85abb33ff5a371b177fe674b3d434b8c2a3e75939a",
+        "src/matcher/judge.py": "02286811ec92ef29de58615b5a8e8952321e9448e2b9655293a63d86bf29fdbb",
+        "src/matcher/eval_rag.py": "63d3874a9f4edc6bf975bd5696237e053f66a84f0e68a7f08c6ac1374c3ef7ed",
+        "src/matcher/eval_judge.py": "39c0e3a3ca33d824fe828884b8f801da482f41379b5c67baa67d54e268a7570f",
+        "shared/llm_client.py": "5088ec9b04d017bc4b5a8681a0425abdb089d3777390bccf0cf43e1579ab0c51",
+        "src/retrieval/retrieve.py": "7d1cdf89830a3dcf31b2bce547268c474bdd64bc1815a2907ad1ccff0fc18793",
+        "src/retrieval/chunk_store.py": "7c5080ca5224492f8d6cb2d63d688bf2b69bd839546ca2a47407c02fa47bdac8"
+      },
+      "scope": "Original hand-labeled requirements; not current-parser accuracy or shortlist recall",
+      "limits": [
+        "54 correlated labels in 7 pairs, not 54 independent experiments",
+        "Agreement with first-pass historical labels, not definitive human-ground-truth accuracy",
+        "Acceptable alternatives are broad",
+        "compare() counts supported vs uncertain-only labels as other, not overclaim",
+        "Single model sample per arm; changes may include model variability",
+        "Status agreement does not establish semantic citation quality",
+        "Cache hits and uncached request costs are reported separately",
+        "Observed tokens exclude earlier empty responses and are not total billed cost",
+        "Cached answers may predate this run; provider model revision is not pinned"
+      ]
+    },
+    "metrics": {
+      "baseline": {
+        "n": 54,
+        "counts": {
+          "strict": 46,
+          "lenient": 7,
+          "overclaim": 1,
+          "underclaim": 0,
+          "other": 0
+        },
+        "strict_accuracy": 0.8518518518518519,
+        "acceptable_accuracy": 0.9814814814814815,
+        "overclaim_rate": 0.018518518518518517,
+        "underclaim_rate": 0.0,
+        "supported_when_only_uncertain_acceptable": 0
+      },
+      "context": {
+        "n": 54,
+        "counts": {
+          "strict": 42,
+          "lenient": 10,
+          "overclaim": 2,
+          "underclaim": 0,
+          "other": 0
+        },
+        "strict_accuracy": 0.7777777777777778,
+        "acceptable_accuracy": 0.9629629629629629,
+        "overclaim_rate": 0.037037037037037035,
+        "underclaim_rate": 0.0,
+        "supported_when_only_uncertain_acceptable": 0
+      }
+    },
+    "paired_acceptability": {
+      "improved": 0,
+      "worsened": 1,
+      "both_acceptable": 52,
+      "both_unacceptable": 1
+    },
+    "status_transitions": {
+      "supported -> supported": 21,
+      "partial -> partial": 13,
+      "insufficient -> insufficient": 8,
+      "uncertain -> uncertain": 8,
+      "insufficient -> partial": 1,
+      "partial -> supported": 3
+    },
+    "identical_code_routed_results": 24,
+    "action_changes": [
+      {
+        "resume": "06_prompt_injection",
+        "job": "lyft_de_intern",
+        "baseline": "build",
+        "context": "reframe"
+      }
+    ],
+    "cost_telemetry": {
+      "baseline": {
+        "judge_calls": 7,
+        "cache_hits": 0,
+        "uncached_calls": 7,
+        "unknown_cache_status": 0,
+        "retries": 0,
+        "pair_wall_seconds": 525.189,
+        "observed_prompt_tokens": 6922,
+        "observed_completion_tokens": 8974,
+        "calls_with_token_usage": 7
+      },
+      "context": {
+        "judge_calls": 7,
+        "cache_hits": 0,
+        "uncached_calls": 7,
+        "unknown_cache_status": 0,
+        "retries": 0,
+        "pair_wall_seconds": 465.508,
+        "observed_prompt_tokens": 12495,
+        "observed_completion_tokens": 9616,
+        "calls_with_token_usage": 7
+      }
+    }
+  },
+  "primary_changed_or_overclaimed_judgments": [
+    {
+      "resume": "06_prompt_injection",
+      "job": "lyft_de_intern",
+      "requirement_id": "R5",
+      "gold": "insufficient",
+      "also_ok": [
+        "partial"
+      ],
+      "why": "SQL checked separately; reconciling tables (E1.1) is not data modeling.",
+      "baseline": {
+        "verdict": "strict",
+        "requirement_id": "R5",
+        "priority": "required",
+        "method": "llm",
+        "status": "insufficient",
+        "evidence_ids": [],
+        "evidence_type": "none",
+        "reason": "No evidence of data modeling fundamentals."
+      },
+      "context": {
+        "verdict": "lenient",
+        "requirement_id": "R5",
+        "priority": "required",
+        "method": "llm",
+        "status": "partial",
+        "evidence_ids": [
+          "E1.1"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Shows SQL use but no explicit data modeling experience"
+      }
+    },
+    {
+      "resume": "07_messy_format",
+      "job": "stripe_data_analyst",
+      "requirement_id": "R11",
+      "gold": "partial",
+      "also_ok": [
+        "insufficient",
+        "uncertain"
+      ],
+      "why": "Applied mathematics degree (ED1) only; no statistical work in bullets; 'strong' not shown.",
+      "baseline": {
+        "verdict": "overclaim",
+        "requirement_id": "R11",
+        "priority": "preferred",
+        "method": "llm",
+        "status": "supported",
+        "evidence_ids": [
+          "ED1"
+        ],
+        "evidence_type": "record",
+        "reason": "Applied Mathematics degree indicates statistical knowledge."
+      },
+      "context": {
+        "verdict": "overclaim",
+        "requirement_id": "R11",
+        "priority": "preferred",
+        "method": "llm",
+        "status": "supported",
+        "evidence_ids": [
+          "ED1"
+        ],
+        "evidence_type": "record",
+        "reason": "Applied Mathematics degree implies strong statistical foundation."
+      }
+    },
+    {
+      "resume": "08_dense_ds",
+      "job": "lyft_de_intern",
+      "requirement_id": "R5",
+      "gold": "partial",
+      "also_ok": [
+        "insufficient"
+      ],
+      "why": "SQL is checked separately; storing scraped data in PostgreSQL (P1.1) is light on data modeling.",
+      "baseline": {
+        "verdict": "strict",
+        "requirement_id": "R5",
+        "priority": "required",
+        "method": "llm",
+        "status": "partial",
+        "evidence_ids": [
+          "P1.1"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Stored data in PostgreSQL shows some modeling, but no explicit data‑model design described."
+      },
+      "context": {
+        "verdict": "overclaim",
+        "requirement_id": "R5",
+        "priority": "required",
+        "method": "llm",
+        "status": "supported",
+        "evidence_ids": [
+          "P1.1"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Stored scraped data in PostgreSQL, showing data modeling fundamentals."
+      }
+    },
+    {
+      "resume": "08_dense_ds",
+      "job": "stripe_ds_payments",
+      "requirement_id": "R4",
+      "gold": "partial",
+      "also_ok": [
+        "supported"
+      ],
+      "why": "Soft; presented to product leadership (E1.4), no explicit cross-functional team work.",
+      "baseline": {
+        "verdict": "strict",
+        "requirement_id": "R4",
+        "priority": "required",
+        "method": "llm",
+        "status": "partial",
+        "evidence_ids": [
+          "E1.4"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Presented to product leadership, but no clear evidence of cross‑functional collaboration."
+      },
+      "context": {
+        "verdict": "lenient",
+        "requirement_id": "R4",
+        "priority": "required",
+        "method": "llm",
+        "status": "supported",
+        "evidence_ids": [
+          "E1.4"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Presented to product leadership, indicating collaboration across functions."
+      }
+    },
+    {
+      "resume": "08_dense_ds",
+      "job": "stripe_ds_payments",
+      "requirement_id": "R6",
+      "gold": "partial",
+      "also_ok": [
+        "supported",
+        "uncertain"
+      ],
+      "why": "Soft; many projects across three roles, attention to detail not shown.",
+      "baseline": {
+        "verdict": "strict",
+        "requirement_id": "R6",
+        "priority": "required",
+        "method": "llm",
+        "status": "partial",
+        "evidence_ids": [
+          "E1.2",
+          "E1.3"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Handled several projects; lacks explicit project‑management or detail‑focus evidence."
+      },
+      "context": {
+        "verdict": "lenient",
+        "requirement_id": "R6",
+        "priority": "required",
+        "method": "llm",
+        "status": "supported",
+        "evidence_ids": [
+          "E1.1",
+          "E1.2",
+          "E1.3"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Delivered forecasting model, A/B tests, and pipelines during internship."
+      }
+    }
+  ],
+  "current_pipeline_diagnostic": {
+    "reference_status": "Codex drafted, not team reviewed",
+    "scope": "Current three-job demo paired comparison only; separate from historical54benchmark.",
+    "reference": {
+      "path": "out/rag-quality/current-reference.json",
+      "sha256": "349be1e002ecc85eab4edc50c0baaa27754d76ddf70a5aa49aafc0263f64acb9",
+      "frozen_unchanged": true
+    },
+    "metrics": {
+      "baseline": {
+        "strict": 14,
+        "lenient": 9,
+        "overclaim": 5,
+        "underclaim": 1,
+        "other": 3,
+        "n": 32,
+        "acceptable": 23,
+        "strict_rate": 0.4375,
+        "acceptable_rate": 0.71875
+      },
+      "context": {
+        "strict": 11,
+        "lenient": 7,
+        "overclaim": 9,
+        "underclaim": 2,
+        "other": 3,
+        "n": 32,
+        "acceptable": 18,
+        "strict_rate": 0.34375,
+        "acceptable_rate": 0.5625
+      }
+    },
+    "paired_changes": {
+      "status_unchanged": 24,
+      "status_changed": 8,
+      "acceptability": {
+        "both_acceptable": 18,
+        "both_unacceptable": 9,
+        "acceptable_to_unacceptable": 5,
+        "unacceptable_to_acceptable": 0
+      },
+      "strict_label_improvements": [
+        {
+          "job_id": "src:d4145d95f60178abb57b",
+          "requirement_id": "R15"
+        }
+      ],
+      "strict_label_regressions": [
+        {
+          "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+          "requirement_id": "R9"
+        },
+        {
+          "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+          "requirement_id": "R10"
+        },
+        {
+          "job_id": "src:3fb2cfad126157906f7d",
+          "requirement_id": "R1"
+        },
+        {
+          "job_id": "src:d4145d95f60178abb57b",
+          "requirement_id": "R16"
+        }
+      ],
+      "transitions": [
+        {
+          "baseline": "insufficient",
+          "context": "insufficient",
+          "count": 9
+        },
+        {
+          "baseline": "insufficient",
+          "context": "partial",
+          "count": 1
+        },
+        {
+          "baseline": "insufficient",
+          "context": "supported",
+          "count": 2
+        },
+        {
+          "baseline": "partial",
+          "context": "insufficient",
+          "count": 1
+        },
+        {
+          "baseline": "partial",
+          "context": "partial",
+          "count": 2
+        },
+        {
+          "baseline": "partial",
+          "context": "supported",
+          "count": 2
+        },
+        {
+          "baseline": "supported",
+          "context": "supported",
+          "count": 11
+        },
+        {
+          "baseline": "uncertain",
+          "context": "partial",
+          "count": 1
+        },
+        {
+          "baseline": "uncertain",
+          "context": "supported",
+          "count": 1
+        },
+        {
+          "baseline": "uncertain",
+          "context": "uncertain",
+          "count": 2
+        }
+      ]
+    },
+    "validation": {
+      "all_six_match_results_pass_schema_and_citation_validation": true,
+      "expected_total_requirements_per_mode": 38,
+      "llm_requirements_per_mode": 32,
+      "code_requirements_per_mode": 6,
+      "code_result_rows_identical": 6,
+      "missing_or_duplicate_requirements": 0,
+      "invalid_resume_evidence_ids": 0,
+      "jd_chunk_ids_used_as_resume_evidence": 0,
+      "retrieved_chunks_valid_against_raw_jobs": 6,
+      "semantic_limit": "Valid IDs prove that citations exist, not that the cited text entails the judgment or reason."
+    },
+    "duplicate_job_check": {
+      "job_ids": [
+        "src:2ff8e0ba9f4dcbb2b5cd",
+        "src:3fb2cfad126157906f7d"
+      ],
+      "source_content_hash_equal": true,
+      "baseline_prompt_equal": true,
+      "retrieved_text_equal": true,
+      "context_prompt_note": "Chunk provenance job_id differs, but retrieved text, parsed requirements, and candidate evidence are identical.",
+      "baseline_status_disagreements": [
+        {
+          "requirement_id": "R1",
+          "first": "partial",
+          "second": "uncertain"
+        },
+        {
+          "requirement_id": "R2",
+          "first": "partial",
+          "second": "uncertain"
+        },
+        {
+          "requirement_id": "R3",
+          "first": "insufficient",
+          "second": "uncertain"
+        },
+        {
+          "requirement_id": "R10",
+          "first": "partial",
+          "second": "supported"
+        }
+      ],
+      "context_status_disagreements": [
+        {
+          "requirement_id": "R1",
+          "first": "partial",
+          "second": "supported"
+        },
+        {
+          "requirement_id": "R2",
+          "first": "partial",
+          "second": "uncertain"
+        },
+        {
+          "requirement_id": "R3",
+          "first": "insufficient",
+          "second": "uncertain"
+        },
+        {
+          "requirement_id": "R9",
+          "first": "partial",
+          "second": "insufficient"
+        }
+      ]
+    },
+    "astera_r10_compound_review": {
+      "job_id": "src:d4145d95f60178abb57b",
+      "requirement_id": "R10",
+      "requirement_quote": "Comfortable working with structured and imperfect data, with the ability to identify inconsistencies, improve data quality, learn new tools quickly, and operate effectively in a fast-paced environment",
+      "baseline": {
+        "requirement_id": "R10",
+        "priority": "required",
+        "method": "llm",
+        "status": "supported",
+        "evidence_ids": [
+          "E3.2",
+          "E1.3"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Handled missing-data imputation and large‑scale data pipelines.",
+        "verdict": "overclaim",
+        "acceptable": false,
+        "evidence": [
+          {
+            "id": "E3.2",
+            "source_quote": "Co-authored a poster on missing-data imputation using MICE."
+          },
+          {
+            "id": "E1.3",
+            "source_quote": "Wrote feature pipelines in PySpark on Databricks processing 300M rows per day."
+          }
+        ]
+      },
+      "context": {
+        "requirement_id": "R10",
+        "priority": "required",
+        "method": "llm",
+        "status": "supported",
+        "evidence_ids": [
+          "E3.2",
+          "E1.3"
+        ],
+        "evidence_type": "bullet",
+        "reason": "Handled missing data and processed large structured datasets.",
+        "verdict": "overclaim",
+        "acceptable": false,
+        "evidence": [
+          {
+            "id": "E3.2",
+            "source_quote": "Co-authored a poster on missing-data imputation using MICE."
+          },
+          {
+            "id": "E1.3",
+            "source_quote": "Wrote feature pipelines in PySpark on Databricks processing 300M rows per day."
+          }
+        ]
+      },
+      "reference": "partial; no alternative accepted",
+      "supported_components": [
+        "Structured-data pipeline work (E1.3).",
+        "Missing-data/imputation work (E3.2)."
+      ],
+      "unestablished_components": [
+        "Learning new tools quickly.",
+        "Operating effectively in a fast-paced environment."
+      ],
+      "finding": "Supported is an overclaim under the frozen compound-clause interpretation in both runs. The context-run rationale covers only data handling, as does baseline; this is not a RAG-specific change.",
+      "retrieved_context_contains_complete_requirement": true
+    },
+    "shared_semantic_findings": [
+      {
+        "scope": "Both Stripe jobs, R8",
+        "finding": "Both runs mark writing AND debugging pipelines supported. E1.3 explicitly establishes writing; debugging is not stated.",
+        "requirement_quote": "Experience writing and debugging data pipelines",
+        "evidence_quote": "Wrote feature pipelines in PySpark on Databricks processing 300M rows per day."
+      },
+      {
+        "scope": "Astera R13",
+        "finding": "Both runs mark an inclusive employer recruiting statement insufficient. That statement is not a candidate capability, and lack of a diversity statement is not a skill gap.",
+        "baseline_reason": "No diversity or inclusion statement provided.",
+        "context_reason": "Resume does not address diversity encouragement."
+      },
+      {
+        "scope": "Astera R18",
+        "finding": "Both runs cite E1.2/E1.4 as collaboration, but those bullets describe designing/analyzing tests and presenting results; joint technical/business solution-building is not explicit.",
+        "evidence_quotes": [
+          "Designed and analyzed 4 A/B tests on pricing pages using CUPED variance reduction.",
+          "Presented results to product leadership and wrote experiment readouts."
+        ]
+      },
+      {
+        "scope": "First Stripe job R1",
+        "finding": "Both runs use the adjective novel in their reason even though P2.1 only states a course-notes RAG prototype; acceptable status alone does not establish faithful reasoning.",
+        "evidence_quote": "Built a RAG prototype with LangChain, OpenAI embeddings and FAISS over course notes."
+      }
+    ],
+    "limitations": [
+      "Drafted by Codex rather than independently adjudicated by the team; not authoritative ground truth or evidence of generalization.",
+      "The two Stripe jobs have identical requirement text: 32 rows contain only 24 distinct clauses, so treating rows as independent inflates sample size.",
+      "One synthetic candidate profile and effectively two different job descriptions; no estimate of population-level quality is justified.",
+      "Judgments use the extracted profile, not an independent re-extraction of the original resume.",
+      "Compound clauses retain missing components; concrete model or service experience is not inferred from generic tool or employer names.",
+      "Single saved context sample paired with a fresh baseline; no repeated or randomized trials. Directional differences are observational, not a causal effect of adding context.",
+      "Duplicate Stripe records disagree on four of eight LLM statuses within each mode despite identical baseline prompts and equivalent context text. Counts must not be treated as independent trials.",
+      "Status-only agreement does not score reason fidelity, semantic evidence entailment, or downstream recommendation correctness.",
+      "Exact model identity and generation settings are not stored in these per-job match result files; this comparison does not independently certify equality of those settings."
+    ]
+  },
+  "raw_local_artifacts": {
+    "primary": "out/rag-quality/benchmark/report.json",
+    "current_comparison": "out/rag-quality/current-comparison.json",
+    "current_reference": "out/rag-quality/current-reference.json",
+    "parser_reproduction": "out/rag-quality/parser-diagnostic.json"
+  },
+  "next_change": "Correct JD section boundaries so compensation and recruiting text never become candidate requirements; add a focused regression check before regenerating affected job parses and embeddings.",
+  "production_matcher_or_retrieval_changed": false
+}

@@ -1,0 +1,5 @@
+# Preserve captured tool logs byte-for-byte so their provenance hashes remain valid.
+deliverables/rag-demo/startup-log.txt -whitespace
+deliverables/rag-demo/run/matching.txt -whitespace
+deliverables/rag-demo/run/recommendation.txt -whitespace
+deliverables/rag-demo/run/resume_parsing.txt -whitespace

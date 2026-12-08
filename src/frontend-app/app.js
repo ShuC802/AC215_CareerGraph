@@ -5,10 +5,17 @@ const API = window.CAREERGRAPH_API_URL ||
 const roles = [['DA','Data Analyst'],['DS','Data Scientist'],['MLE','Machine Learning Engineer'],['DE','Data Engineer']];
 const levels = [['intern','Internship'],['campus','Campus hire'],['new_grad','New grad (0–2 years)']];
 const stages = { queued:'Waiting to start', resume_parsing:'Reading your resume', retrieval:'Finding relevant jobs',
-  matching:'Checking job requirements', recommendation:'Preparing recommendations' };
+  matching:'Checking job requirements', recommendation:'Preparing recommendations', complete:'Loading your results' };
 const actions = { apply:'Apply', reframe:'Reframe', build:'Build', needs_review:'Needs review', preliminary:'Candidate' };
 
-function ResumeStep({ resume, onChange, onNext }) {
+function OfflineBanner() {
+  return h('p', { className:'banner', role:'note' },
+    h('strong', null, 'Offline demo mode. '),
+    'No cloud credentials are configured, so the app uses the sample resume, ranks jobs by keywords only, ',
+    'and marks requirements that need the AI judge as “could not be checked”.');
+}
+
+function ResumeStep({ resume, onChange, onNext, offline }) {
   const [error, setError] = useState('');
   function selectFile(event) {
     const file = event.target.files[0];
@@ -23,10 +30,11 @@ function ResumeStep({ resume, onChange, onNext }) {
   return h('section', null,
     h('p', { className:'step' }, 'Step 1 of 2'),
     h('h1', null, 'Upload your resume'),
-    h('label', { className:'upload' },
+    h('label', { className:'upload' + (offline ? ' disabled' : '') },
       h('span', null, 'Choose a file'),
-      h('small', null, 'PDF or DOCX · Up to 10 MB'),
-      h('input', { type:'file', accept:'.pdf,.docx', onChange:selectFile })
+      h('small', null, offline ? 'Uploads need cloud credentials; use the sample resume in offline mode' :
+        'PDF or DOCX · Up to 10 MB'),
+      h('input', { type:'file', accept:'.pdf,.docx', onChange:selectFile, disabled:offline })
     ),
     resume && h('p', { className:'filename' }, resume.name),
     error && h('p', { role:'alert', className:'error' }, error),
@@ -79,8 +87,8 @@ function JobCard({ job }) {
       h('p', { className:'job-stats' }, 'Eligibility: ', h('strong', null, (job.eligibility || 'unknown').replace('_', ' ')),
         ' · Required coverage: ', h('strong', null,
           job.required_coverage == null ? 'Unable to assess' : Math.round(job.required_coverage * 100) + '%')),
-    !isPreliminary && job.eligibility === 'unknown' &&
-      h('p', { className:'warning' }, 'Confirm the eligibility conditions before applying.'),
+    job.level_basis === 'unspecified' && h('p', { className:'note level-note' },
+      'Experience level not confirmed from the posting; listed as entry level by default. Check the original posting before applying.'),
     job.quality_warning && h('p', { className:'warning' }, job.quality_warning),
     job.notes.length > 0 && h('div', { className:'job-notes' },
       h('h3', null, 'Why this recommendation'),
@@ -92,11 +100,50 @@ function JobCard({ job }) {
         h('ul', null, job.notes.slice(3).map((note, i) => h('li', { key:i }, note.text))),
         job.more_notes > 0 && h('p', { className:'note' }, `${job.more_notes} additional notes are omitted from this preview.`))
     ),
+    job.related_skills && h('div', { className:'job-notes' },
+      h('h3', null, 'Related skills (experimental)'),
+      h('p', { className:'note' }, `Postings that list ${job.related_skills.listed.join(', ')} often also list: `,
+        h('strong', null, job.related_skills.often_also.map(item =>
+          `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · ')))
+    ),
     h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗')
   );
 }
 
-function MatchesPage({ onBack, onFresh, reused, run, result, error }) {
+const REACH = 'A job is within reach when its eligibility conditions do not rule you out and your resume ' +
+  'covers at least half of its required qualifications.';
+
+function PlanList({ title, hint, items, more, reach }) {
+  return h('div', { className:'job-notes' },
+    h('h3', null, title),
+    h('p', { className:'note' }, hint),
+    items.length === 0 ? h('p', { className:'note' }, 'Nothing to add for the jobs within reach.') :
+      h('ul', null, items.map((item, i) => h('li', { key:i },
+        h('strong', null, item.label),
+        item.required_in ? ` · required in ${item.required_in} of ${reach}` :
+          ` · nice to have in ${item.jobs.length} of ${reach}`,
+        h('div', { className:'job-meta' }, item.jobs.map(job => `${job.company} – ${job.title}` +
+          (job.priority === 'preferred' ? ' (nice to have)' : '')).join(' · '))))),
+    more > 0 && h('p', { className:'note' }, `${more} more not shown.`));
+}
+
+function PlanPanel({ plan, offline }) {
+  const reach = `${plan.within_reach} job${plan.within_reach === 1 ? '' : 's'} within reach`;
+  return h('section', { className:'job-card', 'aria-label':'Your plan across jobs' },
+    h('h2', null, 'Your plan across jobs'),
+    plan.within_reach === 0 ? h('p', { className:'note' },
+      'No job is within reach yet, so there is no plan across jobs. ', REACH,
+      offline && ' This is an offline run: the AI judge was not called, so most requirements could not be checked.') :
+      h(React.Fragment, null,
+        h('p', { className:'note' }, `Based on your ${reach}. `, REACH),
+        h(PlanList, { title:'Show what you already have', reach, items:plan.show_on_resume,
+          more:plan.more_show_on_resume,
+          hint:'These skills are only in your skills section. Add one bullet that uses each one.' }),
+        h(PlanList, { title:'Learn or get experience', reach, items:plan.to_build, more:plan.more_to_build,
+          hint:'Your resume does not show these yet.' })));
+}
+
+function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
   const isPreliminary = result?.phase === 'preliminary';
   const isPartial = result?.phase === 'partial';
   return h('section', { className:'results-page' },
@@ -117,6 +164,7 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error }) {
         h('p', { className:'note result-count' }, isPartial ?
           `${result.total_matched} of ${result.candidate_count} jobs checked · Showing ${result.showing}. Recommendations may change as more jobs finish.` :
           `${result.total_matched} jobs checked · Showing ${result.showing}`),
+      result.phase === 'complete' && result.plan && result.jobs.length > 0 && h(PlanPanel, { plan:result.plan, offline }),
       result.jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
         result.jobs.map(job => h(JobCard, { key:job.job_id, job }))
     )
@@ -131,6 +179,15 @@ function App() {
   const [result,setResult] = useState(null);
   const [reused,setReused] = useState(false);
   const [error,setError] = useState('');
+  const [mode,setMode] = useState(null);
+  const [catalog,setCatalog] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API}/health`).then(response => response.json())
+      .then(body => setMode(body.mode || 'online')).catch(() => setMode('unreachable'));
+    fetch(`${API}/catalog`).then(response => response.ok ? response.json() : null)
+      .then(body => setCatalog(body)).catch(() => setCatalog(null));
+  }, []);
 
   async function readResponse(response) {
     const body = await response.json();
@@ -180,12 +237,19 @@ function App() {
   return h(React.Fragment, null,
     h('header', null, 'CareerGraph', h('span', null, 'Demo')),
     h('main', { className:page === 'matches' ? 'wide' : '' },
-      page === 'resume' && h(ResumeStep, { resume, onChange:setResume, onNext:() => setPage('preferences') }),
+      mode === 'offline' && h(OfflineBanner),
+      mode === 'unreachable' && h('p', { role:'alert', className:'error' },
+        'The CareerGraph API is not reachable. Start it with `docker compose up` and reload this page.'),
+      page === 'resume' && h(ResumeStep, { resume, onChange:setResume, onNext:() => setPage('preferences'),
+        offline:mode === 'offline' }),
       page === 'preferences' && h(PreferencesStep, { preferences, onChange:setPreferences,
         onBack:() => setPage('resume'), onMatch:() => startMatching(false) }),
       page === 'matches' && h(MatchesPage, { onBack:() => setPage('preferences'),
-        onFresh:() => startMatching(true), reused, run, result, error })
-    )
+        onFresh:() => startMatching(true), reused, run, result, error, offline:mode === 'offline' })
+    ),
+    catalog && h('footer', { className:'catalog' },
+      `Job catalog: ${catalog.job_count} jobs · ${catalog.release_id === 'legacy_baseline'
+        ? 'development baseline' : `release ${catalog.release_id}`}`)
   );
 }
 ReactDOM.createRoot(document.getElementById('root')).render(h(App));

@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="960" viewBox="0 0 1400 960" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3d4a55"/>
+    </marker>
+    <style>
+      .band-title { font-size: 19px; font-weight: 700; fill: #1f2a33; }
+      .band-sub { font-size: 14px; fill: #5b6670; }
+      .box { fill: #ffffff; stroke-width: 2; }
+      .name { font-size: 17px; font-weight: 700; fill: #1f2a33; }
+      .text { font-size: 14px; fill: #3d4a55; }
+      .small { font-size: 13px; fill: #5b6670; }
+      .step { font-size: 15px; font-weight: 700; fill: #ffffff; }
+      .label { font-size: 13px; fill: #3d4a55; font-weight: 600; }
+      .line { stroke: #3d4a55; stroke-width: 2; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1400" height="960" fill="#ffffff"/>
+  <text x="60" y="44" font-size="24" font-weight="800" fill="#1f2a33">CareerGraph: what the user sees, and what runs behind it</text>
+
+  <!-- Band A: browser -->
+  <rect x="40" y="66" width="1320" height="178" rx="14" fill="#eef4fb"/>
+  <text x="60" y="94" class="band-title">A · In the user's browser</text>
+  <text x="60" y="114" class="band-sub">Three pages. The browser only talks to the frontend at http://localhost:8080.</text>
+
+  <g>
+    <rect x="300" y="132" width="240" height="92" rx="10" class="box" stroke="#5b8fd1"/>
+    <text x="320" y="162" class="name">1. Upload resume</text>
+    <text x="320" y="186" class="text">PDF / DOCX, or the</text>
+    <text x="320" y="206" class="text">synthetic sample resume</text>
+
+    <rect x="590" y="132" width="300" height="92" rx="10" class="box" stroke="#5b8fd1"/>
+    <text x="610" y="162" class="name">2. Choose preferences</text>
+    <text x="610" y="186" class="text">Roles: DA · DS · MLE · DE</text>
+    <text x="610" y="206" class="text">Levels: intern · campus · new grad</text>
+
+    <rect x="960" y="132" width="370" height="92" rx="10" class="box" stroke="#5b8fd1"/>
+    <text x="980" y="162" class="name">3. Matches</text>
+    <text x="980" y="186" class="text">Progress, then up to 8 job cards:</text>
+    <text x="980" y="206" class="text">Apply · Reframe · Build · Needs review</text>
+
+    <line x1="540" y1="178" x2="586" y2="178" class="line" marker-end="url(#arrow)"/>
+    <line x1="890" y1="178" x2="956" y2="178" class="line" marker-end="url(#arrow)"/>
+  </g>
+  <rect x="60" y="132" width="200" height="92" rx="10" fill="#dfeaf7"/>
+  <text x="76" y="166" class="name">User</text>
+  <text x="76" y="190" class="text">opens</text>
+  <text x="76" y="210" class="text">localhost:8080</text>
+  <line x1="260" y1="178" x2="296" y2="178" class="line" marker-end="url(#arrow)"/>
+
+  <!-- Band B: Docker Compose -->
+  <rect x="40" y="270" width="1320" height="350" rx="14" fill="#eef7f1"/>
+  <text x="200" y="298" class="band-title">B · On your machine: two Docker containers, started by `docker compose up`</text>
+  <text x="200" y="318" class="band-sub">No setup needed: without Google Cloud credentials the app runs in offline demo mode.</text>
+
+  <!-- browser to frontend -->
+  <path d="M160,224 L160,346" class="line" marker-end="url(#arrow)"/>
+  <text x="172" y="262" class="label">pages + /api requests</text>
+
+  <!-- frontend container -->
+  <rect x="60" y="350" width="220" height="230" rx="12" class="box" stroke="#3f9a6b"/>
+  <text x="80" y="380" class="name">frontend</text>
+  <text x="80" y="402" class="small">container · port 8080</text>
+  <text x="80" y="436" class="text">nginx serves the</text>
+  <text x="80" y="456" class="text">React pages and</text>
+  <text x="80" y="476" class="text">forwards /api/* to</text>
+  <text x="80" y="496" class="text">the API</text>
+
+  <line x1="280" y1="465" x2="336" y2="465" class="line" marker-end="url(#arrow)"/>
+  <text x="286" y="455" class="label">/api/*</text>
+
+  <!-- api container -->
+  <rect x="340" y="350" width="1000" height="250" rx="12" class="box" stroke="#3f9a6b"/>
+  <text x="360" y="380" class="name">api</text>
+  <text x="400" y="380" class="small">container · FastAPI · port 8000 (docs at /docs)</text>
+  <text x="360" y="406" class="text">Receives the request, answers at once with a run ID, then runs four stages in the background.</text>
+  <text x="360" y="426" class="text">The frontend checks progress every 3 seconds and shows results as each stage finishes.</text>
+
+  <g>
+    <rect x="360" y="448" width="225" height="128" rx="10" fill="#f4faf6" stroke="#3f9a6b" stroke-width="1.5"/>
+    <circle cx="384" cy="474" r="14" fill="#3f9a6b"/><text x="379" y="480" class="step">1</text>
+    <text x="406" y="480" class="name">Read resume</text>
+    <text x="376" y="506" class="text">Text from PDF/DOCX →</text>
+    <text x="376" y="526" class="text">structured profile (LLM)</text>
+    <text x="376" y="556" class="small">resume-extractor</text>
+
+    <rect x="607" y="448" width="225" height="128" rx="10" fill="#f4faf6" stroke="#3f9a6b" stroke-width="1.5"/>
+    <circle cx="631" cy="474" r="14" fill="#3f9a6b"/><text x="626" y="480" class="step">2</text>
+    <text x="653" y="480" class="name">Shortlist jobs</text>
+    <text x="623" y="506" class="text">Filter by role + level,</text>
+    <text x="623" y="526" class="text">rank by similarity</text>
+    <text x="623" y="556" class="small">retrieval</text>
+
+    <rect x="854" y="448" width="225" height="128" rx="10" fill="#f4faf6" stroke="#3f9a6b" stroke-width="1.5"/>
+    <circle cx="878" cy="474" r="14" fill="#3f9a6b"/><text x="873" y="480" class="step">3</text>
+    <text x="900" y="480" class="name">Check requirements</text>
+    <text x="870" y="506" class="text">Each job requirement vs.</text>
+    <text x="870" y="526" class="text">resume: rules, then LLM</text>
+    <text x="870" y="556" class="small">matcher</text>
+
+    <rect x="1101" y="448" width="225" height="128" rx="10" fill="#f4faf6" stroke="#3f9a6b" stroke-width="1.5"/>
+    <circle cx="1125" cy="474" r="14" fill="#3f9a6b"/><text x="1120" y="480" class="step">4</text>
+    <text x="1147" y="480" class="name">Recommend</text>
+    <text x="1117" y="506" class="text">Action, coverage, notes</text>
+    <text x="1117" y="526" class="text">citing job + resume lines</text>
+    <text x="1117" y="556" class="small">recommender</text>
+
+    <line x1="585" y1="512" x2="603" y2="512" class="line" marker-end="url(#arrow)"/>
+    <line x1="832" y1="512" x2="850" y2="512" class="line" marker-end="url(#arrow)"/>
+    <line x1="1079" y1="512" x2="1097" y2="512" class="line" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- Band C: Google Cloud -->
+  <rect x="40" y="646" width="1320" height="262" rx="14" fill="#fbf6ea"/>
+  <text x="60" y="676" class="band-title">C · Google Cloud</text>
+
+  <!-- C1: live, per request -->
+  <text x="60" y="710" class="label" fill="#8a5a00">USED LIVE IN EACH REQUEST</text>
+  <rect x="60" y="722" width="390" height="166" rx="12" class="box" stroke="#c28a1e"/>
+  <text x="80" y="752" class="name">Vertex AI models</text>
+  <text x="80" y="782" class="text">LLM gpt-oss-120b → stages 1 and 3</text>
+  <text x="80" y="806" class="text">Gemini embeddings → stage 2</text>
+  <text x="80" y="846" class="small">Called by the api container with your</text>
+  <text x="80" y="866" class="small">own Google Cloud credentials</text>
+  <path d="M400,600 L400,718" class="line" marker-end="url(#arrow)"/>
+  <rect x="410" y="650" width="90" height="22" rx="4" fill="#fbf6ea"/>
+  <text x="412" y="666" class="label">model calls</text>
+
+  <!-- divider -->
+  <line x1="490" y1="700" x2="490" y2="890" stroke="#e3d3ad" stroke-width="2" stroke-dasharray="5 5"/>
+
+  <!-- C2: prepared daily -->
+  <text x="530" y="710" class="label" fill="#8a5a00">PREPARED EVERY DAY, BEFORE ANY REQUEST</text>
+  <rect x="530" y="722" width="350" height="166" rx="12" class="box" stroke="#c28a1e"/>
+  <text x="550" y="752" class="name">Daily job pipeline</text>
+  <text x="550" y="774" class="small">Vertex AI Pipelines</text>
+  <text x="550" y="804" class="text">New postings from the Job Tracker →</text>
+  <text x="550" y="826" class="text">clean → find requirements (MS2 rules +</text>
+  <text x="550" y="848" class="text">MS3 line classifier on Cloud Run) →</text>
+  <text x="550" y="870" class="text">embed</text>
+
+  <line x1="880" y1="805" x2="946" y2="805" class="line" marker-end="url(#arrow)"/>
+  <text x="913" y="795" class="label" text-anchor="middle" font-size="12">publishes</text>
+
+  <rect x="950" y="722" width="390" height="166" rx="12" class="box" stroke="#c28a1e"/>
+  <text x="970" y="752" class="name">Job catalog release</text>
+  <text x="970" y="774" class="small">Cloud Storage</text>
+  <text x="970" y="804" class="text">jobs · parsed requirements · embeddings</text>
+  <text x="970" y="834" class="small">live/current.json always points to</text>
+  <text x="970" y="854" class="small">the newest release (updated daily)</text>
+  <path d="M1145,718 L1145,604" class="line" marker-end="url(#arrow)"/>
+  <rect x="1155" y="650" width="170" height="22" rx="4" fill="#fbf6ea"/>
+  <text x="1157" y="666" class="label">jobs for stages 2 + 3</text>
+
+  <!-- footnote -->
+  <text x="60" y="940" class="small">Offline demo (no credentials): no model calls; stage 1 uses the sample resume, stage 2 ranks by keywords, and the app uses the 239-job catalog stored in the repository.</text>
+</svg>

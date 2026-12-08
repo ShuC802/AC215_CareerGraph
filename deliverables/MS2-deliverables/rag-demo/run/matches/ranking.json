@@ -1,0 +1,26 @@
+[
+  {
+    "rank": 1,
+    "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+    "action": "needs_review",
+    "eligibility": "not_met",
+    "required": "3/6",
+    "preferred": "2/3"
+  },
+  {
+    "rank": 2,
+    "job_id": "src:3fb2cfad126157906f7d",
+    "action": "needs_review",
+    "eligibility": "not_met",
+    "required": "3/6",
+    "preferred": "2/3"
+  },
+  {
+    "rank": 3,
+    "job_id": "src:d4145d95f60178abb57b",
+    "action": "needs_review",
+    "eligibility": "not_met",
+    "required": "6/14",
+    "preferred": "0/0"
+  }
+]

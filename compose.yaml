@@ -4,15 +4,23 @@ services:
       context: .
       dockerfile: src/api-service/Dockerfile
     environment:
-      GCP_PROJECT_ID: ${GCP_PROJECT_ID:?Set GCP_PROJECT_ID in the local .env file}
-      OPENAI_BASE_URL: https://aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID}/locations/global/endpoints/openapi
+      # Leave GCP_PROJECT_ID unset to run the credential-free offline demo (sample resume only).
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
+      # auto: offline demo mode when no GCP project is set; 1 forces it; 0 turns it off.
+      CAREERGRAPH_OFFLINE: ${CAREERGRAPH_OFFLINE:-auto}
+      # Job catalog. Unset: the 239-job baseline in this repository. Set to a store
+      # (gs://bucket/prefix, or /app/runtime/... for a local copy) to read its live release.
+      CAREERGRAPH_DATA_STORE: ${CAREERGRAPH_DATA_STORE:-}
+      # Optional: pin one release instead of following live/current.json.
+      CAREERGRAPH_RELEASE_ID: ${CAREERGRAPH_RELEASE_ID:-}
+      OPENAI_BASE_URL: https://aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID:-}/locations/global/endpoints/openapi
       OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-oss-120b-maas}
       RESUME_MODEL: ${RESUME_MODEL:-openai/gpt-oss-120b-maas}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-180}
     volumes:
       - runtime-data:/app/runtime
-    expose:
-      - "8000"
+    ports:
+      - "127.0.0.1:8000:8000"   # API and its docs at http://localhost:8000/docs
     read_only: true
     tmpfs:
       - /tmp:size=256m

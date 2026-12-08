@@ -6,7 +6,7 @@ No installation or build step is needed. React 18.3.1 is included locally.
 ## Flow
 1. Upload one PDF/DOCX (up to 10 MB), or select the server-side synthetic sample resume.
 2. Select one or more roles and experience levels.
-3. Click View matches to start a backend run and open the Matches page. The page polls for completion and shows up to eight recommendation cards.
+3. Click View matches to start a backend run and open the Matches page. The page polls for completion and shows up to eight recommendation cards. A card whose posting lists a known skill ends with a "Related skills (experimental)" line.
 
 Back navigation preserves selections in memory. Refresh resets them.
 The sample control asks the API to use its saved synthetic resume. A real file is uploaded to the local API and saved under ignored `runtime/runs/`. Start the FastAPI service described in the root README before clicking View matches.
@@ -15,6 +15,7 @@ The sample control asks the API to use its saved synthetic resume. A real file i
 - app.js: ResumeStep, Choices, PreferencesStep, MatchesPage, and App.
 - styles.css: minimal responsive styling.
 - server.mjs: local static file server.
+- app.test.mjs: unit tests for the components. Run `node --test app.test.mjs` (needs Node.js, no install).
 - vendor/: React, ReactDOM, and their MIT license.
 
 `app.js` sends the file and independent preferences to `POST /runs`, polls `GET /runs/{id}`, and reads `GET /runs/{id}/result`. Page navigation still uses React state rather than a router. Returning to preferences keeps the selected values in memory.

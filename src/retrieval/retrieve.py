@@ -41,9 +41,11 @@ def project_id() -> str:
     raise ValueError("Set GCP_PROJECT_ID for Vertex embeddings")
 
 
-def load_catalog() -> tuple[list[dict], dict[str, dict]]:
-    jobs = json.loads(JOBS.read_text(encoding="utf-8-sig"))
-    jds = {j["job_id"]: j for line in JDS.read_text(encoding="utf-8-sig").splitlines()
+def load_catalog(jobs_path: Path | None = None, jds_path: Path | None = None) -> tuple[list[dict], dict[str, dict]]:
+    jobs_path = jobs_path or JOBS
+    jds_path = jds_path or JDS
+    jobs = json.loads(jobs_path.read_text(encoding="utf-8-sig"))
+    jds = {j["job_id"]: j for line in jds_path.read_text(encoding="utf-8-sig").splitlines()
            if line.strip() for j in [json.loads(line)]}
     if len(jobs) != len(jds) or len({j["job_id"] for j in jobs}) != len(jobs):
         raise ValueError("Job and parsed-JD snapshots have different or duplicate IDs")
@@ -117,10 +119,10 @@ def load_index(path: Path = INDEX) -> dict[str, dict]:
     return index
 
 
-def prepare_index(path: Path = INDEX) -> dict:
+def prepare_index(path: Path = INDEX, *, jobs_path: Path | None = None, jds_path: Path | None = None) -> dict:
     """Reuse unchanged vectors; embed only new/changed JD text after a job update."""
     project = project_id()
-    jobs, jds = load_catalog()
+    jobs, jds = load_catalog(jobs_path, jds_path) if jobs_path or jds_path else load_catalog()
     old = load_index(path) if path.exists() else {}
     rows, created = [], 0
     for job in jobs:
@@ -128,10 +130,11 @@ def prepare_index(path: Path = INDEX) -> dict:
         value = job_text(job, jd)
         digest = text_hash(value)
         cached = old.get(job["job_id"])
-        if cached and cached.get("text_sha256") == digest and cached.get("snapshot_id") == job["snapshot_id"] \
+        if cached and cached.get("text_sha256") == digest \
                 and cached.get("model") == MODEL and cached.get("dimensions") == DIMENSIONS \
                 and cached.get("text_version") == TEXT_VERSION:
-            rows.append({**cached, "content_hash": job.get("content_hash")})
+            rows.append({**cached, "snapshot_id": job["snapshot_id"],
+                         "content_hash": job.get("content_hash")})
             continue
         vector, _ = embed(value, "RETRIEVAL_DOCUMENT", project, job["title"])
         rows.append({"job_id": job["job_id"], "snapshot_id": job["snapshot_id"],
@@ -178,10 +181,17 @@ def bm25(query: str, documents: list[str]) -> list[float]:
     return scores
 
 
-def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX) -> dict:
-    """Return candidate IDs and trace. Each selected role gets its own 30%/20 cap."""
+def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX,
+              jobs_path: Path | None = None, jds_path: Path | None = None,
+              database_url: str | None = None, offline: bool = False) -> dict:
+    """Return candidate IDs and trace. Each selected role gets its own 30%/20 cap.
+
+    offline=True ranks each role's pool with BM25 alone (no embedding call), for the
+    credential-free demo mode and tests; the per-role caps are the same."""
+    if offline:
+        return _shortlist_offline(resume, preferences, jobs_path=jobs_path, jds_path=jds_path)
     project = project_id()
-    jobs, jds = load_catalog()
+    jobs, jds = load_catalog(jobs_path, jds_path) if jobs_path or jds_path else load_catalog()
     index = load_index(index_path)
     chosen = [job for job in jobs if job["role_family"] in preferences["role_families"]
               and job["level"] in preferences["levels"]]
@@ -218,13 +228,60 @@ def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX) -> d
         selected.extend(row["job_id"] for row in winners)
         groups.append({"role_family": role, "pool_count": len(pool), "rerank_count": len(top),
                        "candidate_count": k, "candidates": winners})
+    result = {"job_ids": selected, "pool_count": len(chosen), "groups": groups,
+              "embedding": {"model": MODEL, "region": REGION, "dimensions": DIMENSIONS,
+                            "text_version": TEXT_VERSION, "query_sha256": text_hash(query), **stats}}
+    database_url = database_url or os.environ.get("RETRIEVAL_DATABASE_URL")
+    if database_url:
+        import chunk_store
+
+        # Add original-JD context after ranking; reuse this request's one query embedding.
+        result["context"] = chunk_store.retrieve(database_url, jobs, selected, vector)
+    return result
+
+
+def _shortlist_offline(resume: dict, preferences: dict, *, jobs_path: Path | None = None,
+                       jds_path: Path | None = None) -> dict:
+    jobs, jds = load_catalog(jobs_path, jds_path) if jobs_path or jds_path else load_catalog()
+    chosen = [job for job in jobs if job["role_family"] in preferences["role_families"]
+              and job["level"] in preferences["levels"]]
+    if not chosen:
+        return {"job_ids": [], "pool_count": 0, "groups": [], "embedding": None, "mode": "offline-bm25"}
+    query = resume_text(resume)
+    if not query.strip():
+        raise ValueError("Resume profile has no evidence text to rank jobs with")
+    groups, selected = [], []
+    for role in preferences["role_families"]:
+        pool = [job for job in chosen if job["role_family"] == role]
+        if not pool:
+            continue
+        k = min(20, max(1, math.ceil(len(pool) * .30)))
+        scores = bm25(query, [job_text(job, jds[job["job_id"]]) for job in pool])
+        ranked = sorted(({"job_id": job["job_id"], "bm25_score": round(score, 6)}
+                         for job, score in zip(pool, scores)),
+                        key=lambda row: (-row["bm25_score"], row["job_id"]))
+        winners = [{**row, "bm25_rank": rank} for rank, row in enumerate(ranked[:k], 1)]
+        selected.extend(row["job_id"] for row in winners)
+        groups.append({"role_family": role, "pool_count": len(pool), "rerank_count": len(pool),
+                       "candidate_count": k, "candidates": winners})
     return {"job_ids": selected, "pool_count": len(chosen), "groups": groups,
-            "embedding": {"model": MODEL, "region": REGION, "dimensions": DIMENSIONS,
-                          "text_version": TEXT_VERSION, "query_sha256": text_hash(query), **stats}}
+            "embedding": None, "mode": "offline-bm25"}
+
+
+def prepare_rag() -> dict:
+    """Prepare the separate chunk index without rewriting existing job vectors."""
+    import chunk_store
+
+    database_url = os.environ.get("RETRIEVAL_DATABASE_URL")
+    if not database_url:
+        raise ValueError("Set RETRIEVAL_DATABASE_URL to prepare the pgvector chunk index")
+    jobs, _ = load_catalog()
+    return chunk_store.prepare(database_url, jobs, lambda text, title:
+                               embed(text, "RETRIEVAL_DOCUMENT", project_id(), title)[0])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["prepare"])
+    parser.add_argument("command", choices=["prepare", "prepare-rag"])
     args = parser.parse_args()
-    print(json.dumps(prepare_index(), indent=2))
+    print(json.dumps(prepare_rag() if args.command == "prepare-rag" else prepare_index(), indent=2))

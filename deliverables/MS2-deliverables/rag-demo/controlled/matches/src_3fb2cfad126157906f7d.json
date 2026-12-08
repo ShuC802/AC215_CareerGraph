@@ -1,0 +1,159 @@
+{
+  "resume_id": "beb30c821f17464f9ea43c0c2b693748",
+  "job_id": "src:3fb2cfad126157906f7d",
+  "snapshot_id": "snap_2026-10-14",
+  "matcher_version": "matcher-v0.3+judge-prompt-v0.2+aliases-v0.5-conservative+judge-context-v1",
+  "results": [
+    {
+      "requirement_id": "R1",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Built a novel RAG prototype using LangChain and OpenAI embeddings."
+    },
+    {
+      "requirement_id": "R2",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E3.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Implemented complex survival analysis models for a clinical dataset."
+    },
+    {
+      "requirement_id": "R3",
+      "priority": "required",
+      "method": "llm",
+      "status": "insufficient",
+      "evidence_ids": [],
+      "evidence_type": "none",
+      "reason": "Resume lacks explicit evidence of adaptability or obstacle‑turning‑opportunity behavior."
+    },
+    {
+      "requirement_id": "R4",
+      "priority": "eligibility",
+      "method": "rule",
+      "status": "unknown",
+      "evidence_ids": [
+        "ED1"
+      ],
+      "evidence_type": "record",
+      "reason": "Your degree ED1 ends this year, so you may no longer be enrolled when the job starts."
+    },
+    {
+      "requirement_id": "R5",
+      "priority": "required",
+      "method": "alias",
+      "status": "partial",
+      "evidence_ids": [],
+      "evidence_type": "listed_only",
+      "reason": "SQL appears only in the skills section; no bullet shows it being used."
+    },
+    {
+      "requirement_id": "R6",
+      "priority": "required",
+      "method": "llm",
+      "status": "partial",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Used AI tool LangChain, but depth of proficiency is not demonstrated."
+    },
+    {
+      "requirement_id": "R7",
+      "priority": "required",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.4"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Presented results to product leadership and wrote experiment readouts."
+    },
+    {
+      "requirement_id": "R8",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "E1.3"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Wrote and ran feature pipelines in PySpark processing 300M rows daily."
+    },
+    {
+      "requirement_id": "R9",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "partial",
+      "evidence_ids": [
+        "E1.4"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Collaborated with stakeholders, but no explicit mention of receiving feedback."
+    },
+    {
+      "requirement_id": "R10",
+      "priority": "preferred",
+      "method": "llm",
+      "status": "supported",
+      "evidence_ids": [
+        "P2.1"
+      ],
+      "evidence_type": "bullet",
+      "reason": "Learned and applied LangChain, FAISS, and OpenAI embeddings independently."
+    }
+  ],
+  "summary": {
+    "eligibility": "unknown",
+    "required_supported": 3,
+    "required_assessed": 6,
+    "preferred_supported": 2,
+    "preferred_assessed": 3,
+    "unresolved_requirements": [
+      "R4"
+    ]
+  },
+  "recommendation": {
+    "action": "build",
+    "notes": [
+      {
+        "type": "review",
+        "text": "Please confirm: Your degree ED1 ends this year, so you may no longer be enrolled when the job starts.",
+        "cites": [
+          "R4",
+          "ED1"
+        ]
+      },
+      {
+        "type": "build",
+        "text": "Gap: \"Adaptable problem solver: You adapt quickly and treat obstacles as opportunities. At Stri…\". Build or add evidence for it.",
+        "cites": [
+          "R3"
+        ]
+      },
+      {
+        "type": "reframe",
+        "text": "SQL appears only in the skills section; no bullet shows it being used. Add a bullet showing how you used it (\"Experience with SQL\").",
+        "cites": [
+          "R5"
+        ]
+      },
+      {
+        "type": "reframe",
+        "text": "Partly shown in P2.1 for \"Proficiency with AI tools to accelerate model development, analysis, and coding\": Used AI tool LangChain, but depth of proficiency is not demonstrated.",
+        "cites": [
+          "R6",
+          "P2.1"
+        ]
+      }
+    ]
+  }
+}

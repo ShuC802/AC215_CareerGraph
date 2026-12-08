@@ -32,7 +32,7 @@ from models import ResumeProfile  # noqa: E402
 from preprocess import number_lines, read_text_with_methods, render_for_prompt  # noqa: E402
 from prompt import PROMPT_VERSION, SYSTEM, retry_message, user_message  # noqa: E402
 
-EXTRACTOR_VERSION = "resume-extractor-v0.3-raw"
+EXTRACTOR_VERSION = "resume-extractor-v0.4-raw"
 MAX_ATTEMPTS = 2
 
 

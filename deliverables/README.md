@@ -1,41 +1,81 @@
-# Milestone 2 evidence
+# Milestone 3 deliverables
 
-This folder contains a small, reviewable record of the local CareerGraph demo. The source code and exact setup instructions remain in the repository root README and component READMEs. Private resume files, parsed profiles, per-job matching traces, and model-call logs are intentionally excluded.
+> Milestone 4: see [MS4/README.md](MS4/README.md).
 
-## Running instance
+This is the Milestone 3 submission index. The earlier application's evidence and
+documentation are in [MS2-deliverables](MS2-deliverables/README.md). The
+[repository README](MS3-README.md#milestone-3-deliverables) highlights what
+changed since MS2 and states the current system boundary.
 
-[`running-instances.png`](running-instances.png) shows the Windows Docker Compose build finishing with the API container healthy and the frontend container started. It is evidence of local startup, not by itself evidence of a completed matching request.
-
-## Application demonstration
-
-[`app-flow.jpg`](app-flow.jpg) shows the current working UI: upload one PDF/DOCX resume (or choose the sample), select one or more role families and experience levels, and view match/recommendation cards. The final panel shows a saved result for the same resume and preferences. Together with the completed-run artifacts below, it demonstrates working frontend-to-backend interaction; the team can also present this flow live.
-
-The [repository README](../README.md) lists the Windows/macOS prerequisites, each developer's GCP authentication and project setup, exact Docker Compose commands, and the application URL. The React frontend sends the request to FastAPI; the API runs resume parsing, preference filtering, retrieval, detailed matching, and recommendation. The screenshot contains the uploaded file name and some resume-derived recommendation text; review it before sharing the repository outside the course team.
-
-## Completed local request
-
-On October 18, 2026, Jasper ran the local Docker demo with his own resume and selected **Data Scientist (DS)** plus both **Campus hire** and **New grad / 0–2 years**. The resume itself is not included here. The run ID was `bcf651c501754b418ceb4cdc61027604`.
-
-| Artifact | What it shows |
+| Requirement | Code, instructions, and evidence |
 | --- | --- |
-| [`status.json`](status.json) | Run `complete`; 89 jobs in the preference-filtered pool, 20 retrieval candidates, and 20 jobs matched. |
-| [`retrieval.json`](retrieval.json) | The DS pool had 89 jobs. Resume evidence was embedded with `gemini-embedding-001`; the top 40 by vector similarity were reranked with BM25 and reciprocal rank fusion, and 20 candidate job IDs were selected for detailed matching. It includes ranking scores and a hash of the query text, but no resume text. |
-| [`stage-log-excerpts.txt`](stage-log-excerpts.txt) | Selected lines from the three actual stage logs, retaining model-call timing, extraction and matching counts, and report creation while omitting resume quotations and private paths. |
-| [`result-summary.json`](result-summary.json) | Sanitized final output: eight displayed job cards with job metadata and decision fields, without the resume-derived `notes`. |
+| Reproduce training and W&B tracking | [Vertex training guide](../cloud/line_classifier_train/README.md), [classifier experiments](../src/line-classifier/README.md), and [Model 3 W&B run](https://forge.coreweave.com/wandb/jasperrrliu-harvard-university/ms3-run/runs/rbj0y7z7). The run below records the completed five-epoch training history. |
+| Run the ML preprocessing pipeline | [Six-step Vertex preprocessing guide](../cloud/README.md#first-vertex-preprocessing-run) and the completed run below. |
+| Deploy the service | [Cloud Run serving guide](../cloud/line_classifier_serve/README.md) gives the image build, configuration, and deployment commands for the line-classifier model service. |
+| Access and test the API | [Request contract and example calls](../cloud/line_classifier_serve/README.md) and the [root README example](MS3-README.md#milestone-3-deliverables). The live `/predict` response is shown below. |
+| Train and gate a model in a pipeline | [Three-step Vertex pipeline guide](../cloud/line_classifier_train/README.md#pipeline-prepare-train-evaluate): prepare, train, evaluate for classifier Model 1. The completed run is described below. |
+| Related skills in the app (experimental) | [Skill co-occurrence library](../src/skill-factor/README.md): method, evaluation, the line on each job card, and the API route. A job card is shown below. |
 
-The 89-job pool matches the saved job snapshot: 8 DS campus-hire jobs plus 81 DS new-grad jobs. This is a **retrieval-assisted matching** example; it is not a claim that the app currently uses a vector database or a generation-oriented RAG pipeline.
+The deployed `ms3-model` service classifies lines in a JD. The preprocessing
+pipeline prepares a job queue; it does not yet invoke the classifier or deploy
+the full JD parser. The classifier training pipeline trains Model 1 and is not
+connected to the deployed Model 3 service. The screenshots below document those
+separate completed pieces, not a connected end-to-end parsing pipeline.
 
-The [one-page run example](run-example.md) connects the input choices, retrieval context, detailed matching, and final display output. The original stage logs and full `result.json` were reviewed locally and remain outside Git because they contain resume-derived quotations. The files in this folder are selected/redacted evidence, not byte-for-byte copies of those private source files.
+## Running-system evidence
 
-## Where the remaining deliverable code lives
+### Model 3 training tracked in W&B
 
-| MS2 item | Repository location |
-| --- | --- |
-| Exact local setup and run instructions | [Root README](../README.md), [GCP setup](../docs/GCP_SETUP.md) |
-| Container definitions | [Compose](../compose.yaml), [local credential mount](../compose.local.yaml), [API Dockerfile](../src/api-service/Dockerfile), [frontend Dockerfile](../src/frontend-app/Dockerfile) |
-| Locked Python environment | [API pyproject](../src/api-service/pyproject.toml) and `uv.lock`; the JavaScript frontend uses its own `package.json`/lockfile |
-| Versioned job snapshot and parsed data | [Data-versioning notes](../docs/DATA_VERSIONING.md), `data/jobs/`, `data/processed/` |
-| Retrieval-assisted matching | [Retrieval module](../src/retrieval/retrieve.py), [request contract](../docs/REQUEST_CONTRACT.md), [one completed request](run-example.md) |
-| Working app skeleton | [App-flow screenshot](app-flow.jpg), [frontend](../src/frontend-app/), [FastAPI gateway](../src/api-service/app.py) |
+The five-epoch fine-tuned transformer run records training loss and validation
+F1 by epoch. [Open the run](https://forge.coreweave.com/wandb/jasperrrliu-harvard-university/ms3-run/runs/rbj0y7z7)
+to inspect its configuration, history, and model artifact.
 
-The current code does not implement chunk-level vector-DB integration. JD parsing and job-vector preparation run when the saved job snapshot changes; the interactive Compose app consumes those prepared files. These are scope limitations to explain in the presentation, not completed RAG deliverables.
+![Model 3 W&B run history](wandb-model3-history.png)
+
+### Vertex preprocessing pipeline
+
+The `careergraph-preprocess` run
+`careergraph-preprocess-run-tracker-2026-11-12-b135fcc5c3d7` completed all six
+steps in `us-central1`.
+
+![Six successful Vertex preprocessing steps](vertex-preprocess-success.png)
+
+### Cloud Run model service
+
+The `ms3-model` revision is healthy in `us-central1` and serves traffic on port
+8080 with 2 CPUs, 4 GiB of memory, and concurrency 1.
+
+![Healthy Cloud Run service revision](cloud-run-service.png)
+
+### Deployed API response
+
+The response came from a request to the deployed Cloud Run `/predict` URL. It
+returns a score and `keep` decision for each JD line.
+
+![Deployed predict endpoint response](cloud-run-predict.png)
+
+### Classifier training pipeline
+
+The `careergraph-line-classifier` run
+`careergraph-line-classifier-20261113234627` completed its three steps
+(prepare, train, evaluate) in `us-central1` in 8 minutes. It ran in a team
+member's own GCP project (`ap-215`) under a dedicated service account. Model 1
+reached test F1 `0.9048` against a required `0.88`. The
+[pipeline guide](../cloud/line_classifier_train/README.md#completed-run-2026-11-14-0446-utc)
+records the image digest, the source commit, and the output location.
+
+![Three successful classifier pipeline steps](vertex-classifier-pipeline-success.png)
+
+### Related skills on a job card
+
+The matches page of the local Compose app, built from this branch, with the
+synthetic sample resume. The last line of the card comes from the skill
+co-occurrence library.
+
+![Job card with a related skills line](related-skills-card.png)
+
+### CI on milestone3
+
+GitHub Actions runs the offline tests and the Docker start check on every push to `milestone3`.
+
+![Successful CI run on milestone3](ci-milestone3-success.png)

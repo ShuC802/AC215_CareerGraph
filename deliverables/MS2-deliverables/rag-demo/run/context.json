@@ -1,0 +1,68 @@
+{
+  "version": "jd-chunks-1500-overlap-200-gemini-v1",
+  "model": "gemini-embedding-001",
+  "region": "us-central1",
+  "dimensions": 768,
+  "chunks": [
+    {
+      "job_id": "src:d4145d95f60178abb57b",
+      "snapshot_id": "snap_2026-10-14",
+      "chunk_index": 2,
+      "start_char": 2600,
+      "end_char": 4100,
+      "text": " to support business and operational insights\nSupport data preparation activities, including data cleaning, transformation, and validation using Power Query and SQL\nHelp connect and integrate data from multiple sources, such as databases, spreadsheets, and business systems, into Power BI\nCreate and maintain basic DAX measures and calculations under guidance from senior analysts\nAssist with data modeling tasks, including building and validating relationships and tables used for reporting\nWrite SQL queries in Azure SQL Database to support reporting, data validation, and business analysis\nHelp create and maintain automated workflows in Power Automate for notifications, approvals, and recurring business processes\nSupport lightweight integrations and automation using Azure Functions where applicable\nPerform data quality checks and help identify data inconsistencies or anomalies\nSupport documentation of report definitions, data sources, data models, business logic, and workflow steps\nLearn and follow BI best practices related to data governance, security, and reporting standards\nQualifications\nCurrently pursuing a Bachelor’s degree in Data Analytics, Computer Science, Information Systems, Business Analytics, Engineering, or a related field\nFamiliarity with Power BI, Power Query, and DAX\nExperience using Excel for data analysis, such as PivotTables, formulas, charts, lookups, and basic dashboards\nPower Automate skills, such as flows, connectors, approvals, scheduled and event-based ",
+      "content_hash": "sha256:1a7119d476f4414a9856ca7611674a20c939d8c0f1893d1344a06f7290e8b5c3",
+      "similarity": 0.6741783382044934
+    },
+    {
+      "job_id": "src:d4145d95f60178abb57b",
+      "snapshot_id": "snap_2026-10-14",
+      "chunk_index": 3,
+      "start_char": 3900,
+      "end_char": 5400,
+      "text": "X\nExperience using Excel for data analysis, such as PivotTables, formulas, charts, lookups, and basic dashboards\nPower Automate skills, such as flows, connectors, approvals, scheduled and event-based triggers, conditions, loops, integrations, and error handling\nAzure SQL Database skills, such as writing queries, working with tables and views, joins, aggregations, stored procedures, triggers, and query optimization\nAzure Data Factory skills, such as linked services, datasets, copy activities, pipeline development, triggers, parameterization, monitoring, and error handling\nAzure Functions skills, such as Function Apps, triggers, bindings, service integrations, logging, troubleshooting, and serverless design\nFamiliarity with databases, data warehouses, or ETL concepts from classes, projects, or internships\nComfortable working with structured and imperfect data, with the ability to identify inconsistencies, improve data quality, learn new tools quickly, and operate effectively in a fast-paced environment\nInterest in building scalable, reliable data solutions that support better business decisions\nInternship experience and compensation\nThis is a paid, hourly U.S. internship. The applicable hourly rate is determined as part of the offer process and specified in the offer letter, depending on education level ranges form $35/hour to $55/hour. U.S. interns currently receive a $500-per-week housing/relocation stipend for the duration of the internship. Interns participate in Early Care",
+      "content_hash": "sha256:1a7119d476f4414a9856ca7611674a20c939d8c0f1893d1344a06f7290e8b5c3",
+      "similarity": 0.6704124437227532
+    },
+    {
+      "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+      "snapshot_id": "snap_2026-10-14",
+      "chunk_index": 3,
+      "start_char": 3900,
+      "end_char": 5400,
+      "text": "estions, finding how to work with your mentor and teammates effectively, and communicating the status of your work clearly\nPresent your work to the Data Science team, partner teams, and fellow interns\nWho you are\nAmbitious builder: You’re energized by building solutions without clear precedent and solving problems with far-reaching consequences. Successful Stripes are deeply curious, and prefer the joy of discovery to the comfort of certainty.\nRigorous thinker: You appreciate that things worth doing are rarely simple. You enjoy working on problems that have never been tackled before.\nAdaptable problem solver: You adapt quickly and treat obstacles as opportunities. At Stripe we embrace kindness while encouraging Stripes to take measured risks and act boldly, even in the absence of consensus.\nMinimum requirements\nEnrolled in a quantitative Bachelor’s or Master's degree program (e.g. Data Analytics, Statistics, Economics, Mathematics, etc.) with the expectation of graduating in December 2027 or spring/summer 2028\nExperience with SQL\nProficiency with AI tools to accelerate model development, analysis, and coding\nExperience communicating and collaborating with multidisciplinary stakeholders in a team environment\nPreferred qualifications\nExperience writing and debugging data pipelines\nDemonstrated ability to evaluate and receive feedback from mentors, peers, and stakeholders via experience from previous internships or other multi-person projects\nAbility to learn new systems and for",
+      "content_hash": "sha256:00ecdcbf7f09c983d63d1d666da247489289e1393c81bcc3b5a65709e5c50352",
+      "similarity": 0.6862110497163654
+    },
+    {
+      "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+      "snapshot_id": "snap_2026-10-14",
+      "chunk_index": 4,
+      "start_char": 5200,
+      "end_char": 5518,
+      "text": "Demonstrated ability to evaluate and receive feedback from mentors, peers, and stakeholders via experience from previous internships or other multi-person projects\nAbility to learn new systems and form an understanding of those systems, through independent research and working with a mentor and subject matter experts",
+      "content_hash": "sha256:00ecdcbf7f09c983d63d1d666da247489289e1393c81bcc3b5a65709e5c50352",
+      "similarity": 0.6719240081426704
+    },
+    {
+      "job_id": "src:3fb2cfad126157906f7d",
+      "snapshot_id": "snap_2026-10-14",
+      "chunk_index": 3,
+      "start_char": 3900,
+      "end_char": 5400,
+      "text": "estions, finding how to work with your mentor and teammates effectively, and communicating the status of your work clearly\nPresent your work to the Data Science team, partner teams, and fellow interns\nWho you are\nAmbitious builder: You’re energized by building solutions without clear precedent and solving problems with far-reaching consequences. Successful Stripes are deeply curious, and prefer the joy of discovery to the comfort of certainty.\nRigorous thinker: You appreciate that things worth doing are rarely simple. You enjoy working on problems that have never been tackled before.\nAdaptable problem solver: You adapt quickly and treat obstacles as opportunities. At Stripe we embrace kindness while encouraging Stripes to take measured risks and act boldly, even in the absence of consensus.\nMinimum requirements\nEnrolled in a quantitative Bachelor’s or Master's degree program (e.g. Data Analytics, Statistics, Economics, Mathematics, etc.) with the expectation of graduating in December 2027 or spring/summer 2028\nExperience with SQL\nProficiency with AI tools to accelerate model development, analysis, and coding\nExperience communicating and collaborating with multidisciplinary stakeholders in a team environment\nPreferred qualifications\nExperience writing and debugging data pipelines\nDemonstrated ability to evaluate and receive feedback from mentors, peers, and stakeholders via experience from previous internships or other multi-person projects\nAbility to learn new systems and for",
+      "content_hash": "sha256:00ecdcbf7f09c983d63d1d666da247489289e1393c81bcc3b5a65709e5c50352",
+      "similarity": 0.6862110497163654
+    },
+    {
+      "job_id": "src:3fb2cfad126157906f7d",
+      "snapshot_id": "snap_2026-10-14",
+      "chunk_index": 4,
+      "start_char": 5200,
+      "end_char": 5518,
+      "text": "Demonstrated ability to evaluate and receive feedback from mentors, peers, and stakeholders via experience from previous internships or other multi-person projects\nAbility to learn new systems and form an understanding of those systems, through independent research and working with a mentor and subject matter experts",
+      "content_hash": "sha256:00ecdcbf7f09c983d63d1d666da247489289e1393c81bcc3b5a65709e5c50352",
+      "similarity": 0.6719240081426704
+    }
+  ]
+}

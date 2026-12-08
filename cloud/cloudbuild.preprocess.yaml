@@ -1,0 +1,12 @@
+# Build from a local source upload; no GitHub/Cloud Build repository connection.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - src/job-pipeline/Dockerfile
+      - -t
+      - ${_IMAGE}
+      - .
+images:
+  - ${_IMAGE}

@@ -1,0 +1,7 @@
+name: careergraph
+description: CareerGraph on GKE Autopilot (cluster, static IP, run bucket, app pods)
+runtime:
+  name: python
+  options:
+    toolchain: pip
+    virtualenv: venv

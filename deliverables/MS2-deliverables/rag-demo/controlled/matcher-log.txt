@@ -1,0 +1,97 @@
+calling openai/gpt-oss-120b-maas ... (usually a few seconds; later runs use the cache)
+  getting a Google access token (gcloud application-default credentials) ...
+LLM answered in 34 s, 1211 prompt + 1412 output tokens
+Completed src:2ff8e0ba9f4dcbb2b5cd/baseline
+calling openai/gpt-oss-120b-maas ... (usually a few seconds; later runs use the cache)
+  getting a Google access token (gcloud application-default credentials) ...
+LLM answered in 34 s, 1867 prompt + 1146 output tokens
+Completed src:2ff8e0ba9f4dcbb2b5cd/context
+calling openai/gpt-oss-120b-maas ... (usually a few seconds; later runs use the cache)
+  getting a Google access token (gcloud application-default credentials) ...
+LLM answered in 40 s, 1859 prompt + 1360 output tokens
+Completed src:3fb2cfad126157906f7d/context
+calling openai/gpt-oss-120b-maas ... (usually a few seconds; later runs use the cache)
+  getting a Google access token (gcloud application-default credentials) ...
+LLM answered in 162 s, 1211 prompt + 1831 output tokens
+Completed src:3fb2cfad126157906f7d/baseline
+calling openai/gpt-oss-120b-maas ... (usually a few seconds; later runs use the cache)
+  getting a Google access token (gcloud application-default credentials) ...
+LLM answered in 162 s, 1315 prompt + 1907 output tokens
+Completed src:d4145d95f60178abb57b/baseline
+calling openai/gpt-oss-120b-maas ... (usually a few seconds; later runs use the cache)
+  getting a Google access token (gcloud application-default credentials) ...
+LLM answered in 156 s, 2196 prompt + 2342 output tokens
+Completed src:d4145d95f60178abb57b/context
+{
+  "report": "out/rag-quality-after-parser/current/report.json",
+  "metrics": {
+    "old": {
+      "baseline": {
+        "n": 30,
+        "strict": 14,
+        "lenient": 9,
+        "overclaim": 5,
+        "underclaim": 1,
+        "other": 1,
+        "acceptable": 23,
+        "strict_rate": 0.4666666666666667,
+        "acceptable_rate": 0.7666666666666667
+      },
+      "context": {
+        "n": 30,
+        "strict": 11,
+        "lenient": 7,
+        "overclaim": 9,
+        "underclaim": 2,
+        "other": 1,
+        "acceptable": 18,
+        "strict_rate": 0.36666666666666664,
+        "acceptable_rate": 0.6
+      }
+    },
+    "new": {
+      "baseline": {
+        "n": 30,
+        "strict": 14,
+        "lenient": 7,
+        "overclaim": 6,
+        "underclaim": 1,
+        "other": 2,
+        "acceptable": 21,
+        "strict_rate": 0.4666666666666667,
+        "acceptable_rate": 0.7
+      },
+      "context": {
+        "n": 30,
+        "strict": 12,
+        "lenient": 7,
+        "overclaim": 8,
+        "underclaim": 1,
+        "other": 2,
+        "acceptable": 19,
+        "strict_rate": 0.4,
+        "acceptable_rate": 0.6333333333333333
+      }
+    }
+  },
+  "cost_telemetry": {
+    "baseline": {
+      "judge_calls": 3,
+      "cache_hits": 0,
+      "uncached_calls": 3,
+      "unknown_cache_status": 0,
+      "retries": 0,
+      "observed_prompt_tokens": 3737,
+      "observed_completion_tokens": 5150
+    },
+    "context": {
+      "judge_calls": 3,
+      "cache_hits": 0,
+      "uncached_calls": 3,
+      "unknown_cache_status": 0,
+      "retries": 0,
+      "observed_prompt_tokens": 5922,
+      "observed_completion_tokens": 4848
+    }
+  }
+}

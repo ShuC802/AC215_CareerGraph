@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import traceback
+import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -19,20 +20,49 @@ from fastapi.middleware.cors import CORSMiddleware
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src" / "retrieval"))
-from retrieve import JDS, JOBS, load_catalog, shortlist  # noqa: E402
+from retrieve import JDS, JOBS, RERANK_VERSION, load_catalog, project_id, shortlist  # noqa: E402
+from catalog import Catalog, load_catalog_release  # noqa: E402
+from boilerplate import VERSION as BOILERPLATE_VERSION, strip_boilerplate  # noqa: E402
+from careergraph_jobs.storage import ObjectStore  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
-from recommender import build_report  # noqa: E402
+from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
+from skill_predictions import related_skills, router as skill_predictions_router  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
+SAMPLE_PROFILE = REPO / "data" / "demo" / "sample_resume_profile.json"
+OFFLINE_UPLOAD_MESSAGE = ("This app is running in offline demo mode (no Google Cloud project is configured), "
+                          "so it can only use the sample resume. To read your own resume, set GCP_PROJECT_ID "
+                          "in .env and sign in with `gcloud auth application-default login`.")
 MAX_BYTES = 10 * 1024 * 1024
 ROLES = {"DA", "DS", "MLE", "DE"}
 LEVELS = {"intern", "campus", "new_grad"}
-POOL = ThreadPoolExecutor(max_workers=1)
+# Runs processed at the same time in one API process (each run calls the LLM; keep this small).
+POOL = ThreadPoolExecutor(max_workers=int(os.getenv("CAREERGRAPH_RUN_WORKERS", "1")))
+RUN_STORE_ROOT = os.getenv("CAREERGRAPH_RUN_STORE")
+RUN_STORE = ObjectStore(RUN_STORE_ROOT) if RUN_STORE_ROOT else None
 
 app = FastAPI(title="CareerGraph demo API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
                    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["*"])
+app.include_router(skill_predictions_router)
+
+
+def offline_mode() -> bool:
+    """Offline demo mode: no LLM or embedding calls.
+
+    CAREERGRAPH_OFFLINE=1 forces it; =auto (the Docker Compose default) turns it on only when no
+    Google Cloud project is configured, so `docker compose up` works without credentials.
+    Unset or 0 keeps the normal cloud-backed pipeline."""
+    setting = os.environ.get("CAREERGRAPH_OFFLINE", "").strip().lower()
+    if setting in {"1", "true", "yes"}:
+        return True
+    if setting == "auto":
+        try:
+            project_id()
+        except ValueError:
+            return True
+    return False
 
 
 def now() -> str:
@@ -44,6 +74,8 @@ def write_json(path: Path, value: dict) -> None:
     temp = path.with_suffix(path.suffix + ".tmp")
     temp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
     temp.replace(path)
+    if RUN_STORE and path.is_relative_to(RUNS):
+        RUN_STORE.write_json(f"resume-runs/{path.relative_to(RUNS).as_posix()}", value, create_only=False)
 
 
 def state(folder: Path, status: str, stage: str, **extra) -> None:
@@ -61,10 +93,14 @@ def command(folder: Path, stage: str, args: list[str]) -> None:
         raise RuntimeError(f"{stage} exited with code {completed.returncode}; see {stage}.log")
 
 
+# ponytail: free-text place list; it misses places it does not name and flags US towns named
+# after them (Panama City, FL). Upgrade: a country field from the ingestion pipeline.
 NON_US_LOCATIONS = re.compile(
-    r"\b(?:India|United Arab Emirates|Dubai|Abu Dhabi|Colombia|Bogota|Canada|Toronto|"
-    r"United Kingdom|London|Sweden|Stockholm|Malaysia|Kuala Lumpur|Penang|"
-    r"Kazakhstan|Almaty|France|Paris|Brazil|Sao Paulo|Singapore)\b", re.I)
+    r"\b(?:India|Hyderabad|United Arab Emirates|Dubai|Abu Dhabi|Colombia|Bogota|Canada|Canadian|Toronto|"
+    r"United Kingdom|London|Ireland|Sweden|Stockholm|Norway|Malaysia|Kuala Lumpur|Penang|"
+    r"Kazakhstan|Almaty|France|Paris|Bordeaux|Brazil|Sao Paulo|(?<!New )Mexico|Panama|Singapore|"
+    r"Asia|China|Korea|Seoul|Cheonan|Spain|Barcelona|Italy|Trento|Czech|Prague|Poland|Lithuania|"
+    r"Serbia|Belgrade|Bulgaria|Cyprus|Ukraine)\b", re.I)
 NATIONALITY_RESTRICTION = re.compile(
     r"\b(?:Emirati|Saudi|UAE|U\.S\.|US)\s+(?:National|Citizen)(?:s|ship)?\b", re.I)
 
@@ -72,18 +108,75 @@ NATIONALITY_RESTRICTION = re.compile(
 def posting_warnings(job: dict) -> list[str]:
     warnings = []
     location = job.get("location") or ""
-    if NON_US_LOCATIONS.search(location):
+    folded = "".join(c for c in unicodedata.normalize("NFKD", location) if not unicodedata.combining(c))  # São -> Sao
+    if NON_US_LOCATIONS.search(folded):
         warnings.append(f"Listed location: {location}. Confirm location and work authorization before applying.")
     if NATIONALITY_RESTRICTION.search(job["title"]):
         warnings.append("The title states a nationality or citizenship restriction; confirm eligibility in the original posting.")
     return warnings
 
 
-def view(report: dict) -> dict:
+def catalog_rows(catalog: Catalog | None = None):
+    return load_catalog(catalog.jobs, catalog.jds) if catalog and catalog.release_id != "legacy_baseline" else load_catalog()
+
+
+def level_bases(catalog: Catalog | None) -> dict[str, str]:
+    """job_id -> level_basis from the release's job_levels.jsonl ("title", "unspecified", ...).
+
+    "unspecified" means the posting states neither a level in its title nor an experience
+    minimum, so the pipeline listed it as new_grad by default. Older releases have no file."""
+    if catalog is None or catalog.levels is None:
+        return {}
+    rows = (json.loads(line) for line in catalog.levels.read_text(encoding="utf-8").splitlines() if line.strip())
+    return {row["job_id"]: row.get("level_basis") for row in rows}
+
+
+def related(jd: dict, catalog: Catalog | None = None) -> dict | None:
+    """Related skills for one job card, from the postings of the card's catalog.
+    The experimental line must never break the matches page."""
+    try:
+        return related_skills(jd, catalog)
+    except Exception:
+        traceback.print_exc()
+        return None
+
+
+PLAN_SIZE = 5
+
+
+def plan(report: dict, reach: list[str], by_id: dict) -> dict:
+    """The recommender's cross-job lists, limited to `reach`: jobs within reach that the cards also trust.
+
+    One entry per job (required wins over preferred), jobs in rank order, most-required items first.
+    Reports without these lists give an empty plan."""
+    def items(section: str) -> list[dict]:
+        found = []
+        for item in report.get(section, []):
+            priority = {}
+            for where in item["jobs"]:
+                if priority.get(where["job_id"]) != "required":
+                    priority[where["job_id"]] = where["priority"]
+            jobs = [{"job_id": job_id, "company": by_id[job_id]["company"], "title": by_id[job_id]["title"],
+                     "priority": priority[job_id]} for job_id in reach if job_id in priority]
+            if jobs:
+                found.append({"label": item.get("skill") or item["name"],
+                              **({"kind": item["kind"]} if "kind" in item else {}),
+                              "required_in": sum(job["priority"] == "required" for job in jobs), "jobs": jobs})
+        # Equally important items: a named skill before a JD sentence, because it is the more concrete advice.
+        return sorted(found, key=lambda entry: (-entry["required_in"], -len(entry["jobs"]),
+                                                entry.get("kind") == "capability", entry["label"]))
+
+    show, build = items("show_on_resume"), items("to_build")
+    return {"within_reach": len(reach), "show_on_resume": show[:PLAN_SIZE], "to_build": build[:PLAN_SIZE],
+            "more_show_on_resume": max(0, len(show) - PLAN_SIZE), "more_to_build": max(0, len(build) - PLAN_SIZE)}
+
+
+def view(report: dict, catalog: Catalog | None = None) -> dict:
     """Join internal report IDs with job metadata and guard uncertain recommendations."""
-    jobs, jds = load_catalog()
+    jobs, jds = catalog_rows(catalog)
     by_id = {job["job_id"]: job for job in jobs}
-    cards = []
+    bases = level_bases(catalog)
+    cards, trusted = [], set()
     for advice in report["jobs"]:
         job = by_id[advice["job_id"]]
         jd = jds[advice["job_id"]]
@@ -93,27 +186,33 @@ def view(report: dict) -> dict:
         restricted = bool(NATIONALITY_RESTRICTION.search(job["title"]))
         if not assessable:
             warnings.append("No assessable required requirements were extracted; coverage and readiness cannot be assessed.")
+        elif not restricted:
+            trusted.add(job["job_id"])
         cards.append({"job_id": job["job_id"], "rank": advice["rank"],
                       "snapshot_id": job["snapshot_id"],
                       "company": job["company"], "title": job["title"],
                       "location": job.get("location"), "url": job["source"]["url"],
                       "role_family": job["role_family"], "level": job["level"],
+                      "level_basis": bases.get(job["job_id"]),
                       "action": "needs_review" if not assessable or restricted else advice["action"],
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
                       "notes": advice["notes"], "more_notes": advice["more_notes"],
+                      "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
     cards = cards[:8]
+    reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
-            "showing": len(cards), "phase": "complete", "jobs": cards}
+            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id)}
 
 
-def preliminary(retrieval: dict) -> dict:
+def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:
     """Retrieval candidates only: no eligibility or match claim before detailed matching."""
-    jobs, _ = load_catalog()
+    jobs, _ = catalog_rows(catalog)
     by_id = {job["job_id"]: job for job in jobs}
+    bases = level_bases(catalog)
     cards = []
     for rank, job_id in enumerate(retrieval["job_ids"], 1):
         job = by_id[job_id]
@@ -121,11 +220,20 @@ def preliminary(retrieval: dict) -> dict:
         cards.append({"job_id": job_id, "rank": rank, "company": job["company"],
                       "title": job["title"], "location": job.get("location"),
                       "url": job["source"]["url"], "role_family": job["role_family"],
-                      "level": job["level"], "action": "preliminary",
+                      "level": job["level"], "level_basis": bases.get(job_id), "action": "preliminary",
                       "eligibility": None, "required_coverage": None,
                       "notes": [], "more_notes": 0, "quality_warning": " ".join(warnings) or None})
     return {"phase": "preliminary", "pool_count": retrieval["pool_count"],
             "candidate_count": len(cards), "showing": min(8, len(cards)), "jobs": cards[:8]}
+
+
+def retrieval_mode() -> str:
+    if offline_mode():
+        return f"{RERANK_VERSION}+offline"
+    if os.environ.get("RETRIEVAL_DATABASE_URL"):
+        from chunk_store import VERSION
+        return f"{RERANK_VERSION}+{VERSION}"
+    return RERANK_VERSION
 
 
 def saved_run(content: bytes, preferences: dict) -> str | None:
@@ -140,7 +248,11 @@ def saved_run(content: bytes, preferences: dict) -> str | None:
         try:
             status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
             prior = json.loads((folder / "preferences.json").read_text(encoding="utf-8"))
+            mode_file = folder / "retrieval_mode.json"
+            mode = json.loads(mode_file.read_text(encoding="utf-8"))["mode"] if mode_file.exists() else RERANK_VERSION
+            version = json.loads((folder / "report.json").read_text(encoding="utf-8")).get("recommender_version", "")
             if status["status"] != "complete" or prior != preferences \
+                    or mode != retrieval_mode() or version.split("+")[0] != RECOMMENDER_VERSION \
                     or (folder / "report.json").stat().st_mtime < catalog_time:
                 continue
             resume_file = next(folder.glob("resume.*"))
@@ -151,7 +263,7 @@ def saved_run(content: bytes, preferences: dict) -> str | None:
     return None
 
 
-def partial_result(folder: Path) -> dict | None:
+def partial_result(folder: Path, catalog: Catalog | None = None) -> dict | None:
     """Build a provisional report from finished per-job matches only."""
     matches_dir = folder / "matches"
     match_files = sorted(path for path in matches_dir.glob("*.json") if path.name != "ranking.json")
@@ -164,41 +276,56 @@ def partial_result(folder: Path) -> dict | None:
     report, problems = build_report(resume, [(match, jds[match["job_id"]]) for match in matches])
     if problems:
         return None
-    result = view(report)
+    result = view(report, catalog)
     result["phase"] = "partial"
     result["candidate_count"] = json.loads((folder / "preliminary.json").read_text(encoding="utf-8"))["candidate_count"]
     return result
 
 
-def process(folder: Path, input_name: str, preferences: dict) -> None:
+def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog | None = None) -> None:
     try:
+        offline = offline_mode()
         state(folder, "running", "resume_parsing")
         resume_path = folder / input_name
         profile_dir = folder / "profile"
-        command(folder, "resume_parsing", [str(REPO / "src" / "resume-extractor" / "extract.py"),
-                                           str(resume_path), "--resume-id", folder.name,
-                                           "--out", str(profile_dir)])
+        if offline:
+            # The demo profile is the sample resume, already structured; no LLM call.
+            if input_name != "resume.txt":
+                raise RuntimeError(OFFLINE_UPLOAD_MESSAGE)
+            demo = json.loads(SAMPLE_PROFILE.read_text(encoding="utf-8"))
+            write_json(profile_dir / "resume_profile.json", {**demo, "resume_id": folder.name})
+        else:
+            command(folder, "resume_parsing", [str(REPO / "src" / "resume-extractor" / "extract.py"),
+                                               str(resume_path), "--resume-id", folder.name,
+                                               "--out", str(profile_dir)])
         profile = json.loads((profile_dir / "resume_profile.json").read_text(encoding="utf-8"))
 
         state(folder, "running", "retrieval")
-        retrieval = shortlist(profile, preferences)
+        catalog = catalog or load_catalog_release()
+        retrieval = shortlist(profile, preferences, index_path=catalog.vectors,
+                              jobs_path=catalog.jobs, jds_path=catalog.jds, offline=offline)
         write_json(folder / "retrieval.json", retrieval)
-        write_json(folder / "preliminary.json", preliminary(retrieval))
+        write_json(folder / "preliminary.json", preliminary(retrieval, catalog))
         chosen = set(retrieval["job_ids"])
         if not chosen:
-            empty = {"resume_id": profile["resume_id"], "recommender_version": "recommender-v0.4",
+            empty = {"resume_id": profile["resume_id"], "recommender_version": RECOMMENDER_VERSION,
                      "jobs": [], "jobs_within_reach": [],
                      "show_on_resume": [], "to_build": []}
             write_json(folder / "report.json", empty)
-            write_json(folder / "result.json", view(empty))
+            write_json(folder / "result.json", view(empty, catalog))
             state(folder, "complete", "complete", pool_count=0, candidate_count=0)
             return
-        selected_jds = []
-        for line in JDS.read_text(encoding="utf-8").splitlines():
+        selected_jds, removed = [], {}
+        for line in catalog.jds.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 jd = json.loads(line)
                 if jd["job_id"] in chosen:
+                    # Temporary: drop employer boilerplate the parser kept (see boilerplate.py).
+                    jd, dropped = strip_boilerplate(jd)
                     selected_jds.append(jd)
+                    if dropped:
+                        removed[jd["job_id"]] = dropped
+        write_json(folder / "boilerplate_removed.json", {"version": BOILERPLATE_VERSION, "jobs": removed})
         shortlist_path = folder / "shortlist.jsonl"
         shortlist_path.write_text("\n".join(json.dumps(j, ensure_ascii=False) for j in selected_jds) + "\n",
                                   encoding="utf-8")
@@ -206,11 +333,18 @@ def process(folder: Path, input_name: str, preferences: dict) -> None:
         state(folder, "running", "matching", pool_count=retrieval["pool_count"],
               candidate_count=len(chosen))
         matches = folder / "matches"
-        command(folder, "matching", [str(REPO / "src" / "matcher" / "match.py"),
-                                     "--resume", str(profile_dir / "resume_profile.json"),
-                                     "--preferences", str(folder / "preferences.json"),
-                                     "--jobs", str(JOBS), "--jd", str(shortlist_path),
-                                     "--out", str(matches), "--workers", "2"])
+        match_args = [str(REPO / "src" / "matcher" / "match.py"),
+                      "--resume", str(profile_dir / "resume_profile.json"),
+                      "--preferences", str(folder / "preferences.json"),
+                      "--jobs", str(catalog.jobs), "--jd", str(shortlist_path),
+                      "--out", str(matches), "--workers", "2"]
+        if offline:
+            match_args.append("--offline")  # LLM-routed requirements are reported as not checked
+        if "context" in retrieval:
+            context_path = folder / "context.json"
+            write_json(context_path, retrieval["context"])
+            match_args += ["--context", str(context_path)]
+        command(folder, "matching", match_args)
 
         state(folder, "running", "recommendation", pool_count=retrieval["pool_count"],
               candidate_count=len(chosen))
@@ -219,17 +353,35 @@ def process(folder: Path, input_name: str, preferences: dict) -> None:
                                            "--matches", str(matches), "--jd", str(shortlist_path),
                                            "--out", str(folder / "report.json")])
         report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
-        write_json(folder / "result.json", view(report))
+        write_json(folder / "result.json", view(report, catalog))
         state(folder, "complete", "complete", pool_count=retrieval["pool_count"],
               candidate_count=len(chosen), matched_count=len(report["jobs"]))
     except Exception as exc:  # Keep the upload route responsive; details stay in local logs.
         (folder / "error.log").write_text(traceback.format_exc(), encoding="utf-8")
+        print(f"run {folder.name} failed:\n{traceback.format_exc()}", file=sys.stderr)  # kubectl logs
         state(folder, "failed", "failed", message=str(exc))
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True, "api_version": "progressive-v1"}
+    return {"ok": True, "api_version": "progressive-v1", "mode": "offline" if offline_mode() else "online"}
+
+
+@app.get("/catalog")
+def catalog_info() -> dict:
+    """Which job catalog new requests will use: the repository baseline or a pinned release."""
+    try:
+        catalog = load_catalog_release()
+        jobs, _ = catalog_rows(catalog)
+    except Exception as exc:  # e.g. no access to the configured store
+        raise HTTPException(503, f"Job catalog is unavailable: {str(exc)[:200]}") from exc
+    counts: dict[str, dict[str, int]] = {}
+    for job in jobs:
+        by_level = counts.setdefault(job["role_family"], {})
+        by_level[job["level"]] = by_level.get(job["level"], 0) + 1
+    return {"release_id": catalog.release_id,
+            "source": "repository baseline" if catalog.release_id == "legacy_baseline" else "release store",
+            "job_count": len(jobs), "counts": counts}
 
 
 @app.post("/runs", status_code=202)
@@ -242,6 +394,8 @@ async def start(resume_file: UploadFile | None = File(None),
     if not role_families or not levels or len(role_families) != len(set(role_families)) \
             or len(levels) != len(set(levels)) or set(role_families) - ROLES or set(levels) - LEVELS:
         raise HTTPException(422, "Choose valid, nonduplicate roles and levels")
+    if not sample_resume and offline_mode():
+        raise HTTPException(422, OFFLINE_UPLOAD_MESSAGE)
     if sample_resume:
         name, content = "sample_resume.txt", SAMPLE.read_bytes()
     else:
@@ -256,19 +410,57 @@ async def start(resume_file: UploadFile | None = File(None),
     if not content or len(content) > MAX_BYTES:
         raise HTTPException(422, "Resume must be nonempty and at most 10 MB")
     preferences = {"role_families": role_families, "levels": levels}
-    if not fresh:
+    catalog = load_catalog_release()
+    if not fresh and catalog.release_id == "legacy_baseline" and RUN_STORE is None:
         existing = saved_run(content, preferences)
         if existing:
             return {"run_id": existing, "status": "complete", "reused": True}
     run_id = uuid.uuid4().hex
-    folder = RUNS / run_id
-    folder.mkdir(parents=True)
     suffix = Path(name).suffix.lower()
     input_name = "resume" + suffix
+    if RUN_STORE:
+        RUN_STORE.write_bytes(f"resume-runs/{run_id}/{input_name}", content)
+        RUN_STORE.write_json(f"resume-runs/{run_id}/preferences.json", preferences)
+        RUN_STORE.write_json(f"resume-runs/{run_id}/request.json",
+                             {"run_id": run_id, "input_name": input_name, "release_id": catalog.release_id})
+        RUN_STORE.write_json(f"resume-runs/{run_id}/status.json",
+                             {"run_id": run_id, "status": "queued", "stage": "queued", "updated_at": now()})
+        if not os.getenv("CAREERGRAPH_TASKS_QUEUE"):
+            # Kubernetes: several API pods share one run store. This pod does the work; every
+            # status and result file it writes is mirrored to the store (write_json), so a poll
+            # that lands on any other pod reads the same state.
+            folder = RUNS / run_id
+            folder.mkdir(parents=True)
+            (folder / input_name).write_bytes(content)
+            write_json(folder / "preferences.json", preferences)
+            write_json(folder / "release.json", {"release_id": catalog.release_id})
+            write_json(folder / "retrieval_mode.json", {"mode": retrieval_mode()})
+            POOL.submit(process, folder, input_name, preferences, catalog)
+            return {"run_id": run_id, "status": "queued", "release_id": catalog.release_id}
+        try:
+            from google.cloud import tasks_v2
+            worker_url = os.environ["CAREERGRAPH_WORKER_URL"].rstrip("/")
+            queue = os.environ["CAREERGRAPH_TASKS_QUEUE"]
+            service_account = os.environ["CAREERGRAPH_TASKS_SA"]
+            tasks_v2.CloudTasksClient().create_task(parent=queue, task={"http_request": {
+                "http_method": tasks_v2.HttpMethod.POST,
+                "url": f"{worker_url}/process/{run_id}",
+                "oidc_token": {"service_account_email": service_account, "audience": worker_url},
+            }})
+        except Exception as exc:
+            RUN_STORE.write_json(f"resume-runs/{run_id}/status.json",
+                                 {"run_id": run_id, "status": "dispatch_failed", "stage": "queued",
+                                  "updated_at": now(), "message": str(exc)[:200]}, create_only=False)
+            raise HTTPException(503, "Could not queue resume processing") from exc
+        return {"run_id": run_id, "status": "queued", "release_id": catalog.release_id}
+    folder = RUNS / run_id
+    folder.mkdir(parents=True)
     (folder / input_name).write_bytes(content)
     write_json(folder / "preferences.json", preferences)
+    write_json(folder / "release.json", {"release_id": catalog.release_id})
+    write_json(folder / "retrieval_mode.json", {"mode": retrieval_mode()})
     state(folder, "queued", "queued")
-    POOL.submit(process, folder, input_name, preferences)
+    POOL.submit(process, folder, input_name, preferences, catalog)
     return {"run_id": run_id, "status": "queued"}
 
 
@@ -287,18 +479,33 @@ def re_full_run_id(value: str) -> bool:
 
 @app.get("/runs/{run_id}")
 def get_run(run_id: str) -> dict:
+    if RUN_STORE:
+        if not re_full_run_id(run_id) or not RUN_STORE.exists(f"resume-runs/{run_id}/status.json"):
+            raise HTTPException(404, "Run not found")
+        return RUN_STORE.read_json(f"resume-runs/{run_id}/status.json")
     return json.loads((run_folder(run_id) / "status.json").read_text(encoding="utf-8"))
 
 
 @app.get("/runs/{run_id}/result")
 def get_result(run_id: str) -> dict:
+    if RUN_STORE:
+        if not re_full_run_id(run_id) or not RUN_STORE.exists(f"resume-runs/{run_id}/status.json"):
+            raise HTTPException(404, "Run not found")
+        for name in ("result.json", "preliminary.json"):
+            key = f"resume-runs/{run_id}/{name}"
+            if RUN_STORE.exists(key):
+                return RUN_STORE.read_json(key)
+        raise HTTPException(409, "Candidates are not ready")
     folder = run_folder(run_id)
+    release_file = folder / "release.json"
+    release_id = json.loads(release_file.read_text(encoding="utf-8"))["release_id"] if release_file.exists() else None
+    catalog = load_catalog_release(release_id)
     status = json.loads((folder / "status.json").read_text(encoding="utf-8"))
     if status["status"] == "complete":
         report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
-        return view(report)
+        return view(report, catalog)
     if status["stage"] in {"matching", "recommendation"}:
-        partial = partial_result(folder)
+        partial = partial_result(folder, catalog)
         if partial:
             return partial
     if (folder / "preliminary.json").exists():

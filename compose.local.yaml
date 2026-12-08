@@ -4,6 +4,8 @@ services:
   api:
     environment:
       GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcp-adc.json
+      # Project for Cloud Storage client calls (reading a release from gs://...).
+      GOOGLE_CLOUD_PROJECT: ${GCP_PROJECT_ID:-}
     volumes:
       - type: bind
         source: ${GOOGLE_APPLICATION_CREDENTIALS_FILE:?Set the absolute path to your local ADC JSON}

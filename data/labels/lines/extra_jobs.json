@@ -1,0 +1,3002 @@
+[
+  {
+    "job_id": "x2:greenhouse:8882305002",
+    "company": "Via",
+    "title": "Business Development Associate, AI Labs",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/via/jobs/8882305002",
+    "description_sha256": "379242a1863dd1a343ffa00ca0662f9666abb91c3073fb955509497a688d72a4",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4123863008",
+    "company": "Cresta",
+    "title": "Machine Learning Engineering Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/cresta/jobs/4123863008",
+    "description_sha256": "914ef183b0d403e22c02708d03dea67b5491d9e2994a3547ec7c2a88c320079d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8287385",
+    "company": "Waymo",
+    "title": "2027 Summer Intern, MS/PhD, Software Engineer, ML Frameworks and Efficiency",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=8287385",
+    "description_sha256": "646bf72c57f16815c7ef4b8c8eabe071ed893bbf28f25a3e736a08cd9afd2c10",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8233953",
+    "company": "DoorDash",
+    "title": "Machine Learning Intern (PhD) - Summer 2027",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/doordashusa/jobs/8233953",
+    "description_sha256": "ac8b9f2dc4e8567a8545d9046dbb575586e8614954c6029a688cbe2f847d16ad",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8257159",
+    "company": "Waymo",
+    "title": "2027 Summer Intern, MS/PhD, ML Systems & Behavior Discovery",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=8257159",
+    "description_sha256": "7370adb30ec1e8b54bb1c2d6fe9023d7941502cdeb7589517f3a7f8ca9a39cf0",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8244922",
+    "company": "Pinterest",
+    "title": "Machine Learning Intern 2027 (Dublin)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.pinterestcareers.com/jobs/?gh_jid=8244922",
+    "description_sha256": "a4938a42a8d36fa67290089a30b294d399eb97c76a248bda4868867903c7bd1a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8817974002",
+    "company": "Lyft",
+    "title": "PhD Machine Learning Software Engineer Intern (Summer 2027)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://app.careerpuck.com/job-board/lyft/job/8817974002?gh_jid=8817974002",
+    "description_sha256": "827eb6ae68ea2c12d150d51f4ceb26dfad0eb37e66c068687b95c42287604525",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8888721002",
+    "company": "Duolingo",
+    "title": "Data Scientist, Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.duolingo.com/jobs/8888721002?gh_jid=8888721002",
+    "description_sha256": "7ff0d7d0276db96c9dc1402995f2ea645fa74b00e5a818c0691513458330fddc",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8197899",
+    "company": "Waymo",
+    "title": "2027 Summer Intern, PhD, Safety Research, Human Behavior Analytics",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=8197899",
+    "description_sha256": "2428c3d92b1cff55c1ac454a0588983405b9e75e662dd697b3a6b06f233465ae",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8014300003",
+    "company": "Celonis",
+    "title": "Associate (AI) Solution Consultant (Scale EMEA/French-Speaking) - Orbit Program",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/celonis/jobs/8014300003?gh_jid=8014300003",
+    "description_sha256": "3e36b22f21e5b0cd545ee9dd628da1b1673c1fd8d16750cca9669cd129f14ebf",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:b9e1ff15-d52a-46d5-abf0-26460f2a116c",
+    "company": "Perplexity",
+    "title": "Internship - Machine Learning Research Engineer",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/perplexity/b9e1ff15-d52a-46d5-abf0-26460f2a116c",
+    "description_sha256": "a0feafc92cdcad3aee3e3c4270a7dff16d61e0775172f14a6d19016a1c28d00a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8204111",
+    "company": "DoorDash",
+    "title": "Machine Learning Intern (Masters) - Summer 2027",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/doordashusa/jobs/8204111",
+    "description_sha256": "bc74625db1b3d910029f026bd3b9db57d2d5712b84683057b5d71e259b8bc89d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8306841",
+    "company": "Waymo",
+    "title": "2027 Summer Intern, PhD, AI Foundations - Recipes",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=8306841",
+    "description_sha256": "7197658fdd524d9333742d15372b3e03fdcf3a8bcd4c1955e77ae99c7cbcbf9d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:3835ec58-5e5a-4bd4-a076-4a8f89490011",
+    "company": "Nubank",
+    "title": "Nu AI Core Summer PhD Research Internship",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/nubank/3835ec58-5e5a-4bd4-a076-4a8f89490011",
+    "description_sha256": "5e11b6f90f9faac0ff20bf45b2570fb9f04ed4f13d3a10bf859cd1dba9168994",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8175471",
+    "company": "Coinbase",
+    "title": "Analytics Engineer Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.coinbase.com/careers/positions/8175471?gh_jid=8175471",
+    "description_sha256": "9dfbed282a3dc75486437d7f078886502ad903fa138a00f7e5f640421781af67",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:cf34f80e-fe5c-454d-bc9a-4c59993ffda0",
+    "company": "Quora",
+    "title": "Software Engineer New Grad, Machine Learning Platform - Quora (Remote)",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/quora/cf34f80e-fe5c-454d-bc9a-4c59993ffda0",
+    "description_sha256": "b6133e9d5f5cf3595db23ed61c6283e9417ea4786449b34e2fc1ebdc2484f812",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:6805896b-c5ff-412d-9490-0f0f0c6fd149",
+    "company": "Arena",
+    "title": "Associate General Counsel - AI Product & Privacy",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/arena/6805896b-c5ff-412d-9490-0f0f0c6fd149",
+    "description_sha256": "5c8355f23092ed3ece8b6c53ebc03289b8aa6982d85a2d1aa086409899e5f972",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7981557003",
+    "company": "Celonis",
+    "title": "Associate (AI) Solution Consultant (Nordics) - Orbit Program",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/celonis/jobs/7981557003?gh_jid=7981557003",
+    "description_sha256": "5ae343d8443357bb273c0dea8c61caa42b59650234a22e624bbecf1cd5cc9291",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4660340005",
+    "company": "Scale AI",
+    "title": "Machine Learning Fellow - Human Frontier Collective",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/scaleai/jobs/4660340005",
+    "description_sha256": "dd63859adbbcb3fbd4471c70f132b4324e858298f94d5b122c67b5aa907f7a92",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8802332002",
+    "company": "Lyft",
+    "title": "Software Engineer Intern, Machine Learning (Summer 2027 - Toronto)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://app.careerpuck.com/job-board/lyft/job/8802332002?gh_jid=8802332002",
+    "description_sha256": "2819b5d9ddf8a944416a2bb723bcf70341a26f397c71eda2d4e36f38e53d7e2d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7351061",
+    "company": "Nuro",
+    "title": "Software Engineer, AI Platform - Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://nuro.ai/careersitem?gh_jid=7351061",
+    "description_sha256": "95a8cbe3bd90590a5b14f1d91c8f233f8d9524aacfd0c6eb08dcaa5bc7cec387",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:418a8f32-1658-47d9-9450-ed3a6e947215",
+    "company": "Snowflake",
+    "title": "Software Engineer Intern AI/ML - Warsaw (2027)",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/snowflake/418a8f32-1658-47d9-9450-ed3a6e947215",
+    "description_sha256": "d653c3fde12cc33a33fb55ff76bae5837c42c7e1a96e5f709d42964517b90599",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8138080",
+    "company": "Pinterest",
+    "title": "Machine Learning Intern 2027 (Toronto)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.pinterestcareers.com/jobs/?gh_jid=8138080",
+    "description_sha256": "1a06b924fbcb72fdf7d639730f33d4deae90740aa77018d36fae7b065b0ec03a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8221238",
+    "company": "Coinbase",
+    "title": "Internal Audit Analytics Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.coinbase.com/careers/positions/8221238?gh_jid=8221238",
+    "description_sha256": "a49fc42d449a8499d359408b1d2aa8f0be5568d3895fb9a53da1f55e057de0a6",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:40659fe7-545e-4b08-b6d7-2567b18b9ed3",
+    "company": "Quora",
+    "title": "Machine Learning Engineer, New Grad - Quora (Remote)",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/quora/40659fe7-545e-4b08-b6d7-2567b18b9ed3",
+    "description_sha256": "88734b68b7f703060e7f41e2503794b9f1545f89c17e8b21cc3b5c74b4cda7ed",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:97e37c43-2298-42c8-bb4c-1bcfadc80af9",
+    "company": "Snowflake",
+    "title": "Product Marketing- Agentic Analytics Intern (Spring 2027)",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/snowflake/97e37c43-2298-42c8-bb4c-1bcfadc80af9",
+    "description_sha256": "df5f9d58115bf8c4b03f5e53d3d71f779db4c176c99d6376a726f0f4f111ed31",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:99c302d4-2772-4e23-bc03-55bfea905f66",
+    "company": "Marshmallow",
+    "title": "Junior Pricing Data Scientist",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/marshmallow/99c302d4-2772-4e23-bc03-55bfea905f66",
+    "description_sha256": "3e0b1327f6399b86fea2674c9712f9a63f05f8359e063f99fef368624694308d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4907416101",
+    "company": "IMC",
+    "title": "Graduate Deep Learning Researcher - New York",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.eu.greenhouse.io/imc/jobs/4907416101",
+    "description_sha256": "4a71e9999b0a9f7d59ebfa20475bb4e5c19635c7084730f8b7cc3c18105f1352",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8248060",
+    "company": "Waymo",
+    "title": "2027 Summer Intern, BS/MS/PhD, AI-driven ML Performance Engineering Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=8248060",
+    "description_sha256": "a70d160d6f462b7f3877d7b1f077a3aa2dd37aef2c5523dc251f838cf81ba04c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8345947",
+    "company": "Roku",
+    "title": "AI Engineering Internship Program (Summer 2027)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.weareroku.com/jobs/8345947?gh_jid=8345947",
+    "description_sha256": "a3e97d70a7c27f119842b58b767e90817197890da99248f9fe1d6dfbbe424d85",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4907400101",
+    "company": "IMC",
+    "title": "Quantitative Research Intern (PhD) - Summer 2027",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.eu.greenhouse.io/imc/jobs/4907400101",
+    "description_sha256": "15b2baa4418f70eedcb80e42218316a34432c4229fc0f2543bd2b99319380c06",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7979056003",
+    "company": "Celonis",
+    "title": "Associate Applied (AI) Value Engineer (UK) - Orbit Program",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/celonis/jobs/7979056003?gh_jid=7979056003",
+    "description_sha256": "e54419442a500d0c3932b44dd32ff26a6eef073a3aa5571cd1c47dacef6c9aa8",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8345954",
+    "company": "Roku",
+    "title": "AI Engineering Internship Program (Summer 2027)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.weareroku.com/jobs/8345954?gh_jid=8345954",
+    "description_sha256": "093113d96b1309d5bdf68bc60352deeadb0322b20fe236c553a6df1a10e74c40",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4914883101",
+    "company": "IMC",
+    "title": "Graduate Deep Learning Researcher  - London",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.eu.greenhouse.io/imc/jobs/4914883101",
+    "description_sha256": "d35fd19527b91dc13bc729c07d05e08da17f2a30ece8dc5f0b8afe2e8cfbc568",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8401231002",
+    "company": "Krafton",
+    "title": "[AI Research Div.] Research Scientist Intern - 독자 AI 파운데이션 모델 (2년 이상 / 인턴)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/krafton/jobs/8401231002",
+    "description_sha256": "e3cfb281fc32c2035dc7ea8211d399a6d5f1d1034887efe0f5d68ffb6951ec52",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7995509003",
+    "company": "Celonis",
+    "title": "Associate Applied (AI) Value Engineer (APAC) - Orbit Program",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/celonis/jobs/7995509003?gh_jid=7995509003",
+    "description_sha256": "d7858cbdbd23876699da81b28072789ea2c1581eb0fb37793d9da53416532c77",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5708589004",
+    "company": "Epic Games",
+    "title": "Machine Learning Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://epicgames.com/careers/jobs/5708589004?gh_jid=5708589004",
+    "description_sha256": "87496e5dd7635d78b86a211444bbc2689fff2979f3ba78cc89085f138754b261",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8882311002",
+    "company": "Via",
+    "title": "Partnerships Associate, AI Labs",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/via/jobs/8882311002",
+    "description_sha256": "5798e86a4633ae7d70eb2064d5ac6b47e0f142ba6daba2145bb622dd6af03513",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4907368101",
+    "company": "IMC",
+    "title": "Graduate Quantitative Researcher (BS/MS)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.eu.greenhouse.io/imc/jobs/4907368101",
+    "description_sha256": "e9adad113ab4d404d47b332938f66d6c87317d0d93e2057a7d9a868c350f44e3",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:1bad12df-f443-426f-9d09-e96fc780d698",
+    "company": "Snowflake",
+    "title": "AI Research Scientist, New Grad – Agents & Reinforcement Learning",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/snowflake/1bad12df-f443-426f-9d09-e96fc780d698",
+    "description_sha256": "87bd312e775f87bee74791855711a99784d0966a073def2f1a8731e491a502c8",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8233746",
+    "company": "Waymo",
+    "title": "2027 Summer Intern, MS/PhD, Software Engineer, Sys Intel & Machine Learning",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=8233746",
+    "description_sha256": "94d9bdce68df6b63163e6a9c97b597da4332f5403888da5b2005c7bc1060466a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7819725003",
+    "company": "Celonis",
+    "title": "Associate Applied (AI) Value Engineer (DACH) - Orbit Program",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/celonis/jobs/7819725003?gh_jid=7819725003",
+    "description_sha256": "4e261066aabc99b7589fabbb09fb35843f6e5d34da096c44215c4e97de3fc88d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8014366003",
+    "company": "Celonis",
+    "title": "Intern Applied AI Solution Consulting (Italy)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/celonis/jobs/8014366003?gh_jid=8014366003",
+    "description_sha256": "5d19558dbd78b63751511c35aed30618560cc088e6cb5451255802b852767014",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8870975002",
+    "company": "Faire",
+    "title": "Applied AI/ML Scientist, Intern - Winter 2027",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://boards.greenhouse.io/faire/jobs/8870975002?gh_jid=8870975002",
+    "description_sha256": "9d7f55653e31d7a14af5df3144480b90e654516f5f96172a6aeb3181e237c9a2",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:6118e5ce-36b0-4f9a-a0c4-34dceb46b9c1",
+    "company": "Saronic",
+    "title": "Enterprise Technology Intern - AI and Automation (Summer 2027)",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/saronic/6118e5ce-36b0-4f9a-a0c4-34dceb46b9c1",
+    "description_sha256": "deee931c7dc416fd556a627e23c8f6c1171d1d738a8a3eb7c3239d56c50db028",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:85947779-6b87-466a-98bc-30a640448c28",
+    "company": "Notion",
+    "title": "Software Engineer, Early Career (AI)",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/notion/85947779-6b87-466a-98bc-30a640448c28",
+    "description_sha256": "77d54796c5ae3a424939a7d5f66c8455b508048e161e92d11633d3762c892e33",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:2d2cce21-bba9-42e7-b1b8-e5cf83ebe4c2",
+    "company": "Veeva Systems",
+    "title": "Marketing Analytics - Client Services Associate - July 2027 Start Date - ADP",
+    "provider": "lever",
+    "early_career": true,
+    "official_url": "https://jobs.lever.co/veeva/2d2cce21-bba9-42e7-b1b8-e5cf83ebe4c2",
+    "description_sha256": "337c6cdd0c427dfc8d4237a6222e831907b051cd8c50e824bc740ab8cf0256fa",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6866538002",
+    "company": "Databricks",
+    "title": "Data Science Intern (2027 Start)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://databricks.com/company/careers/open-positions/job?gh_jid=6866538002",
+    "description_sha256": "9ee0d1b4745d63b2c308ac0474c9dade3dc30f0a9f78672476360a6e4439c05b",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4476000008",
+    "company": "Cresta",
+    "title": "Product Design Intern for AI and Human Agents Platform",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/cresta/jobs/4476000008",
+    "description_sha256": "b3ac7af9dc90c254ec877fbf6d19e592255cf49ffeb28533514e170c227b9d2c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:3743990016070676",
+    "company": "AbbVie",
+    "title": "Associate Data Scientist I",
+    "provider": "smartrecruiters",
+    "early_career": true,
+    "official_url": "https://jobs.smartrecruiters.com/AbbVie/3743990016070676-associate-data-scientist-i",
+    "description_sha256": "a13a1efe864b2eb307c4f7f3f459a2a1438e9299b95c3a73f469bbe81807aa0a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4661647005",
+    "company": "Scale AI",
+    "title": "Machine Learning Fellow - Human Frontier Collective (UK)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/scaleai/jobs/4661647005",
+    "description_sha256": "2ccb1d726f4fb852ca506305775981fc008917f16f02cd81ed37f0fc888a5400",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4465061009",
+    "company": "Lila Sciences",
+    "title": "Co-Op, AI Nucleic Acid Design",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/lilasciences/jobs/4465061009",
+    "description_sha256": "c9cd74b1464fd442b994bf21da4f8c9d022ce5fc7fd7bd81589c90d27ff0b969",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8229056002",
+    "company": "Jane Street",
+    "title": "Campus Recruiter, Machine Learning and Quantitative Research",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.janestreet.com/join-jane-street/apply/8229056002?gh_jid=8229056002",
+    "description_sha256": "6c7d5e937a5e005053a99949e02529c975cb7a9918b46fecbce1096332a75833",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4735665005",
+    "company": "Scale AI",
+    "title": "Machine Learning Research Intern (Summer 2027)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/scaleai/jobs/4735665005",
+    "description_sha256": "fa329cdfb57d49dbd29bbb5f7e76a1c5c2626dc44bc6abe4aefad3c144ef7190",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7848317",
+    "company": "DoorDash",
+    "title": "AI Research Fellowship, (Summer and Fall 2026)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/doordashusa/jobs/7848317",
+    "description_sha256": "982c929d414e29ca3809913ba67934954a14914ef1f2425c44205a5ff4b78a82",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:cd64bcd4-50bb-4aeb-a135-4e0487ffd312",
+    "company": "Palantir",
+    "title": "Software Engineer, Internship - Sovereign AI Systems",
+    "provider": "lever",
+    "early_career": true,
+    "official_url": "https://jobs.lever.co/palantir/cd64bcd4-50bb-4aeb-a135-4e0487ffd312",
+    "description_sha256": "4b967b05e402702cec4a2c8bbbe2b56c47bac25bd7ada8ca8c81331312df7617",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:ee7f0172-9b8e-48f4-bba1-9aea5d1c56e7",
+    "company": "Farfetch",
+    "title": "Junior Analytics Engineer",
+    "provider": "lever",
+    "early_career": true,
+    "official_url": "https://jobs.lever.co/farfetch/ee7f0172-9b8e-48f4-bba1-9aea5d1c56e7",
+    "description_sha256": "8b77d54eaa77ff0f579fd95a0fe6063d2c6e6d3cfe2ca65eb874bbc9ef2b6aae",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8125444002",
+    "company": "Krafton",
+    "title": "[AI Research Div.] AI Companion Team Internship (2년 이상 / 인턴)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/krafton/jobs/8125444002",
+    "description_sha256": "369fecd080442ee4fed2c40978daf50092b663c0f5cecbecd2b0f47f5cbedbae",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5256302007",
+    "company": "Clara",
+    "title": "AI-Native Engineer, New Grad (Hybrid)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/clara/jobs/5256302007",
+    "description_sha256": "a7e04e89862e0e6b5db87135966c87d7afd9d0caa044ac0326df0c88e8730d52",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8140140",
+    "company": "Pinterest",
+    "title": "PhD Machine Learning Internship 2027 (USA)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.pinterestcareers.com/jobs/?gh_jid=8140140",
+    "description_sha256": "27a6b0b9aace277623c69e34d8b5b35e53a953f6ee4800e48f29497fc9e27d08",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8328662",
+    "company": "Stripe",
+    "title": "PhD Machine Learning Engineer, Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://stripe.com/jobs/search?gh_jid=8328662",
+    "description_sha256": "8db6de724405e495e20f16a3e7d82278f9f1ef72719bc6e3893c2a33a3a81218",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:40840cef-bbd7-4557-bb21-cbdcf4be616e",
+    "company": "Palantir",
+    "title": "Software Engineer, Internship - Sovereign AI Systems",
+    "provider": "lever",
+    "early_career": true,
+    "official_url": "https://jobs.lever.co/palantir/40840cef-bbd7-4557-bb21-cbdcf4be616e",
+    "description_sha256": "a7266f7669f07d9abc30647314da8104a15493ade8311e07d5168be5d7e072ff",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:0331551e-c18e-428a-8e91-e6cb25c9c2e8",
+    "company": "Bedrock Robotics",
+    "title": "2027 Internship Onboard Infrastructure Engineer, ML Inference",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/bedrock-robotics/0331551e-c18e-428a-8e91-e6cb25c9c2e8",
+    "description_sha256": "39a948b1e61b4b95916c80b8b411d07ca1331a30ba6b1b80889c024d9334e67c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8190692",
+    "company": "GoCardless",
+    "title": "Junior Data Analyst",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/gocardless/jobs/8190692",
+    "description_sha256": "492a605473fd772aa79d5ab9817c3993c757cef5ae77517b2c18a2927d867051",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4912325101",
+    "company": "IMC",
+    "title": "Graduate Quantitative Researcher (PhD)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.eu.greenhouse.io/imc/jobs/4912325101",
+    "description_sha256": "4485f9edd1725a119462d2c5ee7828ba7d99566a74ddbb0717434ae8bbba9cf5",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4956547101",
+    "company": "IMC",
+    "title": "Deep Learning Research Intern - 2027 - Sydney",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.eu.greenhouse.io/imc/jobs/4956547101",
+    "description_sha256": "31ccb6dbd0ee931a8f874fc2797b85b5a1566c4630d12c4f2fb0bd95d66dd0cb",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4718858006",
+    "company": "Figure",
+    "title": "Supply Chain Analytics Intern [Winter 2027]",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/figureai/jobs/4718858006",
+    "description_sha256": "7fdc859a1af98d88965ddea5c76a90533f8cbbb73c9c1a1e984d7abdaf3cd8b8",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:88348d29-0ec4-475f-a54e-c6b247cbc6a8",
+    "company": "Snowflake",
+    "title": "AI Associate, Office of the CEO",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/snowflake/88348d29-0ec4-475f-a54e-c6b247cbc6a8",
+    "description_sha256": "ce2547cc4cd78ce78ffbb35aa2f6d961f17e56db1416cf3d8be2d8d1183057f4",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:38888294-6bc7-4dab-b072-6d0f0c2ed79a",
+    "company": "Modal",
+    "title": "ML Research Intern",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/modal/38888294-6bc7-4dab-b072-6d0f0c2ed79a",
+    "description_sha256": "38597460f36730c121dcd29b18ed7405880f2f254ba8384ad0a8a8f4c0c517c7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:bdd15e60-60f0-4282-bf87-f789ae7501ad",
+    "company": "Back Market",
+    "title": "Customer Journey & App Analytics Apprentice",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/backmarket/bdd15e60-60f0-4282-bf87-f789ae7501ad",
+    "description_sha256": "f05e20013378a852370c2b11710d96b06f2d19a513d0d08f51aca8b80d6c17ac",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8175517",
+    "company": "Coinbase",
+    "title": "People Analytics Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.coinbase.com/careers/positions/8175517?gh_jid=8175517",
+    "description_sha256": "4aed305fed09e62bab8912aba32df26d08bdc066febabea8b537dc17ee13048f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8214757",
+    "company": "Pinterest",
+    "title": "Machine Learning Intern 2027 (Zurich)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.pinterestcareers.com/jobs/?gh_jid=8214757",
+    "description_sha256": "58937ab5a29cbd0c36c3124a75f8bc904aa2f4236fd1a676b7a2ae86a5dcb849",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8333074",
+    "company": "Stripe",
+    "title": "Master's Machine Learning Engineer, Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://stripe.com/jobs/search?gh_jid=8333074",
+    "description_sha256": "1b022d2395a82fed51bdeafebef1933a0963450f7940174087ab3949bd7f93d5",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4469152009",
+    "company": "Lila Sciences",
+    "title": "Co-Op, AI-Driven Equation Discovery",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/lilasciences/jobs/4469152009",
+    "description_sha256": "a295a735cf30e38acee98e53006013e52362b6d2610c58834be50549671a35bc",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8258241",
+    "company": "Roku",
+    "title": "SW Engineer Intern, AI Engineering",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://www.weareroku.com/jobs/8258241?gh_jid=8258241",
+    "description_sha256": "f71901edf37e74b46f8a537eb33cfee6bfc8d5ad4e318371e17b0b4a9227a658",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:fb5d65f8-3619-46fa-8397-43d9ec1450f6",
+    "company": "Back Market",
+    "title": "Data Analyst Intern",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/backmarket/fb5d65f8-3619-46fa-8397-43d9ec1450f6",
+    "description_sha256": "e9a87a3dc3e255c00631450f5a19b11fd524e043755e135ded4debbf58eeb028",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:3743990016519226",
+    "company": "AbbVie",
+    "title": "Engineering Internship Program (Chemical, Electromechanical, Data science, AI)",
+    "provider": "smartrecruiters",
+    "early_career": true,
+    "official_url": "https://jobs.smartrecruiters.com/AbbVie/3743990016519226-engineering-internship-program-chemical-electromechanical-data-science-ai-",
+    "description_sha256": "55f941d719f6dfeac1b6ccce3e1374fd5989c6a4cc8a57c7e55cf549d560be22",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:48cebb11-ab36-4e25-86d3-2cee945a2a91",
+    "company": "Mollie",
+    "title": "Analytics Engineer I ",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/mollie/48cebb11-ab36-4e25-86d3-2cee945a2a91",
+    "description_sha256": "99280e308412c611e20fd2b39db4809706a1742260822a1d7724147053338447",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6138134004",
+    "company": "Epic Games",
+    "title": "Machine Learning Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://epicgames.com/careers/jobs/6138134004?gh_jid=6138134004",
+    "description_sha256": "bcc7e119bc70f24b33cbbdf417e85829520d957ea1a991aed5ffc06f59dc90b2",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:50a58426-2e97-43a5-99b1-d0d9cdc88100",
+    "company": "Mercor",
+    "title": "Enterprise AI Associate",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/mercor/50a58426-2e97-43a5-99b1-d0d9cdc88100",
+    "description_sha256": "7f6103b23100c7ab92238a6e0cedd58ace65eb55da7d324c6fedf44f385d9b9d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6207801004",
+    "company": "Figma",
+    "title": "PhD Intern, AI Applied Scientist (2027)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://boards.greenhouse.io/figma/jobs/6207801004?gh_jid=6207801004",
+    "description_sha256": "eb267ec3612a8513dc1ec0b0ed4ac8c562d55064387636d6116469ac7432d243",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8008645003",
+    "company": "Affirm",
+    "title": "Software Engineer (Machine Learning) Intern (Summer 2027)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/affirm/jobs/8008645003",
+    "description_sha256": "796316c226364e065ab0dc044d1b56ba1211dec8bdf500977340546564a0c0c5",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4713038006",
+    "company": "AppLovin",
+    "title": "Machine Learning Engineering Intern (2027 Summer Internship)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://boards.greenhouse.io/applovin/jobs/4713038006?gh_jid=4713038006",
+    "description_sha256": "5217eba6c86ae8ffc33ffb37eaba8564931bac9a07d383b755e861d8e4d8b0f9",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8881612002",
+    "company": "Duolingo",
+    "title": "AI Research Engineer, New PhD Graduate ",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.duolingo.com/jobs/8881612002?gh_jid=8881612002",
+    "description_sha256": "a000bd162d9fcdb164cf5466612be2216e7df94f59f2d174784cbd1ecf19ab0e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5462562008",
+    "company": "EQT Corporation",
+    "title": "AI Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/eqtcorporation/jobs/5462562008",
+    "description_sha256": "099c4f3b140b00b96f4254262db933414950d49ba9bfd7f0ee6936f2bac18d2b",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7351066",
+    "company": "Nuro",
+    "title": "Software Engineer, AI Platform - New Grad",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://nuro.ai/careersitem?gh_jid=7351066",
+    "description_sha256": "26262f9246997b91c1059a1cd20058e797ceaf0e00c2a3f86da305c1cd0b2513",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5047247008",
+    "company": "Cresta",
+    "title": "AI Quality Assurance Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/cresta/jobs/5047247008",
+    "description_sha256": "4baf4cf005a64800f7869500708746964ec7d0507eae33f8e87ea7ae66a120c5",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:f2562cd7-abf2-434b-85ff-0a5016fbf0d6",
+    "company": "Hex",
+    "title": "AI Engineer Intern",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/hex/f2562cd7-abf2-434b-85ff-0a5016fbf0d6",
+    "description_sha256": "4bc9e8cc7701a6789c4f4fce7bd5e29c4aa32812d1782d2160d0f42567fe9c4a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6138140004",
+    "company": "Epic Games",
+    "title": "Machine Learning Intern",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://epicgames.com/careers/jobs/6138140004?gh_jid=6138140004",
+    "description_sha256": "611f46f974e6dbef5284f804bd291aa534c841c2bc4e9aa5417b58cbf5dcb9c5",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:36d1f52f-8270-4652-adf5-5303a0ff341b",
+    "company": "Cohere",
+    "title": "Machine Learning Intern/Co-op  (Winter 2027)",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/cohere/36d1f52f-8270-4652-adf5-5303a0ff341b",
+    "description_sha256": "9de18be3ee138ce89915198c6007d54cd18aab8e8feb3418cb0b0b209abf9336",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5215613007",
+    "company": "Clara",
+    "title": "AI-Native Engineer, New Grad (Ingeniero/a de Software AI-Native — Inicio de Carrera) - Mexico City (Hybrid)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://job-boards.greenhouse.io/clara/jobs/5215613007",
+    "description_sha256": "a9accc46f6da9a01f29232e69624068d6060efcc13e0e97adbe5098f4f2e6f57",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:95d17671-6a4a-4543-848d-2bfe1f3e16e0",
+    "company": "Wealthsimple",
+    "title": "Associate Treasury Reporting & Analytics",
+    "provider": "ashby",
+    "early_career": true,
+    "official_url": "https://jobs.ashbyhq.com/wealthsimple/95d17671-6a4a-4543-848d-2bfe1f3e16e0",
+    "description_sha256": "7a7172bf27776487efa2a2f20e6d88ecb72d9c9b646783578479fbe9f87661f4",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8888848002",
+    "company": "Duolingo",
+    "title": "Data Scientist, Intern (PhD)",
+    "provider": "greenhouse",
+    "early_career": true,
+    "official_url": "https://careers.duolingo.com/jobs/8888848002?gh_jid=8888848002",
+    "description_sha256": "a3446c101f767acc873668e644f8135c52adbd0773e9d08023e6ca22edf8157a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8888403002",
+    "company": "Lyft",
+    "title": "ML Software Engineer, Routing",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://app.careerpuck.com/job-board/lyft/job/8888403002?gh_jid=8888403002",
+    "description_sha256": "034ff5267c4513f64cc48c2c08600078867e52f630ddb3a6540d0f8409bb668f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8130355",
+    "company": "Airbnb",
+    "title": "Senior Machine Learning Engineer, Trust",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.airbnb.com/positions/8130355?gh_jid=8130355",
+    "description_sha256": "b2cbc473a8cb875030c37e5d14d80a8c0dcc41c9fc75b6df86a459e021574bcd",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:1d8596f7-a81f-432f-9828-cfa915726b3f",
+    "company": "OpenAI",
+    "title": "Integrated Marketing Manager, AI Impact ",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/openai/1d8596f7-a81f-432f-9828-cfa915726b3f",
+    "description_sha256": "08c51e8e7a2909d3305790796f2a30668e21f5585926c00a2e2a83fef93c672b",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6221662004",
+    "company": "Epic Games",
+    "title": "Senior Machine Learning Programmer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://epicgames.com/careers/jobs/6221662004?gh_jid=6221662004",
+    "description_sha256": "3d3ae507bcd0e94cf65f301dcc6eb03733a549ab8db4277c6892c64d0b6c1396",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8104224",
+    "company": "Gusto",
+    "title": "WFM Resource Management & Analytics",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/gusto/jobs/8104224",
+    "description_sha256": "c5b6f9e9bf89aac2acf2ee5edbb0796950cc37fcc8088626b069feece090165b",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:fc9f96bc-bd4e-4883-95a8-91d25833fa35",
+    "company": "Thumbtack",
+    "title": "Software Engineer, AI/ML Infrastructure",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/thumbtack/fc9f96bc-bd4e-4883-95a8-91d25833fa35",
+    "description_sha256": "c379b499eb65a44c32706233db390f8e092974e1feb3eb4fd53ba63f6de4f9c7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7442152",
+    "company": "Waymo",
+    "title": "Staff Machine Learning Engineer(TLM), Driver Understanding and Evaluation",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=7442152",
+    "description_sha256": "d2f808bffead32970cd9c4533b9639800eee2e7196093630b1c87dd8a1a13728",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8136204002",
+    "company": "Databricks",
+    "title": "Sr. Product Manager, Databricks AI",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8136204002",
+    "description_sha256": "d4211d710dcd4251e06adedc13e48bb8b59d21bed6e64981c60f64c8e7ee0691",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:3c656963-876a-458d-bca6-916a42a24c1a",
+    "company": "Perplexity",
+    "title": "Member of Technical Staff (Software Engineer, Applied AI)",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/perplexity/3c656963-876a-458d-bca6-916a42a24c1a",
+    "description_sha256": "7d1dff361c8ea6fc828c0ade1a3870bcd8ddbf6373df89938c41e66d895a2d0f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7488596",
+    "company": "Waymo",
+    "title": "Senior Machine Learning Engineer, Perception, Vision-Language Models",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=7488596",
+    "description_sha256": "4d6e490adbeccc01237f92975a29049f4deb093d315e954b88f285655f7d2067",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7458013",
+    "company": "Waymo",
+    "title": "Staff Data Scientist",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.withwaymo.com/jobs?gh_jid=7458013",
+    "description_sha256": "2515097e2af14bcbae785f2e01acbcd23b3404905e448bb9c64a883b0a548a31",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8242506",
+    "company": "Coupang",
+    "title": "[쿠팡] 비즈니스 분석가 (Business Analyst_Compliance Analytics)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.coupang.jobs/en/jobs/?gh_jid=8242506",
+    "description_sha256": "432a8d643e5fedbecea6ba9c9c9c2977255d2b234dbaf07a2fe5848850e7eedb",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:904bd81c-7826-4728-a597-9138cd812c8f",
+    "company": "Lambda",
+    "title": "Senior Systems Engineer - Enterprise AI Platforms",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/lambda/904bd81c-7826-4728-a597-9138cd812c8f",
+    "description_sha256": "f000e3fa42160ef99caed7bf482c2f3c0d4e0104cf64a167beedbb74f1f9bfe1",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4699095006",
+    "company": "Figure",
+    "title": "Helix AI Engineer, XR",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/figureai/jobs/4699095006",
+    "description_sha256": "e5ddb2126e362660ad571a767567abc82bb7b35374d71144fa1aad4d386e7f41",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:485a039c-a176-4dfe-ba5f-475b63439651",
+    "company": "Parallel Web Systems",
+    "title": "AI Commercial Counsel, GTM",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/parallel/485a039c-a176-4dfe-ba5f-475b63439651",
+    "description_sha256": "9283f2da6cb6b39f94ab367c14e0db658e29d11a682ec2e4e7dcfa1bfebd0ddb",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4976328008",
+    "company": "Anthropic",
+    "title": "Manager– Growth Sales (AI-Native)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/anthropic/jobs/4976328008",
+    "description_sha256": "178f19922963d6f6523930a5ae4ba2301091d764e5e512e62491dcf88b0f9b21",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:bc70c9af-212e-48d5-b00b-eab26e4c0658",
+    "company": "Spotify",
+    "title": "Senior Machine Learning Engineering Manager - Content Platform",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/spotify/bc70c9af-212e-48d5-b00b-eab26e4c0658",
+    "description_sha256": "980e81bda16d972e44e7c8bfe06723865f0c36b9d58fc90e9c0011b3feb1546a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7994555003",
+    "company": "Affirm",
+    "title": "Staff Security Engineer, Enterprise AI",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/affirm/jobs/7994555003",
+    "description_sha256": "e6b78d25a1377eebd3ce459555a194e5afcf9d8ee58b8b8a297421051552357e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:6baa0220-a2e8-4830-9a36-91ceedae81d5",
+    "company": "WHOOP",
+    "title": "Senior Product Designer, AI Experiences",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/whoop/6baa0220-a2e8-4830-9a36-91ceedae81d5",
+    "description_sha256": "1d6b7ab4b64f85e88d951a9ab3c9f9642d6e1776c546373761604ddc76b09768",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6248646004",
+    "company": "Mercury",
+    "title": "Staff Data Scientist - Credit and Lending ML",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/mercury/jobs/6248646004",
+    "description_sha256": "4d764cf67b299d50f4227c5fe0d798e2e9cb1e55baf5073760d43aad67a5a498",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:172bb8e8-7dc8-4fdc-ae20-525456989ff4",
+    "company": "Plaid",
+    "title": "Senior Data Scientist - Network Value (Credit)",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/plaid/172bb8e8-7dc8-4fdc-ae20-525456989ff4",
+    "description_sha256": "f6edd6875b1f58ca3e41135747ad4b8b0ea83e1f77d61e7b70ebbe82f9de5857",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5446029008",
+    "company": "Anthropic",
+    "title": "Manager of Applied AI Architecture, Startups",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/anthropic/jobs/5446029008",
+    "description_sha256": "27f157dfa5f4690b25cb924fc18d5b289c798710cb204b464d6a852c1c93c057",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8785057002",
+    "company": "Databricks",
+    "title": "Specialist Solutions Architect - AI/ML",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8785057002",
+    "description_sha256": "f5172b08f1ee440524c71647c74a71774e4b9968a14cf0bcbe8127ed84c61436",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5224090007",
+    "company": "Together",
+    "title": "Staff Software Engineer - AI Compute, Together Cloud",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/togetherai/jobs/5224090007",
+    "description_sha256": "014c684a6df194eea8453b0426126de64c6a39bb26a9b9da4393d2d4ead17954",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5286244008",
+    "company": "Quince",
+    "title": "Senior/Staff Data Scientist, Storefront",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/quince/jobs/5286244008",
+    "description_sha256": "79fbf4beecb417fc1c700bec31761c84b3ab80e284c13912a9dc1e7928290d51",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8487145002",
+    "company": "Databricks",
+    "title": "Director, Product Marketing, AI ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://databricks.com/company/careers/open-positions/job?gh_jid=8487145002",
+    "description_sha256": "ae0113173822fb756e1598e569403269f50c472d7b123d886e1c535101fd988c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:267d8514-2580-4ade-b5d1-0ea41d11cf62",
+    "company": "Snowflake",
+    "title": "Developer Advocate - AI & Developer Experiences",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/snowflake/267d8514-2580-4ade-b5d1-0ea41d11cf62",
+    "description_sha256": "4535c3ee58d381d90647360cf1edc6331f2da76f2298121292b7570d23d59616",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:cbdf2857-1675-4b68-8cb5-2f92a20faa75",
+    "company": "Ramp",
+    "title": "AI Solutions Strategist",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/ramp/cbdf2857-1675-4b68-8cb5-2f92a20faa75",
+    "description_sha256": "6bfbda433195487d0c13d9a6aa79c62601edc14447c3a86c26974d6f8c09d39d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4423496009",
+    "company": "Lila Sciences",
+    "title": "Senior / Principal Materials Scientist, AI Safety",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/lilasciences/jobs/4423496009",
+    "description_sha256": "53cd0091f22741bd0a413942aa002e9ef43d4e8191834afeec8b7866a476e747",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:864698cd-da36-42b6-bbcc-fc39d22010f0",
+    "company": "Cerebras",
+    "title": "AI Engineer, Model Quality and Performance",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/cerebras/864698cd-da36-42b6-bbcc-fc39d22010f0",
+    "description_sha256": "14b3ab615bc39430db06f9f0ab89921e3d8bc7563d59fc8e7b42aac7a0babd97",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:7788a34b-f112-467a-ba9a-b8245f8fccfb",
+    "company": "Handshake",
+    "title": "AI Red Teamer (Remote)",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/handshake/7788a34b-f112-467a-ba9a-b8245f8fccfb",
+    "description_sha256": "8b112e95743ce99f584cf43f1287a5930fe79004e346ece71132bafb04dafb94",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8113356",
+    "company": "Samsara",
+    "title": "Finance & Strategy AI Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.samsara.com/company/careers/roles/8113356?gh_jid=8113356",
+    "description_sha256": "cf62c20abf2cbe805aeb08d6a02711593d45f1e0dfcf9325089dd3f32aa8c963",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4006735005",
+    "company": "Glean",
+    "title": "Machine Learning Engineer, Search Quality",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/gleanwork/jobs/4006735005",
+    "description_sha256": "9f558807b09ea981bc1b30cb104cd0c3bd04d6c36ae99d41051dd02211af3542",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8022956",
+    "company": "Coupang",
+    "title": "Senior Staff / Staff Machine Learning Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.coupang.jobs/en/jobs/?gh_jid=8022956",
+    "description_sha256": "4c9b557a4a219c42711fa64cd9d87a76706d2691cb9e58297d579d089add3023",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:10306789-4fd5-4f1d-90aa-8132c2df2848",
+    "company": "Cohere",
+    "title": "Technical Program Manager, AI Delivery for Public Sector & Defence, UK",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/cohere/10306789-4fd5-4f1d-90aa-8132c2df2848",
+    "description_sha256": "799e4029d4d5183385784ad370743a3ad0aa94333a13962ab38614fef327e202",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:c1a28411-266b-487b-8ef3-03efb254fc36",
+    "company": "OpenAI",
+    "title": "Applied AI Engineer, Sign in with ChatGPT",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/openai/c1a28411-266b-487b-8ef3-03efb254fc36",
+    "description_sha256": "1501d79c2e07a52ce5f9b6997332e8c1cb7bb0ecadef66d00830ac43cb487fb0",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8275414",
+    "company": "Roblox",
+    "title": "Senior Software Engineer (Machine Learning) - Economy ML",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.roblox.com/jobs/8275414?gh_jid=8275414",
+    "description_sha256": "cf66a5a73a8dfb03d4cc1f27fa4f3b5fa4de2f7313ba6d26a783e80e36df3018",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4874416101",
+    "company": "Cato Networks",
+    "title": "AI Security - AI Platform Team Lead",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.catonetworks.com/careers/careers-post/4874416101?gh_jid=4874416101",
+    "description_sha256": "c9f2491680192908116101fb400b1fcf96665a8af23668b9eb6e7339551e5895",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4392245009",
+    "company": "Lila Sciences",
+    "title": "ML Scientist I/II, AI for Protein Engineering",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/lilasciences/jobs/4392245009",
+    "description_sha256": "46b9b188b158c4c66ccde632d7a6cdf8aa7135c9990c022dae52ba6c74cc166c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:744000147966645",
+    "company": "Wise",
+    "title": "Lead Data Scientist - Causal Inference",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/Wise/744000147966645-lead-data-scientist-causal-inference",
+    "description_sha256": "846dc997af81d03c1b88061506819b9c986fce73f51a3c709bf6a7bd5c51dc5f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:756fc7c3-f155-4eaf-b5c6-5544604024b4",
+    "company": "Veeva Systems",
+    "title": "Technical Product Manager - AI Solutions",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/veeva/756fc7c3-f155-4eaf-b5c6-5544604024b4",
+    "description_sha256": "014eb6a494342fc983019a6289413223f476875d9578ea4b0f15a3aba3eb5a6a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8233456",
+    "company": "Toast",
+    "title": "Engineering Manager 2, Real-Time Analytics",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.toasttab.com/jobs?gh_jid=8233456",
+    "description_sha256": "2c791dab712b57a88bf5fcac9f17c3aac0fda84906ce2a01c46da41014fee610",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8206668",
+    "company": "Coinbase",
+    "title": "Senior Data Scientist, Product ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.coinbase.com/careers/positions/8206668?gh_jid=8206668",
+    "description_sha256": "d1db435608cda7f5351d2b7b803d879d60c2f09f4d5533942110dda06c36112f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6220885004",
+    "company": "Natera",
+    "title": "Staff Machine Learning and Bioinformatics Scientist (Multi-Cancer Early Detection)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/natera/jobs/6220885004",
+    "description_sha256": "5a6a424b096205d792679a3c85469717de24bc4a9b3a21385b74e32f5c6c1a64",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7966795",
+    "company": "Datadog",
+    "title": "Distinguished Architect, AI",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.datadoghq.com/detail/7966795/?gh_jid=7966795",
+    "description_sha256": "981e7ff3143e5505f9ca824c0bf5723911bdf91ce341f84a6e1b0feb281b083d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:70031914-e873-451d-8d17-712bada15563",
+    "company": "Fal",
+    "title": "Senior Software Engineer, Machine Learning Infrastructure & Automation",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/fal-ai/70031914-e873-451d-8d17-712bada15563",
+    "description_sha256": "46a64fc0defa4e9a6c353c97f36f977eb67bdeb4824eaf9b00c2b20f93d23e19",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8835156002",
+    "company": "Krafton",
+    "title": "[AI Research Div.] AI Operation Manager (경력무관 / 인턴)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/krafton/jobs/8835156002",
+    "description_sha256": "9d24739db1d6c56719bb2fbce1bd32a967c638d752c91059a070dbc82299baf4",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8282760",
+    "company": "Reddit",
+    "title": "Analytics Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/reddit/jobs/8282760",
+    "description_sha256": "a7441e7464c0c119b70fee16c81b74a05007a529a401e1f47dabf3f551d32980",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8152750",
+    "company": "Pinterest",
+    "title": "Manager II, Machine Learning Engineering-Content Foundation",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.pinterestcareers.com/jobs/?gh_jid=8152750",
+    "description_sha256": "7e473d44439ef88f57224e7a53e5cc2c321323ec0699c554d1070c2209826848",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:f27740ea-19f4-4166-8ed3-4d7bb9a870ba",
+    "company": "Writer",
+    "title": "AI transformation lead (West)",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/writer/f27740ea-19f4-4166-8ed3-4d7bb9a870ba",
+    "description_sha256": "7b90094bf31c02a73b2166ac659e259ef47bf2db8f24076f135357e4055e1625",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:744000138178124",
+    "company": "ServiceNow",
+    "title": "Machine Learning Engineer, GAI Search Relevance - Moveworks",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/ServiceNow/744000138178124-machine-learning-engineer-gai-search-relevance-moveworks",
+    "description_sha256": "98251f1e7d9b20dda004f4e89ea8db84b075e56b7582111314c8f3677e1f5f4a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6180210004",
+    "company": "Epic Games",
+    "title": "Senior Machine Learning Engineer, Discovery Recommendations",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://epicgames.com/careers/jobs/6180210004?gh_jid=6180210004",
+    "description_sha256": "3d3e3342e7a465bd5530aea4badacce1871ec43eab02d595b8884afdc5d9e936",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4345915006",
+    "company": "Figure",
+    "title": "Helix AI Engineer, Data Infrastructure ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/figureai/jobs/4345915006",
+    "description_sha256": "096c4ae087c9ed8feb2749f4bd20373101f0de2cd79642be112f43d5ca97380f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:0fab2072-8863-42ec-b00d-de367b90d937",
+    "company": "Vanta",
+    "title": "Senior Data Analyst, Strategic Finance",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/vanta/0fab2072-8863-42ec-b00d-de367b90d937",
+    "description_sha256": "77e072585d967d324206c3eca0babde10bda1fe0a7550f1b8049388b999ee6ca",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8632414002",
+    "company": "Krafton",
+    "title": "[AI Research Div.] Foundation Model Evaluation Engineer - 독자 AI 파운데이션 모델 (2년 이상 / 인턴)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/krafton/jobs/8632414002",
+    "description_sha256": "3c5b2bf9b35d7030b20bd13854a4525ff4360d0c4ed073b4439317baa57059ac",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:281e7db9-86ba-4a1c-8773-c23b96ed32dc",
+    "company": "Spotify",
+    "title": "Staff Machine Learning Engineer, Home Surfaces",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/spotify/281e7db9-86ba-4a1c-8773-c23b96ed32dc",
+    "description_sha256": "6910df5519dcde1ccc179c4bb41e72262c26d5c06bb0535d7cd7b3dd668718a7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:c8419058-4c03-459f-a100-6206025aae6b",
+    "company": "Tekion",
+    "title": "Senior Software Engineer - Data Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/tekion/c8419058-4c03-459f-a100-6206025aae6b",
+    "description_sha256": "2f2dce7b0cb17b7d9567c96693bb314d6212834bfb3c6ddf728c90fefedc9ac3",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:4753634e-184a-48e3-9714-d0a63b8485f2",
+    "company": "Veeva Systems",
+    "title": "Master Class - Business Consultant - Life Sciences Analytics (France)",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/veeva/4753634e-184a-48e3-9714-d0a63b8485f2",
+    "description_sha256": "4520187492fa14b32892ef14c8c7bcdcf4fa0138265fbc70bc29e2dc6702851c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8352483",
+    "company": "Adyen",
+    "title": "AI Tech Risk Officer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/adyen/jobs/8352483",
+    "description_sha256": "fdc0fa88f6e08c5915f626c0f6d71399ec8ae05e79c5d70644e61aa7f0cd0784",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8675884002",
+    "company": "Solarisbank",
+    "title": "Senior Bank Analytics Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/solarisbank/jobs/8675884002",
+    "description_sha256": "83f7e9f2f1ce8f50f6242147d1e4181c1f027b07507c73b1fe5a84029ddfbb75",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7760341",
+    "company": "Gusto",
+    "title": "Staff Software Engineer, Core AI Platforms",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/gusto/jobs/7760341",
+    "description_sha256": "1d74e6b7667c4e0bff6ef57b1ef10f40e8f8ba0a54f589594102effbeab7a292",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4415182009",
+    "company": "Attentive",
+    "title": "Senior Director, Product Management (AI/ML)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/attentive/jobs/4415182009",
+    "description_sha256": "f2a105ff86f6832917bf6044205839960ac537585fa8d0514942db648456eeef",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:5d1cf6ea-c2c4-491a-b19a-ab95767c0d4b",
+    "company": "Temporal",
+    "title": "Senior Analytics Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/temporal/5d1cf6ea-c2c4-491a-b19a-ab95767c0d4b",
+    "description_sha256": "7967f9ce03d53f5bf65ea87a6b5d5bf86e9aad654b0bd6b6c4cedd2105d3a8fa",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8122537",
+    "company": "Nuro",
+    "title": "Software Engineer, ML Inference Platform",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://nuro.ai/careersitem?gh_jid=8122537",
+    "description_sha256": "d82c2a373bd9aac880e497cd7fa7f61beb9132147c23e87404a962c31e09ea36",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:98c030bd-a72d-4045-87aa-b8ff7d0d43fb",
+    "company": "Plaid",
+    "title": "Senior Analytics Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/plaid/98c030bd-a72d-4045-87aa-b8ff7d0d43fb",
+    "description_sha256": "17fc598787151a62511d3269d1f79cf94249deaac3c8545e5fcbaa550cd77798",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:e2e44212-0cdb-4dde-b7c4-a981cc28ec43",
+    "company": "Shield AI",
+    "title": "Staff Data & Analytics Engineer, Domain Enablement (R6112)",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/shieldai/e2e44212-0cdb-4dde-b7c4-a981cc28ec43",
+    "description_sha256": "9d68a4ec8ed2a8ce452574e79c9bf4aef0fdc7f685a404663a3f28c5bc9d5940",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8065789",
+    "company": "Airbnb",
+    "title": "Senior Machine Learning Engineer, Query Intelligence",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.airbnb.com/positions/8065789?gh_jid=8065789",
+    "description_sha256": "ca18f196664ad2053debcfea1158de190214a306eb921f6dc51aa42c54d3eecd",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7813411",
+    "company": "Stripe",
+    "title": "Strategy and Analytics Business Partner",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://stripe.com/jobs/search?gh_jid=7813411",
+    "description_sha256": "eb35903297e969b3dc220ea1ccb2901b1a34c92531ead114549460fe37c800f7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8069506",
+    "company": "Stripe",
+    "title": "Engineering Manager, Machine Learning - Fraud Detection",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://stripe.com/jobs/search?gh_jid=8069506",
+    "description_sha256": "cef4041e81fffcba011b8783d71e8424d9afc8404ee2872a4dd88ab1ea6513d0",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6008752004",
+    "company": "Figma",
+    "title": "Manager, Software Engineering - DevEx AI Tools",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://boards.greenhouse.io/figma/jobs/6008752004?gh_jid=6008752004",
+    "description_sha256": "76c7c108de3ef2ca9dd828c32f073458dad0b1155a21630732bc8db8ac626cf1",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4833219007",
+    "company": "Typeface",
+    "title": "Senior ML Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/typeface/jobs/4833219007",
+    "description_sha256": "8f3b6898046fead8841c18592650d9b836da83e7823585401991f659c0d20f0c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8434572002",
+    "company": "Krafton",
+    "title": "[AI Research Div.] Research Scientist - Foundation Models (2년 이상 / 계약직)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/krafton/jobs/8434572002",
+    "description_sha256": "6407caa8060b4f2292f20e2b47d6207b4147f77ec6cd85509bf9df668631c116",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8201216",
+    "company": "Roku",
+    "title": "Senior Data Engineer, Data Governance Lead",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.weareroku.com/jobs/8201216?gh_jid=8201216",
+    "description_sha256": "3a5a67747890303e509e24cfd82ed6b8946dc351050531b9a316da90b4e4a9e2",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:91c73485-5d0c-4272-9643-401ebcfff9d1",
+    "company": "Vanta",
+    "title": "Sr. AI Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/vanta/91c73485-5d0c-4272-9643-401ebcfff9d1",
+    "description_sha256": "568f1baf997cb6ddc9835d71ab8ef5e2682e9b01aec03a0d2abf50d5dd7736ae",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4726046006",
+    "company": "Chainguard",
+    "title": "Sr. Growth Marketing Manager, AI Discovery",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/chainguard/jobs/4726046006",
+    "description_sha256": "a877154ea40abfdb475fc36e8b082657b4acaeff17a0f6b4e7fba912764106d7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4363623005",
+    "company": "Scale AI",
+    "title": "Software Engineer, Frontier AI Infrastructure",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/scaleai/jobs/4363623005",
+    "description_sha256": "d1a4c911185c8520e9580822e0c75394a860177a40ec712188258a795f19d528",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8040823003",
+    "company": "SoFi",
+    "title": "Senior Data Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://sofi.com/careers/job/8040823003?gh_jid=8040823003",
+    "description_sha256": "6b599f9394d77007146bc7a9db031fced0818c68f64a7088d122e34a8d90c5c2",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:0190699f-010b-44f2-8399-278899fef018",
+    "company": "Perplexity",
+    "title": "Member of Technical Staff (Machine Learning Engineer, Search)",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/perplexity/0190699f-010b-44f2-8399-278899fef018",
+    "description_sha256": "5c988d0223ef231afcd94e8dd6f2e57a859ce88983fa853b1c57facca2e63717",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8478199002",
+    "company": "Via",
+    "title": "Motion & AI Video Designer (Via, Remix, Citymapper)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/via/jobs/8478199002",
+    "description_sha256": "741901cf1fdbfcf845111f54720a1fbabeadd0af53fc97650364b86f6e99aaeb",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8138062",
+    "company": "Elastic",
+    "title": "Lead Salesforce Full Stack AI Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://jobs.elastic.co/jobs?gh_jid=8138062&gh_jid=8138062",
+    "description_sha256": "daf6a640fd0a431196fac1eb4c232258c695622a518324d62f114b7c970c479e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:8bd71e0a-0bb1-4b30-baa0-fa7a814b224a",
+    "company": "Rain",
+    "title": "Senior Product Data Analyst",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/rain/8bd71e0a-0bb1-4b30-baa0-fa7a814b224a",
+    "description_sha256": "8cc1708afe3a806eb52ed7c4d1d69b2e815d99f282d3155515e10ba0997ac3d5",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:93fbe5ce-2ce9-41ea-a998-a433c0f7f085",
+    "company": "Writer",
+    "title": "AI engineer ",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/writer/93fbe5ce-2ce9-41ea-a998-a433c0f7f085",
+    "description_sha256": "c1b1071cc246d1319aa4abd9d8ea997e8bcaf849d7f3f0b0d4fda8a1a8ecddc5",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8249918",
+    "company": "Okta",
+    "title": "Senior Product Manager, Okta for AI Agents",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.okta.com/company/careers/opportunity/8249918?gh_jid=8249918",
+    "description_sha256": "0d375c6a8df94474334b8601f26a206aff9d1ab96c93b9bf787fe663b5867ba8",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:1a5535bb-bc87-45fa-bfa2-678d6430bf56",
+    "company": "Snowflake",
+    "title": "Principal Solutions Architect - Data Engineering",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/snowflake/1a5535bb-bc87-45fa-bfa2-678d6430bf56",
+    "description_sha256": "779e16c6deb7e7a0ce09090f480123d176b4e30c8b0c8fdb5b83fdc7336443f1",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:744000143278985",
+    "company": "Grab",
+    "title": "Principal Data Scientist (User Understanding Platformisation)",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/Grab/744000143278985-principal-data-scientist-user-understanding-platformisation-",
+    "description_sha256": "1f77cc91d68c3b1a000e5dafd64f22444fca88341c6324ddcb759fb62fc4fa4b",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:d91e0c01-91ca-48f5-ac15-48e421b64f21",
+    "company": "Nubank",
+    "title": "Head of Design, AI Private Banker",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/nubank/d91e0c01-91ca-48f5-ac15-48e421b64f21",
+    "description_sha256": "fd514342a5696986d371c054944aa80ef15068bbe319660b8ee937987997b70b",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8870119002",
+    "company": "Workato",
+    "title": "Analytics Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.workato.com/careers?gh_jid=8870119002#open-roles",
+    "description_sha256": "64b7ee45339c85bf01340398516bfe707e2fb585b631ed85cc98087cd1349c5a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:3743990015348541",
+    "company": "AbbVie",
+    "title": "Data Science Program Lead II",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/AbbVie/3743990015348541-data-science-program-lead-ii",
+    "description_sha256": "45c64645bbf94e817176c58220a64e4a169d28105db16c95906ad41c6573df8e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:761a70a7-672c-4069-a451-f8bab5921d4d",
+    "company": "Writer",
+    "title": "Senior AI adoption lead (West)",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/writer/761a70a7-672c-4069-a451-f8bab5921d4d",
+    "description_sha256": "7b110eb938914cd2598e5918f48c1b0dc77ccb05d0d3d0385e443ac4ee680dab",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6250248004",
+    "company": "Natera",
+    "title": "Lead Bioinformatics & Machine Learning Scientist",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/natera/jobs/6250248004",
+    "description_sha256": "da7ad62515beae1fc9455367b6dd66eae08fae0e21e34e8b458eaf22b1d3c8cc",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4970809007",
+    "company": "Verkada",
+    "title": "Growth Strategy & Analytics Manager",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/verkada/jobs/4970809007",
+    "description_sha256": "10253def371b6f352f277bf0b42490941f093fb585ba70a46593a36e867398a8",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8180475",
+    "company": "Nuro",
+    "title": "Senior Technical Program Manager - AI Platform Performance & Reliability",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://nuro.ai/careersitem?gh_jid=8180475",
+    "description_sha256": "2414be4ceb8bba639234cb24447da8531cdeb1c1128362166b0106b1464fcf9c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5442934008",
+    "company": "Anthropic",
+    "title": "Manager, Applied AI Engineering (Megas) ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/anthropic/jobs/5442934008",
+    "description_sha256": "ce1d876c5c54bd3f0c9034db44cfaf57855c0cf321e56a2d8d858b808df0b903",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:bcdcc8fc-a277-43c3-98f5-2b0e536f28b2",
+    "company": "Vanta",
+    "title": "Senior Software Engineer, AI Developer Experience",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/vanta/bcdcc8fc-a277-43c3-98f5-2b0e536f28b2",
+    "description_sha256": "c07db798857aa576a841cbc4de13c5c87d230a3ca25372ad84f48b6206d542e9",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8191765",
+    "company": "Instacart",
+    "title": "Senior Product Designer II - Growth Systems & AI Workflows",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://instacart.careers/job/?gh_jid=8191765",
+    "description_sha256": "c975e8b5420019c0ac7f391445d02f77f6d9a807c26af5ce6c9c1fa1b81757bc",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8355989",
+    "company": "MongoDB",
+    "title": "Senior Product Manager, Marketing AI ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.mongodb.com/careers/job/?gh_jid=8355989",
+    "description_sha256": "54193d74fd8ad9708f1c6e03130342e9e9aa951f87a68ea427bf29af65b45206",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:50e3e858-c235-418c-93d8-080506b67248",
+    "company": "Snowflake",
+    "title": "Director of Brand Strategy and AI Innovation",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/snowflake/50e3e858-c235-418c-93d8-080506b67248",
+    "description_sha256": "755539b9cdc25f8383bbd1c28864ae1968e91428146a0a2f20b2a48bdf5a4f58",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8214383",
+    "company": "Robinhood",
+    "title": "Staff Software Engineer, AI Security",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://boards.greenhouse.io/robinhood/jobs/8214383?t=gh_src=&gh_jid=8214383",
+    "description_sha256": "ae8ee66f7de5b67aa94259fbcbd9ed033cd03cee7f15399418704a44f0e87a53",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6242642004",
+    "company": "Dataiku",
+    "title": "Senior Director, Marketing Operations & Analytics",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/dataiku/jobs/6242642004",
+    "description_sha256": "7312052c9ff89f3616df64bf2498bbd06a315c2f5c270bc8465b326f13c604ec",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8827370002",
+    "company": "GitLab",
+    "title": "Staff Data Analyst",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/gitlab/jobs/8827370002",
+    "description_sha256": "8680cf5cb1850b9bf9042306cef9a7c7ebf2b9c06e55167fc00a0ae1aaa5fc94",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7993836003",
+    "company": "Celonis",
+    "title": "Senior Strategic Solutions Consultant (AI)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/celonis/jobs/7993836003?gh_jid=7993836003",
+    "description_sha256": "e6a382642f4078d0c0c8551984cf744566b5592b1a4a2172c096a7fedc195b1a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5026829101",
+    "company": "Cognite",
+    "title": "Senior Data Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.eu.greenhouse.io/cognite/jobs/5026829101",
+    "description_sha256": "fc5cf2ff64e77521772e9923168a013dc570192095313f5bd23adf5702314896",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7439020",
+    "company": "Nuro",
+    "title": "ML Research Scientist, Prediction & Smart Agents",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://nuro.ai/careersitem?gh_jid=7439020",
+    "description_sha256": "bba170d8e83a5367213fcc71d921f43db4534266e61a5cc06c90b1a896aab41e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8018513",
+    "company": "Reddit",
+    "title": "Staff Machine Learning Engineer, Ads Foundational Representations",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/reddit/jobs/8018513",
+    "description_sha256": "6aa54edb8d0b3a1c09ad23b2863c2b220acbadef8e2c223a23b8c8ece1fedcbd",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:193c326d-2ffc-4c11-8bba-73d243fd178b",
+    "company": "Cursor",
+    "title": "AI Deployment Manager",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/cursor/193c326d-2ffc-4c11-8bba-73d243fd178b",
+    "description_sha256": "a64be12b8d50c5670da1aa71fca4b0440ed6f5656b6001e376eaf8dbce72edc7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:cb57dac6-84cc-4860-9732-39c60514a2ab",
+    "company": "Cerebras",
+    "title": "ML Research Scientist - Inference ML",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/cerebras/cb57dac6-84cc-4860-9732-39c60514a2ab",
+    "description_sha256": "b9baecd1acc98d8e29173d5e3b8ad823760593a62c9ec1aa83d5157a7faf0933",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5135941007",
+    "company": "Together",
+    "title": "Senior Technical Recruiter, AI/ML Research",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/togetherai/jobs/5135941007",
+    "description_sha256": "5b3f60c8fe783b19a531824aa2c05526609602c0bda32812b608656b05ecf7f7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:7f299784-2c75-4d73-99e5-1e5043ec7b48",
+    "company": "OpenAI",
+    "title": "Data Scientist, B2B Demand Generation, Growth & Measurement",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/openai/7f299784-2c75-4d73-99e5-1e5043ec7b48",
+    "description_sha256": "c254728b4f81d46fbabc0797df38d47235fbb8156d5766483875f93dc90340cd",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8262004",
+    "company": "Datadog",
+    "title": "Senior Design Manager - AI Monitoring & Management",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.datadoghq.com/detail/8262004/?gh_jid=8262004",
+    "description_sha256": "b11e9d969962bad10bba844e6f72ba5409f78b40a476b626d5cb9189a8394d2e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8120329",
+    "company": "Okta",
+    "title": "Staff FullStack Engineer, Secures AI ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.okta.com/company/careers/opportunity/8120329?gh_jid=8120329",
+    "description_sha256": "193375079eb4f40a05bdaabbd775bd5daf4b303d591a516d824abbe595771310",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:59d85cf1-104b-48cb-956c-bed73ef934c9",
+    "company": "Lovable",
+    "title": "AI Research Engineer, Post-Training",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/lovable/59d85cf1-104b-48cb-956c-bed73ef934c9",
+    "description_sha256": "f4322c706bed307f241b48e4571de0d0a8e4ce7d83590029a994cebba2eb3131",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:474768a4-7e4f-43c9-a9d3-f23dfe6be406",
+    "company": "Cerebras",
+    "title": "ML Systems Performance Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/cerebras/474768a4-7e4f-43c9-a9d3-f23dfe6be406",
+    "description_sha256": "f2de6af8545d511ed8168ab7b9882eba85ca210e0d6d7d89e1452fcac3e303f2",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7592146",
+    "company": "Airbnb",
+    "title": "Senior Staff Machine Learning Engineer, Trust",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.airbnb.com/positions/7592146?gh_jid=7592146",
+    "description_sha256": "abbd006a695f3c1aeaf65821b0ded1a489d3efe7880f427752cd8821e9e05c34",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7464291",
+    "company": "Intercom",
+    "title": "Staff AI Product Manager",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/intercom/jobs/7464291",
+    "description_sha256": "520065a102d6a7e87ad5c018d6172a36c75d3037e3a909ccd04cfbb478c2b791",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:1ade04ff-f436-487d-9376-7e230be3234f",
+    "company": "Shield AI",
+    "title": "Staff Deep Learning Engineer, State Estimation (R5785)",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/shieldai/1ade04ff-f436-487d-9376-7e230be3234f",
+    "description_sha256": "19ca73d5c13b2fd49b2f15fcefe4442c3e32532c6ac24f1ce9ac6005c4dfd417",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7422312",
+    "company": "GetYourGuide",
+    "title": "Senior Engineering Manager, AI Platform",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/getyourguide/jobs/7422312",
+    "description_sha256": "3ae155f45f9cb0b1dc56a1d3580116529699364395961eb2d0bff81ebdbc88c3",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7893904003",
+    "company": "Axon Enterprise",
+    "title": "Senior Machine Learning Scientist ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/axon/jobs/7893904003",
+    "description_sha256": "ad4c3ef37c190e2fada3d311f2ee1ae2bd998df3151cccdc174fa651f69c0e00",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:d34a771a-93df-4bbb-96a4-f401fb3b4794",
+    "company": "Shield AI",
+    "title": "Engineer II, Deep Learning (R5677)",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/shieldai/d34a771a-93df-4bbb-96a4-f401fb3b4794",
+    "description_sha256": "490aed724ff40502c0201eb8dd7a8b0bfb6524a0ec3a3c79979f7121ff02f5d6",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:744000158506802",
+    "company": "Avery Dennison",
+    "title": "Operations MIS - Data Analyst",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/AveryDennison/744000158506802-operations-mis-data-analyst",
+    "description_sha256": "559cdac15f24f232cbe7cbb5983f07ef6023b1191a299fb83913955b53dbdc84",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:e0085cd4-9b0a-47b6-a872-7832bebfeee1",
+    "company": "Trustly",
+    "title": "Senior Manager, Risk & Fraud Analytics",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/trustly/e0085cd4-9b0a-47b6-a872-7832bebfeee1",
+    "description_sha256": "6eb2830d59520ef2251f55391fe3bfde6c57f2c8e2d6bf078152e5aec1a78e80",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:efbc3b60-edd4-4868-a443-f66c0173bc3b",
+    "company": "WHOOP",
+    "title": "AI Risk & Compliance Analyst",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/whoop/efbc3b60-edd4-4868-a443-f66c0173bc3b",
+    "description_sha256": "76f2cb33aa5bf1381ce3c2f0fca9273b96eb7dcb89dc8f15a08d4e8a99fcb6f7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7731706",
+    "company": "GetYourGuide",
+    "title": "Staff Data Scientist, Growth Data Products",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/getyourguide/jobs/7731706",
+    "description_sha256": "539d74fa4915dcd466e10ba773126a3a8708f6eeddccaee983eb22117589ebc6",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8140067",
+    "company": "DoorDash",
+    "title": "Staff Machine Learning Scientist, Applied Causal Inference",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/doordashusa/jobs/8140067",
+    "description_sha256": "76a22e568828bc404f7d25a954c960098a75cf016d10e25ab438a856119d170e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8804205002",
+    "company": "Faire",
+    "title": "Senior Product Analytics Engineer - Ads",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://boards.greenhouse.io/faire/jobs/8804205002?gh_jid=8804205002",
+    "description_sha256": "51644c004b4549de8a9feb14b0d8c3321c52e3b7f5da7688344030520d0b334e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6189376004",
+    "company": "Natera",
+    "title": "Senior Data Analyst, Production Support   ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/natera/jobs/6189376004",
+    "description_sha256": "f89d31474eb6559c132895435e660276487bf828f88175a1e84926b1099d76a3",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:6b0e7888-8842-49ca-a9d0-97eddde7003a",
+    "company": "Socure",
+    "title": "Senior Data Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/socure/6b0e7888-8842-49ca-a9d0-97eddde7003a",
+    "description_sha256": "e38d80fedc88427c924669d3fafde1579d84cc2404b9fde9972de304eac643d1",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7560841",
+    "company": "Zocdoc",
+    "title": "Staff Data Scientist, Marketplace Analytics ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/zocdoc/jobs/7560841",
+    "description_sha256": "fd74aecc6305cf27191b61dd7dbe61de40ef5e1a890ab683e1ea58cda69b6dbf",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5268939007",
+    "company": "Together",
+    "title": "(Senior/Junior AI Inference Reliability Engineer, Compute Infra",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/togetherai/jobs/5268939007",
+    "description_sha256": "6ff3dafdc5e3c6a85a1fd71fae7b7224fc7f86559af054cb3f776a7a2740bc22",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:744000159594199",
+    "company": "ServiceNow",
+    "title": "Staff Machine Learning Engineer",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/ServiceNow/744000159594199-staff-machine-learning-engineer",
+    "description_sha256": "1e61c25e27989a44b4d7bfbec27b9d38406dcccef7d0df29a632a3eb92fe8864",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6231410004",
+    "company": "Epic Games",
+    "title": "Senior Machine Learning Engineer, Discovery Recommendations",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://epicgames.com/careers/jobs/6231410004?gh_jid=6231410004",
+    "description_sha256": "30f966b46239b7cddfee46c1e0afda68c71e4a94ea68409580a1164aaf8d908b",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8161148",
+    "company": "Adyen",
+    "title": "Principal Product Manager, AI-Native Merchant Experiences",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/adyen/jobs/8161148",
+    "description_sha256": "1159b4a5dcdf95e1887792cec73f41d747fb60a56a87d2e1ca4716fe22d99048",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:3743990016306806",
+    "company": "AbbVie",
+    "title": "Senior Data Scientist",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/AbbVie/3743990016306806-senior-data-scientist",
+    "description_sha256": "f8e9ef18c68c3c0277f09ddd609e17015338822125568a6c7bbc1e4c380f9caf",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:2803a9e9-f1db-4729-bc59-9b0197be51b0",
+    "company": "Veeva Systems",
+    "title": "Business Consultant - Global Analytics",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/veeva/2803a9e9-f1db-4729-bc59-9b0197be51b0",
+    "description_sha256": "b369db4c217563eec6ba252a9ba516b6741922d55182c43a3f14f9d2f23cbd4c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8596771002",
+    "company": "Jane Street",
+    "title": "Machine Learning Researcher",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.janestreet.com/join-jane-street/apply/8596771002?gh_jid=8596771002",
+    "description_sha256": "10de75f7236b21eb1dcd5c545ce2746da650e3b2aae3da03fc0919ddc6a1f468",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:977d5909-2743-496b-8265-1d87b22a88a7",
+    "company": "Higgsfield AI",
+    "title": "Data Analyst, Antifraud",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/higgsfieldai/977d5909-2743-496b-8265-1d87b22a88a7",
+    "description_sha256": "04e9821915d6b4501da05a227954cc860550cc3263ba9c42e9125bf1eab92cd4",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8334429",
+    "company": "Robinhood",
+    "title": "Senior Software Engineer, AI Security",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://boards.greenhouse.io/robinhood/jobs/8334429?t=gh_src=&gh_jid=8334429",
+    "description_sha256": "4fb560d7774dd74c7a89c0d452dc501a68c3cde582553dcf4ca958b8f957facb",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8856443002",
+    "company": "Lyft",
+    "title": "Data Scientist, Algorithms - Dynamic Pricing",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://app.careerpuck.com/job-board/lyft/job/8856443002?gh_jid=8856443002",
+    "description_sha256": "f475e1bc5a53c03dd1e463b2906cc78b095cde053d66a114d3220a36b86483b1",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8263109",
+    "company": "Instacart",
+    "title": "Senior Manager, Machine Learning Engineering",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://instacart.careers/job/?gh_jid=8263109",
+    "description_sha256": "b82b6cb577e5b9e2ab6ff515225c408ef28900661bc0b29433b44209e33a9eef",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:fe6c6fa6-67e0-40e7-bf2c-496134f983d3",
+    "company": "Clay",
+    "title": "Data Science & Analytics Manager",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/claylabs/fe6c6fa6-67e0-40e7-bf2c-496134f983d3",
+    "description_sha256": "5c7794c393d1aad2a8d773c2036f1abcdc9e1b5e3bc2c27582d67bec679265ce",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5063781007",
+    "company": "Tenstorrent",
+    "title": "High Speed AI Interconnect Signal Integrity Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/tenstorrent/jobs/5063781007",
+    "description_sha256": "eb29d2647e373b3f60c3b51605e1bad7e64761eb480a5acb307b2a0ecc736201",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8688633002",
+    "company": "Lyft",
+    "title": "Machine Learning Engineer, Fulfillment",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://app.careerpuck.com/job-board/lyft/job/8688633002?gh_jid=8688633002",
+    "description_sha256": "43561edece4da70c89aeed03d43d884ea550350cb8423454eb28249f4725b839",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:f2de8c5f-1636-428d-aaea-af1400142975",
+    "company": "Meesho",
+    "title": "Security Architect - AI-Powered Security Engineering",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/meesho/f2de8c5f-1636-428d-aaea-af1400142975",
+    "description_sha256": "1905484730413e4e05c58bae7ccd0e0139039cc51ab27ccb5f4d9ee6123fe069",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8055930",
+    "company": "Stripe",
+    "title": "Forward Deployed AI Accelerator, Sales Development",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://stripe.com/jobs/search?gh_jid=8055930",
+    "description_sha256": "3fa0eb4debc70d0faeb5b6b2bb7abb9cbb04b8d63277c9763d37381d1995530e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4785803101",
+    "company": "IMC",
+    "title": "Quantitative Researcher - HFT",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.eu.greenhouse.io/imc/jobs/4785803101",
+    "description_sha256": "4c1f704ad954a8274ac8c673e37223a7c1b665bf97e22c4a3531535b34fcfe8a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:2cef52c3-cd7a-42f2-9d86-3f13185ef205",
+    "company": "Rain",
+    "title": "Backend Engineer, AI ",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/rain/2cef52c3-cd7a-42f2-9d86-3f13185ef205",
+    "description_sha256": "2440c738d037396fb3bbdb91f5cf8711196f45d1688f3d181e948ad1bdc902f9",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:6217794004",
+    "company": "Mercury",
+    "title": "Senior Analytics Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/mercury/jobs/6217794004",
+    "description_sha256": "ec622c8ee3d94b9567cf0a75c069d86d9397366eaaae81194d97ff9722a789b9",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8157275",
+    "company": "Reddit",
+    "title": "Senior Staff Machine Learning Systems Engineer, Ads ML Platform",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/reddit/jobs/8157275",
+    "description_sha256": "61316125ce2b2691705a913ea56e4bf0c39df005fa3ba34a520c8faa0d6e80a7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8131117",
+    "company": "Toast",
+    "title": "Staff/Senior Software Engineer, Voice AI Platform",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.toasttab.com/jobs?gh_jid=8131117",
+    "description_sha256": "d1f82f8425021fba989aa4567071aba6fb286270aec3e0e3cf21e4dbf1273ab2",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8242623",
+    "company": "Roblox",
+    "title": "[2027] Senior Machine Learning Engineer - PhD Early Career",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.roblox.com/jobs/8242623?gh_jid=8242623",
+    "description_sha256": "8fe43c4686b90213181b5e3e09951a7333615e23d85d68ebe81c45c9261eab35",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8279145",
+    "company": "DoorDash",
+    "title": "Senior Machine Learning Engineer, New Verticals Agentic Foundations",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/doordashusa/jobs/8279145",
+    "description_sha256": "b76bbed84a8ecb63917ab1d5fbf996c34664a2e854ca234ad5d03650fafad4eb",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8160968",
+    "company": "Adyen",
+    "title": "Staff Machine Learning Engineer, Financial Products",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/adyen/jobs/8160968",
+    "description_sha256": "37ec4abafc3d9199f1a8f63a9393dde680d769a147edfa0453531b23332ca282",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:2888b101-b1da-4e53-a02e-1bb9b1b5a951",
+    "company": "Ramp",
+    "title": "Machine Learning Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/ramp/2888b101-b1da-4e53-a02e-1bb9b1b5a951",
+    "description_sha256": "18145e42274bde316f329e9747b842b6c05448e7c0e012ed2b538f4ef0de82d4",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:5c561bd0-c180-4ee1-b079-647f3c20bdc0",
+    "company": "Perplexity",
+    "title": "Member of Technical Staff (Applied AI Engineer, Agent Capabilities)",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/perplexity/5c561bd0-c180-4ee1-b079-647f3c20bdc0",
+    "description_sha256": "31837a528f6084e75a9a44ce30cd8d6f1c9566625757d24a73e6f9bc67f5c4ac",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7997218",
+    "company": "Robinhood",
+    "title": "Staff Data Scientist,  ML (Credit Risk)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://boards.greenhouse.io/robinhood/jobs/7997218?t=gh_src=&gh_jid=7997218",
+    "description_sha256": "dc6445f9d6b00f09cea32675c04a89b922772ba53573476ef3d764651c57640e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7749323",
+    "company": "Intercom",
+    "title": "GTM Engineer (Applied AI) ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/intercom/jobs/7749323",
+    "description_sha256": "aaaccdb6fd39e5eb677d297b60e4220eb73755d238c23c93b178119c6167d1f2",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8234555",
+    "company": "Pinterest",
+    "title": "Director, Machine Learning Engineering, Ads Measurement",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.pinterestcareers.com/jobs/?gh_jid=8234555",
+    "description_sha256": "0a108f8cffecfdce976ae8d6bb3083e6921b5425c0f00a81f008febe1d0a10f4",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:e97abb73-204d-4f34-b4d1-7f2690b5a030",
+    "company": "Legora",
+    "title": "Legal Engineer - Applied AI Knowledge ",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/legora/e97abb73-204d-4f34-b4d1-7f2690b5a030",
+    "description_sha256": "0b3cea094737a0d716bc71de093389f479c1355320cd927d80b2c2c0878f86e9",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4631848005",
+    "company": "Scale AI",
+    "title": "Machine Learning Engineer, Public Sector",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/scaleai/jobs/4631848005",
+    "description_sha256": "4f20e323f3a03449b24f2ab43e10fc2fc70bfc032f468ae9981e6218e40e08f7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8759720002",
+    "company": "Duolingo",
+    "title": "Senior Marketing Analytics Manager",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.duolingo.com/jobs/8759720002?gh_jid=8759720002",
+    "description_sha256": "f22bdf7f856c1cf9ad1c133ed06c8baed4189eb1459cc318d82d7f0448faecb3",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:55eacfa6-71e0-42ac-8788-04dc1e5fd694",
+    "company": "Plaid",
+    "title": "Data Science Manager - Fraud",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/plaid/55eacfa6-71e0-42ac-8788-04dc1e5fd694",
+    "description_sha256": "6b61a8bf6aef87657a74336f63e91907fd6f477e769908869a6bcc76e3e4af8f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5428527008",
+    "company": "Quince",
+    "title": "Engineering Manager (Data Engineering)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/quince/jobs/5428527008",
+    "description_sha256": "378b1710523ee403da96b6f80b9e9c61b6aae5284c6f7a0bd1c3d8b01a924f54",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4825751007",
+    "company": "Tenstorrent",
+    "title": "Field Support Engineer - AI Server Systems",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/tenstorrent/jobs/4825751007",
+    "description_sha256": "14fd942133799f212b0d5ff638f364ba5b51baabd5181782d3770b077b5f7f91",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:8efd3a0a-fc66-46e2-9415-bffba10e2919",
+    "company": "Ramp",
+    "title": "AI Solutions Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/ramp/8efd3a0a-fc66-46e2-9415-bffba10e2919",
+    "description_sha256": "41862a8faa0f21b706a86546a57dfbe5c24261efcae37b3955bf66070c63630a",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:f93c451d-b9b0-4480-ad7e-4c4d410e4100",
+    "company": "Zoox",
+    "title": "Senior/Staff Technical Program Manager - Artificial Intelligence",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/zoox/f93c451d-b9b0-4480-ad7e-4c4d410e4100",
+    "description_sha256": "03beeda6086e2f1bc399fec8be7cd98c6ad63118fb8c5cc12420a70f65aca017",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4422666009",
+    "company": "Sword Health",
+    "title": "Senior QA Analyst, AI Solutions",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/swordhealth/jobs/4422666009",
+    "description_sha256": "0058171b7018db8d8930e6bafafccb02b93eb8ab00356c89ed9b05c1573ce016",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5220291007",
+    "company": "Zscaler",
+    "title": "Principal Backend Engineer (Analytics)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/zscaler/jobs/5220291007",
+    "description_sha256": "9075178e3a9fcb8dd0ecad21d82f19866fc1288565cd725c1c2bf77db4a9e382",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4302917009",
+    "company": "Lila Sciences",
+    "title": "Senior / Staff Machine Learning Engineer, Applied AI",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/lilasciences/jobs/4302917009",
+    "description_sha256": "dbd29265d2385dd23a2ca5666519f3fa46e6304b03d75293def1732ff00c2228",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8097321",
+    "company": "Cloudflare",
+    "title": "AI Security Research & Red Team Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://boards.greenhouse.io/cloudflare/jobs/8097321?gh_jid=8097321",
+    "description_sha256": "14c283b83daf83bf373f666080bba465db03ca9d3682bc289ca4b0ed92e59dc0",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5254390007",
+    "company": "Lucid Motors",
+    "title": "Machine Learning Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://lucidmotors.com/careers/search/5254390007?gh_jid=5254390007",
+    "description_sha256": "df7a53a1b41099ed4d3d59977ca6953ee82c8625975dc8ef5eccb16f773180b0",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8829893002",
+    "company": "Via",
+    "title": "Field Manager - Data, Optimization & AI (German-speaking)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/via/jobs/8829893002",
+    "description_sha256": "a179bd3871fb8975c802f5c7faae7ba678695afd8d8d45e4d657397917604429",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8576270002",
+    "company": "Jane Street",
+    "title": "Quantitative Trader",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.janestreet.com/join-jane-street/apply/8576270002?gh_jid=8576270002",
+    "description_sha256": "706e5dfaae1cb723ec3399003772c9a177eb6cb59bcde445ec38dcaac711d0e1",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5174751007",
+    "company": "Zscaler",
+    "title": "Principal AI Security Specialist   ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/zscaler/jobs/5174751007",
+    "description_sha256": "f9ad8835b26ae4fac1158e704bea8d74b545acfa22de0636f51adcf561e74c93",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4384410009",
+    "company": "Hasbro",
+    "title": "Senior AI Platform Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/hasbro/jobs/4384410009",
+    "description_sha256": "3869739619c6513b8d380fef7e874f5302da74045ba0b3236f8a5e5968c2dfc7",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8045044",
+    "company": "Truecaller",
+    "title": "Data Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/truecaller/jobs/8045044",
+    "description_sha256": "cdab2111f10663e81558c30627c8f2849a8176e986d92c94780cbe06554f487e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:a61a5a47-7d7f-4e3e-9351-bac1d1a2f86d",
+    "company": "Tekion",
+    "title": "Director, AI Distribution",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/tekion/a61a5a47-7d7f-4e3e-9351-bac1d1a2f86d",
+    "description_sha256": "34af18179c9b2b71c223d63fdb22385a509b422c7e163354beed68ac7c78136c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:ae2785ae-dfee-484b-8add-3cf32ca2d10e",
+    "company": "Zoox",
+    "title": "Contract Student Worker - Data Analyst (20 hrs/wk)",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/zoox/ae2785ae-dfee-484b-8add-3cf32ca2d10e",
+    "description_sha256": "11a564051bb564dc4aad3198f7b5c1c713cc7136f3b3880203829333d021d70e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:3e3acfee-8e62-406c-891d-f39ca5e003b1",
+    "company": "Socure",
+    "title": "AI Engineer",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/socure/3e3acfee-8e62-406c-891d-f39ca5e003b1",
+    "description_sha256": "4a8cdfe82fb436632b0d65e6a70d16b3b4c5f511fc9adef6a00f99c4883e28ee",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4023118009",
+    "company": "QuintoAndar",
+    "title": "Grupo QuintoAndar | Staff Data Engineer (Women Applicants Only)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/quintoandar/jobs/4023118009",
+    "description_sha256": "9c471e6b1dad24b1cca139643f527afb89832019afce0bc49815c0f6575c1c85",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8227250",
+    "company": "MongoDB",
+    "title": "Senior Manager, AI and People Transformation",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.mongodb.com/careers/job/?gh_jid=8227250",
+    "description_sha256": "e4e79ae0d8922f76db1dada611d56c387d04eb2e2c316357bafed6f0f1765742",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7823868",
+    "company": "Pure Storage",
+    "title": "Senior AI Knowledge Graph Engineer ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/purestorage/jobs/7823868",
+    "description_sha256": "709ca479c686364d5b42e6732c16cf0216d5c061678f64800594085cd98dfef9",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8232146",
+    "company": "Tanium",
+    "title": "AI Research Scientist",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/tanium/jobs/8232146",
+    "description_sha256": "fdb13f1460439aab22e13b979356d54fe33b32c09290c077b33d509eaa4abde4",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8143205",
+    "company": "DoorDash",
+    "title": "Senior Software Engineer, Machine Learning",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/doordashusa/jobs/8143205",
+    "description_sha256": "f6e4e98c4bebcd8bec7c39c51a3dce05f14530927f2e331bb8e31c73e8896099",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:23a9fd93-9c62-4793-99ca-f7b3efa11f02",
+    "company": "Parallel Web Systems",
+    "title": "Member of Technical Staff, Data Engineering",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/parallel/23a9fd93-9c62-4793-99ca-f7b3efa11f02",
+    "description_sha256": "9f0466284f4d60c16787c9034019a82f20f96ecbef41bc09029167f95888bd93",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7976602003",
+    "company": "Axon Enterprise",
+    "title": "AI Research Scientist II",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/axon/jobs/7976602003",
+    "description_sha256": "2412cf809823c6c36183f8240c678faba13a2f9d762b24aebf7bf1c5682d279f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8094014",
+    "company": "Coupang",
+    "title": "Director, Program Management - Catalog AI & Quality (Taiwan Relocation)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.coupang.jobs/en/jobs/?gh_jid=8094014",
+    "description_sha256": "2885d14b3da94eadb5cf3216967da2b82158da312e0a8819ec773e48e24bb558",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8261482",
+    "company": "GetYourGuide",
+    "title": "Product Analytics Manager, Travelers",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/getyourguide/jobs/8261482",
+    "description_sha256": "c3f2082f58f22056628940f40b83718d8a17d83bf32c4458534416a764bc9eb8",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8786543002",
+    "company": "Riskified",
+    "title": "Staff Data Scientist ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.riskified.com/careers/job-description/?gh_jid=8786543002",
+    "description_sha256": "f1f7976f4ca3cbdadf10a7e1e436d410a0bcf360c9803d2426fd8f926975bd5c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:8902fe4e-6379-400a-98f5-e8f4b5f63659",
+    "company": "Nubank",
+    "title": "AI Research Manager - Machine Learning",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/nubank/8902fe4e-6379-400a-98f5-e8f4b5f63659",
+    "description_sha256": "ec7a3b70e062ccc68fd25a2fe648be4f71a789de640400367227f2531fdb69a0",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8094924",
+    "company": "Datadog",
+    "title": "Program Manager, AI and Developer Community Content and Events",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.datadoghq.com/detail/8094924/?gh_jid=8094924",
+    "description_sha256": "6b4c1f5cff03aa7107187913a82ea8a617396bf562d88ead6f4feb45f6f4d4c1",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:744000153042459",
+    "company": "Wise",
+    "title": "Staff Applied ML Engineer - Financial Crime",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/Wise/744000153042459-staff-applied-ml-engineer-financial-crime",
+    "description_sha256": "834e95fa2d9f220d1b1c6304fb3aa485204d5e7ebe5b1775188ef8e622555bc6",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:222978c8-80d6-4a55-aa40-3bb6eb15671c",
+    "company": "Zoox",
+    "title": "Engineering Manager, ML Performance Optimization",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/zoox/222978c8-80d6-4a55-aa40-3bb6eb15671c",
+    "description_sha256": "762ff8b21ddd38dc567e6c3c051fa564928b6e8e7511a9ec0c16d8555f4dedde",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7993282003",
+    "company": "Klaviyo",
+    "title": "Staff Engineer, Applied AI (Customer Agent)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.klaviyo.com/careers/jobs/7993282003?gh_jid=7993282003",
+    "description_sha256": "9442df07c56b7221a9b9814f0ba8b1e46d485f3f257547ffc685f486f7a4f047",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:0b01e28a-ab56-4a3b-a843-2795c3faad1c",
+    "company": "Farfetch",
+    "title": "AI & Automation Engineer",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/farfetch/0b01e28a-ab56-4a3b-a843-2795c3faad1c",
+    "description_sha256": "91eaea295d05de08bc3003cb48356bf61789f7c5263badedaeedc591d7e4438f",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:7978649",
+    "company": "Asana",
+    "title": "Senior Software Engineer, AI Retrieval",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.asana.com/jobs/apply/7978649?gh_jid=7978649",
+    "description_sha256": "de2d4655f5170a0273a3f987054de6a00289e7ad01b84492d799cd2d69399d91",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5056085007",
+    "company": "Tenstorrent",
+    "title": "RISC-V AI / HPC & Agentic Software Engineering Lead",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/tenstorrent/jobs/5056085007",
+    "description_sha256": "88be09c793b0ce507e5de490585c84a8c3558311ad5b5b3f898662526660792d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5068157008",
+    "company": "Cresta",
+    "title": "Forward Deployed Product Manager - AI Agent (EMEA)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/cresta/jobs/5068157008",
+    "description_sha256": "f84eb539fd0b40c32dc029179bbf7f0baa78a92ce77f921e76874ecab399e7e0",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8247259",
+    "company": "Qualtrics",
+    "title": "Data Analyst, GTM Analytics",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.qualtrics.com/careers/us/en/job/8247259?gh_jid=8247259",
+    "description_sha256": "d03bf0ae69118b4380df329452de59ef08b0f45cc6d6198908d017370f337373",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:smartrecruiters:3743990014346236",
+    "company": "AbbVie",
+    "title": "Principal Data Scientist, 340B Strategy & Analytics",
+    "provider": "smartrecruiters",
+    "early_career": false,
+    "official_url": "https://jobs.smartrecruiters.com/AbbVie/3743990014346236-principal-data-scientist-340b-strategy-analytics",
+    "description_sha256": "32866acb84a91a829da18d2621a23f70e8c728afd4d755c6a9e86075049e857c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8917120002",
+    "company": "Faire",
+    "title": "Senior Engineering Manager - Analytics Platform",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://boards.greenhouse.io/faire/jobs/8917120002?gh_jid=8917120002",
+    "description_sha256": "f1ddcd938c4fca40ac3aaecdeab0d7ee5c8c879d047e370de2387935c2beef6c",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:ashby:7b81d3fa-8a84-4d3a-b681-a6b06974e01e",
+    "company": "Suno",
+    "title": "Senior / Staff Data Scientist, Growth Product",
+    "provider": "ashby",
+    "early_career": false,
+    "official_url": "https://jobs.ashbyhq.com/suno/7b81d3fa-8a84-4d3a-b681-a6b06974e01e",
+    "description_sha256": "0cdda5720a5daf54dce36ca787c34d018efe783c69757c00413eee2eb5791fcd",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:4808999101",
+    "company": "Moniepoint",
+    "title": "Senior Data Scientist (Credit)",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.eu.greenhouse.io/moniepoint/jobs/4808999101",
+    "description_sha256": "05c1b9e4819ee2a7f0e3c8bd15a5f865b0629a8def0bd5f7bd70cfed30ce1c3e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8155140",
+    "company": "Instacart",
+    "title": "Principal Computer Vision Engineer",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://instacart.careers/job/?gh_jid=8155140",
+    "description_sha256": "a640e1152cfa718169fce56fe200f6d297d99e127985e7b88569aff9f3488ec8",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:lever:4ef30219-4dd5-4f40-b3b8-76c3c2277ebb",
+    "company": "Outreach",
+    "title": "Staff Applied Scientist - Knowledge Graphs & AI",
+    "provider": "lever",
+    "early_career": false,
+    "official_url": "https://jobs.lever.co/outreach/4ef30219-4dd5-4f40-b3b8-76c3c2277ebb",
+    "description_sha256": "6b23ed4d359f3d917a82e37b8b45497ce820e47366bc290aac68ed1d967fc80d",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8094884",
+    "company": "Intercom",
+    "title": "Senior AI Deployment Consultant",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/intercom/jobs/8094884",
+    "description_sha256": "ae9e68b3ffaead2b01ca57627a42a0d892433bdc5acf34d1b2f7cf18cc67e0d8",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8247229",
+    "company": "Roblox",
+    "title": "Principal Data Scientist - Safety",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://careers.roblox.com/jobs/8247229?gh_jid=8247229",
+    "description_sha256": "dc2c0a3d24f8be28c5b6e1e09b25a34cedfedd71f77a895a1957d7a7e1b59adb",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:5155675008",
+    "company": "Cresta",
+    "title": "Lead Engineer - AI Agent Voice Experience ",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://job-boards.greenhouse.io/cresta/jobs/5155675008",
+    "description_sha256": "c2f1712d4fcd9a16d7f0a722484f8f38261ddeefb724e45a4a667404e326194e",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  },
+  {
+    "job_id": "x2:greenhouse:8415898002",
+    "company": "Jane Street",
+    "title": "Quantitative Trader",
+    "provider": "greenhouse",
+    "early_career": false,
+    "official_url": "https://www.janestreet.com/join-jane-street/apply/8415898002?gh_jid=8415898002",
+    "description_sha256": "237d8f50063b031d078091862c24741f3d3e4c1a130fa219217090450dda2dec",
+    "source_checked_at": "2026-11-06T19:28:29.310714+00:00"
+  }
+]

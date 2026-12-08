@@ -1,0 +1,14 @@
+{
+  "resume_id": "8a907ec47ce94af1a3c07b69e81c6155",
+  "input_sha256": "a5f9ea31aaa95ba563165a76a1964fcd15803fd9072b1ce3ad774ba34b1ec500",
+  "extractor_version": "resume-extractor-v0.4-raw",
+  "prompt_version": "resume-prompt-v0.2",
+  "model": "openai/gpt-oss-120b-maas",
+  "lines": 28,
+  "reading_methods": [
+    "txt"
+  ],
+  "evidence_bullets": 11,
+  "dropped": [],
+  "warnings": []
+}

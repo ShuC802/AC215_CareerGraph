@@ -1,0 +1,52 @@
+{
+  "captured_at": "2026-10-20T16:50:18.102424+00:00",
+  "method": "Read-only docker inspect, PostgreSQL aggregate query, API-container sha256sum, and HTTP health check after submission startup and completed synthetic UI request.",
+  "containers": [
+    {
+      "name": "careergraph-rag-live-api-1",
+      "state": "running",
+      "health": "healthy",
+      "image_id": "sha256:8a560945469b5ffc65c4c7c16bc2a79d818097c84104dc4a380498625ccecefb"
+    },
+    {
+      "name": "careergraph-rag-live-frontend-1",
+      "state": "running",
+      "health": null,
+      "image_id": "sha256:af94c8a95c01dce4d59ba48c5583a265076b480acb50853b8021ec8df8724a96"
+    },
+    {
+      "name": "careergraph-rag-live-pgvector-1",
+      "state": "running",
+      "health": "healthy",
+      "image_id": "sha256:feb68f4f15446397d8cac7f4fe48fe4586de83160d1fc48b46283312d1a33966"
+    }
+  ],
+  "chunk_index": {
+    "chunks": 1038,
+    "jobs": 239,
+    "snapshot_ids": [
+      "snap_2026-10-14"
+    ],
+    "chunk_versions": [
+      "jd-chunks-1500-overlap-200-gemini-v1"
+    ],
+    "embedding_models": [
+      "gemini-embedding-001"
+    ],
+    "dimensions": [
+      768
+    ]
+  },
+  "api_snapshot_sha256": {
+    "/app/data/processed/jd_requirements.jsonl": "f04fee8e0330e1108cca590e471c61708ae043c78925ff98a5e2d47ec4a1aeb2",
+    "/app/data/processed/job_embeddings.jsonl": "cdfc397376c1d3eb5393bae0143db724440a2bcf6bc137dc149addfd11475f51"
+  },
+  "frontend_to_api_health": {
+    "url": "http://127.0.0.1:18080/api/health",
+    "http_status": 200,
+    "body": {
+      "ok": true,
+      "api_version": "progressive-v1"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "source_commit": "0b39f3190ce8b5ffefc4530516142ff4f9736b63",
+  "prepared_run_id": "run_tracker-2026-11-27",
+  "job_id": "job_00b0976d196efa1d8173",
+  "title": "Data Annotation Specialist, Data Science",
+  "source_characters": 5073,
+  "source_lines": 32,
+  "scored_lines": 32,
+  "model": "careergraph-line-classifier-v2-sha256-6d348607e40ece037085e59a1019eea470bea4634a3ba94e76930b163c716d62",
+  "endpoint_url": "https://ms3-model-avsnbeymtq-uc.a.run.app",
+  "revision": "projects/ms3-run-513900/locations/us-central1/services/ms3-model/revisions/ms3-model-00002-6mv",
+  "image": "us-central1-docker.pkg.dev/ms3-run-513900/ms3/line-classifier-serve@sha256:603675b1015762f0dc61a83daffc2a41d5f0ed2b776a26a243975c408980fede",
+  "cache_uri": "gs://ms3_data_ingestion/careergraph-validation/classifier-client-0b39f31/derived/classifier_scores/v1/4028c20e7b190549c256a22e8fa9c6493f9c570e2245ab360e7bbc8a1a611fe3.json",
+  "cache_generations": [
+    1795914970258236,
+    1795914970258236
+  ],
+  "calls": [
+    {
+      "cache_hit": false,
+      "http_attempts": {
+        "/metadata": 1,
+        "/predict": 1
+      }
+    },
+    {
+      "cache_hit": true,
+      "http_attempts": {
+        "/metadata": 1,
+        "/predict": 0
+      }
+    }
+  ]
+}

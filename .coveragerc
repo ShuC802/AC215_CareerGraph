@@ -1,0 +1,18 @@
+# Coverage scope for MS4: the API and backend code that the app runs.
+# Model-training code (src/line-classifier, src/skill-factor) and one-off
+# evaluation scripts have their own suites and are not part of this threshold.
+[run]
+source =
+    src/api-service
+    src/retrieval
+    src/matcher
+    src/recommender
+    src/resume-extractor
+    src/jd-parser
+    shared
+    schemas
+omit =
+    */tests/*
+    src/matcher/eval_*.py
+    src/matcher/run_fixtures.py
+    shared/check_vertex.py

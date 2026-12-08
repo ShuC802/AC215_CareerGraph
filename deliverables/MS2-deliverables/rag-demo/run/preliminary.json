@@ -1,0 +1,56 @@
+{
+  "phase": "preliminary",
+  "pool_count": 8,
+  "candidate_count": 3,
+  "showing": 3,
+  "jobs": [
+    {
+      "job_id": "src:d4145d95f60178abb57b",
+      "rank": 1,
+      "company": "Astera Labs",
+      "title": "Data Analytics Intern",
+      "location": "San Jose, CA",
+      "url": "https://job-boards.greenhouse.io/asteraearlycareer2027/jobs/4731995005",
+      "role_family": "DA",
+      "level": "intern",
+      "action": "preliminary",
+      "eligibility": null,
+      "required_coverage": null,
+      "notes": [],
+      "more_notes": 0,
+      "quality_warning": null
+    },
+    {
+      "job_id": "src:2ff8e0ba9f4dcbb2b5cd",
+      "rank": 2,
+      "company": "Stripe",
+      "title": "Data Analyst, Intern",
+      "location": "Toronto",
+      "url": "https://stripe.com/jobs/search?gh_jid=8194287",
+      "role_family": "DA",
+      "level": "intern",
+      "action": "preliminary",
+      "eligibility": null,
+      "required_coverage": null,
+      "notes": [],
+      "more_notes": 0,
+      "quality_warning": "Listed location: Toronto. Confirm location and work authorization before applying."
+    },
+    {
+      "job_id": "src:3fb2cfad126157906f7d",
+      "rank": 3,
+      "company": "Stripe",
+      "title": "Data Analyst, Intern",
+      "location": "New York, Seattle, South San Francisco HQ",
+      "url": "https://stripe.com/jobs/search?gh_jid=8194291",
+      "role_family": "DA",
+      "level": "intern",
+      "action": "preliminary",
+      "eligibility": null,
+      "required_coverage": null,
+      "notes": [],
+      "more_notes": 0,
+      "quality_warning": null
+    }
+  ]
+}

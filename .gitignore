@@ -42,6 +42,7 @@ htmlcov/
 .nox/
 .coverage
 .coverage.*
+.coverage-*
 .cache
 nosetests.xml
 coverage.xml
@@ -158,6 +159,7 @@ runtime/
 *.sqlite
 !data/processed/careergraph.sqlite
 .envrc
+gha-creds-*.json
 .venv
 env/
 venv/
@@ -224,3 +226,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+cloud/line_classifier_serve/model/
+
+# MS4 testing outputs
+node_modules/
+e2e-artifacts/
+.pytest-tmp/

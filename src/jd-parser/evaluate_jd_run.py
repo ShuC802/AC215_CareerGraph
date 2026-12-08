@@ -6,7 +6,6 @@ import argparse
 import collections
 import hashlib
 import json
-import statistics
 import sys
 from pathlib import Path
 
@@ -34,7 +33,6 @@ def percentile(values: list[float], fraction: float) -> float | None:
 
 def evaluate(input_path: Path, run_dir: Path) -> dict:
     jobs = json.loads(input_path.read_text(encoding="utf-8"))
-    by_id = {job["job_id"]: job for job in jobs}
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
     if hashlib.sha256(input_path.read_bytes()).hexdigest() != manifest["input_sha256"]:
         raise ValueError("Input snapshot changed since this run began")

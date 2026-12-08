@@ -30,10 +30,13 @@ Each requirement gets a status, reason, and resume evidence where applicable.
 - Check each allowed degree/experience path. Only full-time/contract roles count.
 - If passing depends on an untyped role with a regular-job title, return `unknown`.
 - In-progress degrees do not count; current-year graduation without a month is `unknown`.
+- Lines the parser left unresolved are checked against education first: degree level, field of study, a
+  `0–N years` minimum, and a stated graduation window. Anything else (location, start date, GPA, a degree
+  line with extra conditions) stays `unknown`, and its reason quotes the posting so the user knows what to confirm.
 
 **LLM safeguards**
 
-Up to 3 evidence IDs per judgment. Invalid IDs are removed; `supported`/`partial` without valid evidence becomes `uncertain`. Missing/duplicate judgments get one retry; remaining gaps become `uncertain`. Skills checked by code are marked separately. Resume and job text are treated as data.
+Up to 3 evidence IDs per judgment. Invalid IDs are removed; `supported`/`partial` without valid evidence becomes `uncertain`. Missing/duplicate judgments get one retry; remaining gaps become `uncertain` (the recommender counts them in one "could not be checked automatically" note instead of quoting the failure). A model answer that is cut off at the token limit, empty, or not valid JSON is handled the same way, so one job cannot stop the whole run; other errors (for example a wrong model name) still stop it. The judge also sees the Skills section: a skill listed only there is `uncertain`, never "not mentioned". Skills checked by code are marked separately. Resume and job text are treated as data.
 
 ## Recommended action
 
@@ -83,6 +86,29 @@ Validation checks the schema, requirement coverage, citations, priorities, and e
 | 54 judge labels | `tests/judge_gold.json` |
 | 5 hand-labeled jobs; also JD-parser gold data | `data/labels/jd_requirements/` |
 | 78 checked code statuses, as of 2026-10-15 | `tests/expectations.json` |
+
+### Compare matching with and without retrieved context
+
+`eval_rag.py` runs the seven labeled resume/job pairs in both modes against the
+same 54 reference judgments. It keeps the original hand-labeled requirements,
+model, and date fixed, retrieves real source chunks from the prepared pgvector
+index, and alternates which mode runs first. These historical requirement IDs
+differ from the current parser output: this measures context's effect on the
+judge, not production-parser accuracy or shortlist recall.
+
+From the repository root, after completing the [RAG setup](../retrieval/README.md#chunk-context-with-pgvector):
+
+```sh
+docker compose -f compose.yaml -f compose.local.yaml -f compose.rag.yaml run --build --rm -v ./data/labels:/app/data/labels:ro api python src/matcher/eval_rag.py --out /app/runtime/rag-eval --workers 2
+```
+
+Use a new output directory for each run. The evaluator saves its input hashes,
+execution order, retrieved chunks, both sets of matches, call/cache telemetry,
+and `report.json`. Uncached runs make five query-embedding calls and normally
+14 matcher calls; retries can add calls. The report separates exact/acceptable
+agreement, overclaims, other disagreements, and paired changes. The small,
+correlated sample and first-pass labels do not establish general accuracy or
+statistical improvement; one sample per mode also includes model variability.
 
 ## Limits
 

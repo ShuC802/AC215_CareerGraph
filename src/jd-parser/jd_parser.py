@@ -8,7 +8,7 @@ from models import JDRequirements, Job, Requirement
 from clause_router import _GATE, _NO_EXPERIENCE, _YEAR_WORD, route
 
 
-PARSER_VERSION = "jd-parser-v0.7.9-heading-coverage"
+PARSER_VERSION = "jd-parser-v0.7.10-compensation-boundary"
 _UNIVERSAL_POLICY = re.compile(
     r"\b(?:security policies and practices|confidentiality and integrity of the information being accessed|"
     r"periodic mandatory security trainings?|report any suspected information security violation)\b",
@@ -163,9 +163,24 @@ def _verbatim_span(source: str, proposed: str) -> str | None:
     return match.group(0) if match else None
 
 
-def parse_job(job: Job, client, *, model: str, on_note=None) -> JDRequirements:
-    """Extract explicit clauses locally and send only uncertain clauses to the model."""
-    routed = route(job.description_text)
+def parse_job(job: Job, client, *, model: str, on_note=None,
+              force_review_quotes: list[str] | None = None, rescue=None, on_route=None) -> JDRequirements:
+    """Extract explicit clauses locally and send only uncertain clauses to the model.
+
+    ``rescue`` is passed to ``route``: ignored lines it accepts are reviewed by the
+    model like any other uncertain clause. ``on_route`` receives the routing.
+    """
+    routed = route(job.description_text, rescue=rescue)
+    if on_route is not None:
+        on_route(routed)
+    if force_review_quotes:
+        from clause_router import Clause
+        for index, quote in enumerate(force_review_quotes, 1):
+            if quote not in job.description_text or quote not in {text for text, _ in routed.ignored}:
+                raise ValueError("Audit quote is not an ignored source clause")
+            routed.pending.append(Clause(f"A{index}", quote, None))
+        forced = set(force_review_quotes)
+        routed.ignored = [(text, reason) for text, reason in routed.ignored if text not in forced]
     requirements = routed.requirements
     classification = [clause for clause in routed.pending if clause.purpose == "classification"]
     qualifications = [clause for clause in routed.pending if clause.purpose == "qualification"]
@@ -203,7 +218,12 @@ def parse_job(job: Job, client, *, model: str, on_note=None) -> JDRequirements:
                 proposed = part["quote"]
                 quote = _verbatim_span(pending[clause_id].quote, proposed) if isinstance(proposed, str) else None
                 if not quote:
-                    raise ValueError(f"{clause_id}: quote is not in the original clause")
+                    # One ungrounded part must not discard the job's other requirements
+                    # (233 of 848 jobs failed this way on 2026-11-29). Drop it and note it.
+                    if on_note:
+                        on_note("ungrounded_quote_part_ignored", clause_id=clause_id,
+                                proposed_quote=proposed if isinstance(proposed, str) else repr(proposed))
+                    continue
                 if quote != proposed and on_note:
                     on_note("quote_restored_from_source", clause_id=clause_id,
                             proposed_quote=proposed, source_quote=quote)
@@ -223,15 +243,21 @@ def parse_job(job: Job, client, *, model: str, on_note=None) -> JDRequirements:
                                 source_quote=quote)
                     continue
                 if part["priority"] not in {"required", "preferred", "eligibility"}:
-                    raise ValueError(f"{clause_id}: invalid priority")
+                    if on_note:
+                        on_note("invalid_priority_part_ignored", clause_id=clause_id,
+                                raw_priority=part["priority"])
+                    continue
                 kind = part["kind"]
                 if kind == "eligibility" and _GATE.search(quote):
                     kind = "qualification"
                     if on_note:
                         on_note("invalid_kind_repaired_from_gate_evidence", clause_id=clause_id,
                                 proposed_kind=part["kind"], source_quote=quote)
-                if kind not in {"skill", "capability", "qualification"}:
-                    raise ValueError(f"{clause_id}: invalid kind")
+                if not isinstance(kind, str) or kind not in {"skill", "capability", "qualification"}:
+                    if on_note:
+                        on_note("invalid_kind_part_ignored", clause_id=clause_id,
+                                raw_kind=part["kind"])
+                    continue
                 if kind == "qualification" and not _GATE.search(quote):
                     continue
                 # Do not let an LLM promote a generic sentiment or company

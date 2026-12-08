@@ -1,1 +1,16 @@
-{"name":"careergraph-frontend-demo","private":true,"version":"0.1.0","type":"module","scripts":{"start":"node server.mjs"}}
+{
+  "name": "careergraph-frontend-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "lint": "eslint .",
+    "test": "node --test app.test.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "eslint": "9.39.1",
+    "globals": "16.5.0"
+  }
+}

@@ -105,7 +105,7 @@ def call_json(messages: list[dict], model: str, *, telemetry: dict | None = None
         if telemetry is not None:
             telemetry.update(cache_hit=True, retries=0, request_seconds=0.0,
                              prompt_tokens=None, completion_tokens=None)
-        return json.loads(cached.read_text())
+        return json.loads(cached.read_text(encoding="utf-8"))
 
     from openai import OpenAI  # imported here so offline runs don't need the package or a key
 
