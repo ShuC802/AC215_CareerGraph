@@ -126,7 +126,7 @@ def level_bases(catalog: Catalog | None) -> dict[str, str]:
     minimum, so the pipeline listed it as new_grad by default. Older releases have no file."""
     if catalog is None or catalog.levels is None:
         return {}
-    rows = (json.loads(line) for line in catalog.levels.read_text(encoding="utf-8").splitlines() if line.strip())
+    rows = (json.loads(line) for line in catalog.levels.read_text(encoding="utf-8").split("\n") if line.strip())
     return {row["job_id"]: row.get("level_basis") for row in rows}
 
 
@@ -269,7 +269,7 @@ def partial_result(folder: Path, catalog: Catalog | None = None) -> dict | None:
     if not match_files:
         return None
     resume = json.loads((folder / "profile" / "resume_profile.json").read_text(encoding="utf-8"))
-    jds = {row["job_id"]: row for line in (folder / "shortlist.jsonl").read_text(encoding="utf-8").splitlines()
+    jds = {row["job_id"]: row for line in (folder / "shortlist.jsonl").read_text(encoding="utf-8").split("\n")
            if line.strip() for row in [json.loads(line)]}
     matches = [json.loads(path.read_text(encoding="utf-8")) for path in match_files]
     report, problems = build_report(resume, [(match, jds[match["job_id"]]) for match in matches])
@@ -315,7 +315,7 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
             state(folder, "complete", "complete", pool_count=0, candidate_count=0)
             return
         selected_jds = []
-        for line in catalog.jds.read_text(encoding="utf-8").splitlines():
+        for line in catalog.jds.read_text(encoding="utf-8").split("\n"):
             if line.strip():
                 jd = json.loads(line)
                 if jd["job_id"] in chosen:

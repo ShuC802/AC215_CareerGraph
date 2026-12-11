@@ -37,6 +37,7 @@ RELEASE_VERSION = "parsed-release-v1"
 USABLE = {"parsed", "reused", "carried_forward"}
 JOB_FIELDS = tuple(Job.model_fields)
 POINTER = "live/current.json"
+MIN_KEEP_RATIO = 0.5   # decision E3
 
 
 def latest_summary_key(store: ObjectStore, parse_run_id: str) -> str:
@@ -162,6 +163,10 @@ def publish_parsed(store: ObjectStore, *, parse_run_id: str | None = None, summa
         raise ValueError("Refusing to publish a release without jobs")
     if len({job["job_id"] for job in catalog}) != len(catalog):
         raise ValueError("Duplicate job ID in release")
+    previous = _live_job_count(store)
+    if previous and len(catalog) < previous * MIN_KEEP_RATIO and not allow_degraded:
+        # A broken poll or parse, not a real market change: keep serving yesterday's release.
+        raise ValueError(f"Release would drop from {previous} to {len(catalog)} jobs; refusing to publish")
 
     files = {"jobs": (f"{prefix}/jobs.json",
                       (json.dumps(catalog, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()),
@@ -186,4 +191,37 @@ def publish_parsed(store: ObjectStore, *, parse_run_id: str | None = None, summa
     store.write_json(manifest_key, manifest)
     if move_pointer:
         _move_pointer(store, release_id, generation)
+    write_report(store, summary["preprocessing_run_id"], summary, manifest)
     return manifest
+
+
+def _live_job_count(store) -> int | None:
+    if not store.exists(POINTER):
+        return None
+    manifest_key = f"releases/{store.read_json(POINTER)['release_id']}/manifest.json"
+    return store.read_json(manifest_key).get("indexed_job_count") if store.exists(manifest_key) else None
+
+
+def write_report(store, run_id: str, parse_summary: dict, manifest: dict) -> dict:
+    """One line a person can read every morning: level, companies OK, live jobs, changes, failures."""
+    state_key = f"runs/{run_id}/summary.json"
+    state = store.read_json(state_key) if store.exists(state_key) else {}
+    polls = state.get("polls", {}).get("core", {})
+    changes = state.get("change_counts", {})
+    quality = state.get("quality", {"status": "ok", "level": "green", "checks": []})
+    report = {"run_id": run_id, "release_id": manifest["release_id"], "level": quality["level"],
+              "companies_ok": polls.get("ok", 0), "companies": polls.get("companies", 0),
+              "live_jobs": manifest["indexed_job_count"], "new": changes.get("new", 0),
+              "changed": changes.get("changed", 0), "closed": changes.get("closed", 0),
+              "stale": changes.get("stale", 0),
+              "parse_failures": parse_summary.get("counts", {}).get("failed", 0),
+              "excluded_experience": manifest["status_counts"].get("excluded_experience", 0),
+              "reasons": [c["message"] for c in quality["checks"] if c["level"] != "ok"]}
+    report["line"] = (f"{quality['level'].upper()} {run_id}: companies OK {report['companies_ok']}/"
+                      f"{report['companies']}, live jobs {report['live_jobs']}, new {report['new']}, "
+                      f"changed {report['changed']}, closed {report['closed']}, stale {report['stale']}, "
+                      f"parse failures {report['parse_failures']}"
+                      + (" | " + "; ".join(report["reasons"]) if report["reasons"] else ""))
+    store.write_json(f"runs/{run_id}/report.json", report, create_only=False)
+    print(report["line"], file=sys.stderr)
+    return report

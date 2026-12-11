@@ -1,6 +1,6 @@
 """Compile the daily Vertex pipeline spec.
 
-Phase 1 (cleanup): parse -> publish. Phase 2 puts collect -> state in front of parse.
+collect -> state -> parse -> publish. Each step is one container run of the job-pipeline image.
 """
 
 import argparse
@@ -21,6 +21,18 @@ def vertex_openai_url() -> str:
     if not LLM_PROJECT:
         raise SystemExit("Set CAREERGRAPH_LLM_PROJECT to the GCP project that serves the Vertex LLM")
     return f"https://aiplatform.googleapis.com/v1/projects/{LLM_PROJECT}/locations/global/endpoints/openapi"
+
+
+@dsl.container_component
+def collect_component(store: str, run_id: str, workers: int):
+    return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
+        args=["--store", store, "collect", "--run-id", run_id, "--workers", workers])
+
+
+@dsl.container_component
+def state_component(store: str, run_id: str):
+    return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
+        args=["--store", store, "state", "--run-id", run_id])
 
 
 @dsl.container_component
@@ -47,19 +59,22 @@ def publish_parsed_component(store: str, run_id: str, project: str):
 
 
 @dsl.pipeline(name="careergraph-daily",
-              description="Parse the day's queue, then publish the app release")
+              description="Collect today's jobs, update the ledger, parse, then publish the app release")
 def daily_pipeline(store: str, run_id: str, model: str, project: str, classifier_url: str,
                    max_failure_rate: float = 0.05, max_carry_rate: float = 0.2,
                    job_timeout: float = 300.0, concurrency: int = 4,
                    classifier_backup_url: str = "", max_attempts: int = 3,
                    classifier_timeout: float = 30.0, llm_timeout: float = 60.0,
-                   parser: str = "union"):
+                   parser: str = "union", collect_workers: int = 6):
+    collected = collect_component(store=store, run_id=run_id, workers=collect_workers)
+    collected.set_cpu_limit("2").set_memory_limit("2Gi")
+    queued = state_component(store=store, run_id=run_id).after(collected)
     parsed = parse_prepared_component(store=store, run_id=run_id, model=model,
         classifier_url=classifier_url,
         max_failure_rate=max_failure_rate, max_carry_rate=max_carry_rate,
         job_timeout=job_timeout, concurrency=concurrency, classifier_backup_url=classifier_backup_url,
         max_attempts=max_attempts, classifier_timeout=classifier_timeout, llm_timeout=llm_timeout,
-        parser=parser)
+        parser=parser).after(queued)
     parsed.set_env_variable("OPENAI_BASE_URL", vertex_openai_url())
     parsed.set_memory_limit("4Gi")
     # Runs only when parsing succeeded (a degraded batch fails the parse task), so

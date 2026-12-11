@@ -1,6 +1,6 @@
 """CLI entry points for each step of the daily job pipeline.
 
-Phase 1 (cleanup): launch, parse, publish-parsed. collect and state are added next.
+collect -> state -> parse -> publish-parsed, plus launch (Cloud Run job started by Cloud Scheduler).
 """
 
 from __future__ import annotations
@@ -9,10 +9,12 @@ import argparse
 import json
 import os
 
+from .collect import collect
 from .launch import launch
 from .parse_contract import ALIASES, ParseConfig
 from .prepared_parsing import parse_prepared_run
 from .release import publish_parsed
+from .state import state
 from .storage import ObjectStore
 
 
@@ -20,6 +22,13 @@ def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--store", required=True, help="Local directory or gs://bucket/prefix")
     commands = cli.add_subparsers(dest="command", required=True)
+    collect_cli = commands.add_parser("collect", help="Poll the career pages and keep today's target jobs")
+    collect_cli.add_argument("--run-id", required=True)
+    collect_cli.add_argument("--workers", type=int, default=6)
+    collect_cli.add_argument("--limit", type=int, help="Only the first N companies (testing)")
+    collect_cli.add_argument("--providers", help="Comma-separated ATS to poll (default: all but workday)")
+    commands.add_parser("state", help="Compare with the ledger and write the parse queue").add_argument(
+        "--run-id", required=True)
     launch_cli = commands.add_parser("launch")
     launch_cli.add_argument("--project", required=True)
     launch_cli.add_argument("--region", default="us-central1")
@@ -57,7 +66,11 @@ def main() -> None:
                          help="Comma-separated router ignore reasons the classifier may overturn (union only)")
     args = cli.parse_args()
     store = ObjectStore(args.store)
-    if args.command == "launch":
+    if args.command == "collect":
+        result = collect(store, args.run_id, workers=args.workers, limit=args.limit, providers=args.providers)
+    elif args.command == "state":
+        result = state(store, args.run_id)
+    elif args.command == "launch":
         result = launch(store, project=args.project, region=args.region, model=args.model,
                         template_path=args.template, pipeline_root=args.pipeline_root,
                         service_account=args.service_account, run_id=args.run_id,

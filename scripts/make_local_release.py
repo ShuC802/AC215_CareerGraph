@@ -30,7 +30,7 @@ VECTORS = REPO / "data" / "processed" / "job_embeddings.jsonl"
 
 
 def _rows(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8-sig").split("\n") if line.strip()]
 
 
 def _jsonl(rows: list[dict]) -> bytes:

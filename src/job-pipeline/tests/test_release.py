@@ -109,3 +109,28 @@ def test_embedding_failures_over_the_limit_block_the_pointer(parsed_run):
     with pytest.raises(ValueError, match="embedding failures"):
         publish_parsed(store, parse_run_id="p1", embedder=broken, project="p")
     assert not store.exists("live/current.json")
+
+
+def test_a_release_that_halves_the_catalog_is_refused_and_a_report_is_written(parsed_run):
+    root, _ = parsed_run
+    store = ObjectStore(str(root))
+    # Yesterday's live release had 10 jobs; today's would have 2.
+    store.write_json("releases/yesterday/manifest.json", {"indexed_job_count": 10})
+    store.write_json("live/current.json", {"release_id": "yesterday"}, create_only=False)
+    with pytest.raises(ValueError, match="drop from 10 to 2"):
+        publish_parsed(store, parse_run_id="p1", embedder=fake_embedder([]), project="p")
+    assert store.read_json("live/current.json") == {"release_id": "yesterday"}
+
+    # With 3 jobs yesterday the drop is fine; the report has one readable line.
+    store.write_json("releases/yesterday/manifest.json", {"indexed_job_count": 3}, create_only=False)
+    store.write_json("runs/prep1/summary.json", {**store.read_json("runs/prep1/summary.json"),
+                     "polls": {"core": {"companies": 6, "ok": 5, "not_ok": 1}},
+                     "change_counts": {"new": 2, "unchanged": 1},
+                     "quality": {"status": "warn", "level": "yellow", "checks": [
+                         {"level": "warn", "message": "First run: nothing to compare against"}]}},
+                     create_only=False)
+    manifest = publish_parsed(store, parse_run_id="p1", embedder=fake_embedder([]), project="p")
+    report = store.read_json("runs/prep1/report.json")
+    assert report["release_id"] == manifest["release_id"]
+    assert report["line"] == ("YELLOW prep1: companies OK 5/6, live jobs 2, new 2, changed 0, closed 0, "
+                              "stale 0, parse failures 0 | First run: nothing to compare against")

@@ -13,7 +13,7 @@ def jsonl(rows: list[dict]) -> bytes:
 
 
 def read_jsonl(data: bytes) -> list[dict]:
-    return [json.loads(line) for line in data.decode("utf-8").splitlines() if line.strip()]
+    return [json.loads(line) for line in data.decode("utf-8").split("\n") if line.strip()]
 
 
 class ObjectStore:
