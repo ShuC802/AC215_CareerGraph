@@ -109,7 +109,7 @@ def test_refuses_a_day_with_no_successful_company(tmp_path):
         day(store, "run_2026-12-01", [], {**{code: "failed" for code in FILLER}, "greenhouse:acme": "failed"})
 
 
-def test_queue_rows_are_valid_jobs_and_pass_the_parse_step_checks(tmp_path):
+def test_queue_rows_are_valid_jobs_and_pass_the_parse_step_checks(tmp_path, monkeypatch):
     from careergraph_jobs.parse_contract import ParseConfig
     from careergraph_jobs.prepared_parsing import prepare
 
@@ -120,7 +120,10 @@ def test_queue_rows_are_valid_jobs_and_pass_the_parse_step_checks(tmp_path):
     for job in queue.values():
         Job.model_validate({k: v for k, v in job.items() if k in Job.model_fields} | {"level": job["level"] or "new_grad"})
     assert queue["job_2"]["level"] == "intern" and queue["job_1"]["level"] is None
-    config = ParseConfig(model="m", classifier_url="", parser="ms2")
+    config = ParseConfig(model="m", classifier_url="http://classifier.invalid")
+    import careergraph_jobs.prepared_parsing as pp
+    monkeypatch.setattr(pp.ClassifierClient, "model_versions",
+                        lambda self: {"http://classifier.invalid": "fixture-sha256-" + "0" * 64})
     manifest, jobs = prepare(store, config, run_id="run_2026-12-01", parse_run_id=None)
     assert manifest["job_count"] == 2 and {j["job_id"] for j in jobs} == {"job_1", "job_2"}
     assert json.loads(store.read_bytes("state/current.json"))["run_id"] == "run_2026-12-01"

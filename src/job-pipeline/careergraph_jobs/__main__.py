@@ -11,7 +11,7 @@ import os
 
 from .collect import collect
 from .launch import launch
-from .parse_contract import ALIASES, ParseConfig
+from .parse_contract import PARSERS, ParseConfig
 from .prepared_parsing import parse_prepared_run
 from .release import publish_parsed
 from .state import state
@@ -41,7 +41,7 @@ def main() -> None:
     parsing.add_argument("--run-id", required=True)
     parsing.add_argument("--model", required=True)
     release_cli = commands.add_parser("publish-parsed",
-        help="Publish an app release (jobs, JDRequirements, embeddings) from a union/ms2 parsing run")
+        help="Publish an app release (jobs, JDRequirements, embeddings) from a parsing run")
     release_cli.add_argument("--parse-run-id", help="Use the latest finished execution of this parsing run")
     release_cli.add_argument("--summary-key", help="Exact parsing summary.json key (overrides --parse-run-id)")
     release_cli.add_argument("--project", help="GCP project for Vertex embeddings")
@@ -51,19 +51,15 @@ def main() -> None:
         command.add_argument("--classifier-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_URL", ""))
         command.add_argument("--backup-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_BACKUP_URL") or None)
     parsing.add_argument("--parse-run-id", help="Resume this frozen parsing run, even if endpoint metadata is unavailable")
-    parsing.add_argument("--threshold", type=float, default=0.01)
     parsing.add_argument("--job-timeout", type=float, default=300)
     parsing.add_argument("--concurrency", type=int, default=2)
-    parsing.add_argument("--aliases", default=str(ALIASES))
     parsing.add_argument("--max-attempts", type=int, default=3)
     parsing.add_argument("--classifier-timeout", type=float, default=30)
     parsing.add_argument("--llm-timeout", type=float, default=60)
     parsing.add_argument("--max-failure-rate", type=float, default=0.05)
     parsing.add_argument("--max-carry-rate", type=float, default=0.2)
-    parsing.add_argument("--parser", choices=("union", "ms2"), default="union",
-                         help="union: MS2 rules + classifier rescue (default); ms2: rules only (baseline)")
-    parsing.add_argument("--rescue-reasons", default=None,
-                         help="Comma-separated router ignore reasons the classifier may overturn (union only)")
+    parsing.add_argument("--parser", choices=PARSERS, default="v6",
+                         help="v6: v5 line classifier -> middle-band LLM -> parser v6.3")
     args = cli.parse_args()
     store = ObjectStore(args.store)
     if args.command == "collect":
@@ -77,13 +73,12 @@ def main() -> None:
                         classifier_url=args.classifier_url, classifier_backup_url=args.backup_url)
     elif args.command == "parse":
         config = ParseConfig(model=args.model,
-            classifier_url=args.classifier_url, backup_url=args.backup_url or None, threshold=args.threshold,
+            classifier_url=args.classifier_url, backup_url=args.backup_url or None,
             job_timeout=args.job_timeout, concurrency=args.concurrency,
-            aliases=args.aliases, max_attempts=args.max_attempts,
+            max_attempts=args.max_attempts,
             classifier_timeout=args.classifier_timeout, llm_timeout=args.llm_timeout,
             max_failure_rate=args.max_failure_rate, max_carry_rate=args.max_carry_rate,
-            parser=args.parser, **({} if args.rescue_reasons is None else
-                                   {"rescue_reasons": tuple(r.strip() for r in args.rescue_reasons.split(",") if r.strip())}))
+            parser=args.parser)
         result = parse_prepared_run(store, config, run_id=args.run_id, parse_run_id=args.parse_run_id)
     elif args.command == "publish-parsed":
         if not (args.parse_run_id or args.summary_key):

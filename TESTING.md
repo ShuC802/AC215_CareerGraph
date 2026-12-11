@@ -54,7 +54,7 @@ recommendation quality, which still needs the online model.
 | Browser | `tests/e2e/test_user_flow.py`: continue is blocked until a resume is chosen; offline banner shown; role and level are required; the sample resume produces job cards with a valid action badge and job link; the plan across jobs (or its empty state) appears when matching is complete; going back keeps preferences |
 | Pipelines | `src/job-pipeline/tests/` (including Workday source retrieval and lifecycle/quality-gate regression), `cloud/line_classifier_train/test_steps.py`, `src/skill-factor/tests/`, plus compiling both Vertex AI pipeline definitions |
 | Classifier serving | `cloud/line_classifier_serve/test_server.py` (real local HTTP server with a fake model; request validation and prediction response; no model weights or cloud calls) |
-| Classifier client | `src/job-pipeline/tests/test_classifier.py` (real fake HTTP endpoints, bounded retries, complete source validation, model-aware cache, optional backup, concurrent cache writes); [client guide](src/job-pipeline/CLASSIFIER.md) |
+| Classifier client | `src/job-pipeline/tests/test_classifier.py` (real fake HTTP endpoints, bounded retries, v5 line validation, model-aware cache, optional backup, concurrent cache writes, Cloud Run ID token) |
 | Prepared parsing (C) | `test_prepared_parsing.py` and `test_parsing_llm.py` in pipeline tests: authoritative queue, frozen versions, resume/reuse, carry-forward, mixed failures, actual worker termination/crash, level policy and real OpenAI-compatible fake HTTP; adapters are test-only, with production D intentionally absent. [Guide](src/job-pipeline/PARSING.md) |
 
 Tests that need PostgreSQL with pgvector are skipped locally unless

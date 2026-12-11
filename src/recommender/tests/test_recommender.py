@@ -202,8 +202,9 @@ def test_capability_gaps_merge_identical_jd_text_and_skip_soft_skills():
     report, problems = R.build_report(PROFILES["10_senior_data_analyst"], pairs_for("10_senior_data_analyst", judge))
     assert problems == []
     caps = {g["name"]: g for g in report["to_build"] if g["kind"] == "capability"}
-    ai = next(g for n, g in caps.items() if n.startswith("Proficiency with AI tools"))
-    # the same sentence in Stripe DS (required) and Stripe DA (preferred) becomes one gap
+    # aliases v0.6 knows "AI tools", so the line is a named skill gap rather than a capability sentence;
+    # the same requirement in Stripe DS (required) and Stripe DA (preferred) still becomes one gap
+    ai = next(g for g in report["to_build"] if g["name"] == "AI tools")
     assert {(j["job_id"], j["priority"]) for j in ai["jobs"]} == {("old:9746", "required"),
                                                                    ("src:1787486aa4792c7cab27", "preferred")}
     assert not any("communicat" in n.lower() for n in caps)              # soft skills are never "to build"
@@ -221,8 +222,10 @@ def test_shared_line_capability_says_what_it_excludes():
              for j in JOBS]
     report, _ = R.build_report(profile, pairs)
     names = [g["name"] for g in report["to_build"]]
-    # Lyft R5 shares its line with R4 (SQL, supported for 09): the gap must not read as "SQL missing"
-    assert "Knowledge of SQL and data modeling fundamentals (besides SQL)" in names
+    # Lyft R5 shares its line with R4 (SQL, supported for 09): the gap must not read as "SQL missing".
+    # With aliases v0.6 "data modeling" is a named skill, so the gap is named directly.
+    assert "data modeling" in names
+    assert not any(name.strip().lower() == "sql" for name in names)
 
 
 def test_coverage_ignores_soft_skills():

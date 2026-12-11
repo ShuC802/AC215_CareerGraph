@@ -1,4 +1,4 @@
-"""publish-parsed: a union/ms2 parsing run becomes a release the app can read unchanged."""
+"""publish-parsed: a v6 parsing run becomes a release the app can read unchanged."""
 from pathlib import Path
 import sys
 
@@ -14,7 +14,8 @@ from careergraph_jobs.release import publish_parsed  # noqa: E402
 from careergraph_jobs.storage import ObjectStore  # noqa: E402
 from models import JDRequirements, Job  # noqa: E402
 from retrieve import DIMENSIONS, load_catalog  # noqa: E402
-from test_union_parsing import ms2_llm  # noqa: E402
+from fake_llm import v6_llm  # noqa: E402
+from test_classifier import endpoint as classifier_endpoint  # noqa: E402
 
 SNAP = "snap_2026-11-29_run_test"
 JDS = {
@@ -43,6 +44,14 @@ def setup(store, keys=("plain", "senior", "intern")):
     store.write_json("prepared/current.json", {"run_id": "prep1"}, create_only=False)
 
 
+def release_scores(text):
+    if "years" in text:
+        return (0.97, 0.01, 0.0)
+    if text.startswith(("Proficiency", "Experience")):
+        return (0.0, 0.98, 0.0)
+    return (0.001, 0.001, 0.001)
+
+
 def fake_embedder(calls):
     def embed(value, task, project, title):
         calls.append(title)
@@ -54,10 +63,11 @@ def fake_embedder(calls):
 def parsed_run(tmp_path, monkeypatch):
     store = ParseStore(str(tmp_path))
     setup(store)
-    with ms2_llm() as llm:
+    with v6_llm() as llm, classifier_endpoint(score=release_scores) as service:
         monkeypatch.setenv("OPENAI_BASE_URL", llm["url"])
         monkeypatch.setenv("OPENAI_API_KEY", "fixture-only")
-        summary = parse_prepared_run(store, ParseConfig(model="fixture-llm", parser="ms2"), parse_run_id="p1")
+        summary = parse_prepared_run(store, ParseConfig(model="fixture-llm", classifier_url=service["url"]),
+                                     parse_run_id="p1")
     return tmp_path, summary
 
 

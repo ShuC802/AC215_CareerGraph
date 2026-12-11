@@ -22,17 +22,22 @@ TEXT = "Requirements\nProficiency in SQL"
 
 
 @pytest.fixture(autouse=True)
-def ms2_llm_service(monkeypatch):
-    from test_union_parsing import ms2_llm
+def llm_service(monkeypatch):
+    from fake_llm import v6_llm
 
-    with ms2_llm() as llm:
+    with v6_llm() as llm:
         monkeypatch.setenv("OPENAI_BASE_URL", llm["url"])
         monkeypatch.setenv("OPENAI_API_KEY", "fixture-only")
         yield llm
 
 
+def skill_lines(text):
+    """Like the real model: headings score low, requirement lines are clearly S."""
+    return (0.001, 0.001, 0.001) if text in {"Requirements"} or text.endswith(":") else (0.0, 0.99, 0.0)
+
+
 def endpoint(**kwargs):
-    return raw_endpoint(score=0.99, **kwargs)
+    return raw_endpoint(score=skill_lines, **kwargs)
 
 
 def setup_queue(store, *, run="prep1", text=TEXT, ids=("fixture-one",), status="CLOSED", snapshot="snap_2026-11-28", title="Data Scientist"):
@@ -49,7 +54,6 @@ def setup_queue(store, *, run="prep1", text=TEXT, ids=("fixture-one",), status="
 
 
 def config(service, **kwargs):
-    kwargs.setdefault("parser", "union")
     return ParseConfig(model="fixture-llm", classifier_url=service["url"], **kwargs)
 
 
@@ -60,7 +64,7 @@ def test_closed_tracker_job_is_parsed_and_same_run_resumes_without_endpoint(tmp_
         cfg = config(service)
         first = parse_prepared_run(store, cfg, parse_run_id="parse1")
         assert first["counts"]["parsed"] == 1
-        assert first["llm_calls"] == 0  # Narrow rule rescue/local SQL extraction.
+        assert first["llm_calls"] == 1  # One parser call: "Proficiency in SQL" asks whether more is needed.
         assert service["posts"] == 1
         row = store.read_json(first["statuses_key"])[0]
         parsed = store.read_json(row["result_key"])
@@ -94,7 +98,7 @@ def test_changed_rule_creates_new_parse_and_reuses_classifier_scores(tmp_path):
     with endpoint() as service:
         cfg = config(service)
         parse_prepared_run(store, cfg, parse_run_id="parse1")
-        second = parse_prepared_run(store, replace(cfg, threshold=0.02), parse_run_id="parse2")
+        second = parse_prepared_run(store, replace(cfg, model="another-llm"), parse_run_id="parse2")
         assert second["counts"]["parsed"] == 1
         assert service["posts"] == 1
 
@@ -203,7 +207,7 @@ def test_frozen_run_rejects_rule_changes_and_queue_changes(tmp_path):
         cfg = config(service)
         prepare(store, cfg, parse_run_id="parse1")
         with pytest.raises(ValueError, match="Immutable"):
-            prepare(store, replace(cfg, threshold=0.5), parse_run_id="parse1")
+            prepare(store, replace(cfg, model="another-llm"), parse_run_id="parse1")
 
 
 def test_worker_is_actually_terminated_at_deadline(tmp_path):
@@ -348,8 +352,11 @@ def test_defaults_tolerate_isolated_failures_and_cache_ignores_source_edits():
     cfg = ParseConfig(model="m", classifier_url="http://classifier")
     assert (cfg.max_failure_rate, cfg.max_carry_rate) == (0.05, 0.2)
     identity = cfg.identity()
-    assert cfg.parser == "union" and identity["union_version"] and "code_sha256" not in identity
-    assert "threshold" not in ParseConfig(model="m", parser="ms2").identity()
+    assert cfg.parser == "v6" and "code_sha256" not in identity
+    # Every v6 setting that changes output is in the cache key: versions, prompts, alias table, effort.
+    assert identity["select_version"] == "select-v5" and identity["parser_version"] == "jd-parser-v6.3"
+    assert identity["thresholds"] == [0.9, 0.01] and identity["effort"] == {"select": "default", "parser": "low"}
+    assert len(identity["guide_sha256"]) == len(identity["vocab_sha256"]) == 64
     assert failure_category({"error_type": "TimeoutError", "error": "x"}) == "timeout"
     assert failure_category({"error_type": "ValueError", "error": "LLM omitted candidate IDs"}) == "llm_schema"
     assert failure_category({"stage": "storage", "error_type": "OSError", "error": "disk"}) == "storage:OSError"

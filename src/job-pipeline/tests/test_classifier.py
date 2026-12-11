@@ -13,6 +13,8 @@ from google.api_core.exceptions import PreconditionFailed
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src" / "jd-parser"))
+import cg_v5  # noqa: E402
 from careergraph_jobs.classifier import ClassifierClient, ClassifierUnavailable  # noqa: E402 - component path
 from careergraph_jobs.storage import ObjectStore  # noqa: E402 - component path
 
@@ -21,10 +23,18 @@ MODEL = "model3-sha256-" + "a" * 64
 OTHER = "model3-sha256-" + "b" * 64
 
 
-def prediction(text=TEXT, model=MODEL):
-    return {"model": model, "lines": [
-        {"line_no": i, "text": line.removeprefix("- "), "score": 0.001, "keep": False}
-        for i, line in enumerate(text.splitlines(), 1) if line.strip()]}
+FIELDS = ("n", "text", "section_heading", "sub_heading", "is_heading", "had_bullet",
+          "ends_with_colon", "has_digit", "n_words", "src")
+
+
+def prediction(text=TEXT, model=MODEL, score=0.001):
+    """The v5 service's answer: cg_v5.prepare lines with G, S, I. ``score`` is S for every line,
+    or a function line text -> (G, S, I)."""
+    lines = []
+    for r in cg_v5.prepare(text):
+        g, s, i = score(r["text"]) if callable(score) else (0.0, score, 0.0)
+        lines.append({**{k: r[k] for k in FIELDS}, "G": g, "S": s, "I": i})
+    return {"model": model, "lines": lines}
 
 
 @contextmanager
@@ -58,10 +68,7 @@ def endpoint(*, model=MODEL, responses=None, metadata_status=200, score=0.001):
             if isinstance(action, int):
                 self.send(action, {"error": "temporary"})
             else:
-                body = action if isinstance(action, dict) else prediction(request["description_text"], state["model"])
-                if not isinstance(action, dict):
-                    for row in body["lines"]:
-                        row["score"] = score
+                body = action if isinstance(action, dict) else prediction(request["description_text"], state["model"], score)
                 self.send(200, body)
 
         def log_message(self, *args):
@@ -89,8 +96,8 @@ def test_cache_keeps_every_line_and_ignores_native_keep(tmp_path):
         first, second = api.classify(TEXT), api.classify(TEXT)
         assert not first.cache_hit and second.cache_hit
         assert first.predictions == second.predictions == prediction()
-        assert [row["line_no"] for row in first.predictions["lines"]] == [1, 3, 4]
-        assert not any(row["keep"] for row in first.predictions["lines"])
+        assert [row["n"] for row in first.predictions["lines"]] == [1, 2, 3]
+        assert first.predictions["lines"][1]["section_heading"] == "Requirements"
         assert (service["gets"], service["posts"]) == (2, 1)
         assert second.http_attempts == {"/metadata": 1, "/predict": 0}
         record = api.store.read_json(first.cache_key)
@@ -136,9 +143,9 @@ def test_invalid_prediction_is_not_cached_or_retried(tmp_path, damage):
     elif damage == "text":
         bad["lines"][0]["text"] = "not the source"
     elif damage == "number":
-        bad["lines"][0]["line_no"] = 999
+        bad["lines"][0]["n"] = 999
     elif damage in {"score", "nan", "bool"}:
-        bad["lines"][0]["score"] = {"score": 1.1, "nan": float("nan"), "bool": True}[damage]
+        bad["lines"][0]["S"] = {"score": 1.1, "nan": float("nan"), "bool": True}[damage]
     elif damage == "row":
         bad["lines"][0] = None
     else:
@@ -182,7 +189,7 @@ def test_corrupt_cache_is_reported_without_overwriting_or_calling_model(tmp_path
         record = api.store.read_json(result.cache_key)
         record["predictions"]["lines"].pop()
         api.store.write_json(result.cache_key, record, create_only=False)
-        with pytest.raises(ValueError, match="cover every"):
+        with pytest.raises(ValueError, match="differ"):
             api.classify(TEXT)
         assert service["posts"] == 1
 
@@ -217,3 +224,14 @@ def test_pinned_model_drift_is_rejected_before_prediction(tmp_path):
         with pytest.raises(ClassifierUnavailable, match="pinned"):
             client(tmp_path, service).classify(TEXT, expected_models={service["url"]: MODEL})
         assert service["posts"] == 0
+
+
+def test_private_cloud_run_url_gets_an_id_token(tmp_path, monkeypatch):
+    from google.oauth2 import id_token
+
+    calls = []
+    monkeypatch.setattr(id_token, "fetch_id_token", lambda request, audience: calls.append(audience) or "tok")
+    api = ClassifierClient(ObjectStore(str(tmp_path)), "https://line-classifier-v5-abc.a.run.app")
+    assert api._headers(api.urls[0]) == {"Authorization": "Bearer tok"}
+    assert api._headers(api.urls[0]) == {"Authorization": "Bearer tok"} and len(calls) == 1   # cached
+    assert api._headers("http://127.0.0.1:9") == {}

@@ -65,7 +65,7 @@ def daily_pipeline(store: str, run_id: str, model: str, project: str, classifier
                    job_timeout: float = 300.0, concurrency: int = 4,
                    classifier_backup_url: str = "", max_attempts: int = 3,
                    classifier_timeout: float = 30.0, llm_timeout: float = 60.0,
-                   parser: str = "union", collect_workers: int = 6):
+                   parser: str = "v6", collect_workers: int = 6):
     collected = collect_component(store=store, run_id=run_id, workers=collect_workers)
     collected.set_cpu_limit("2").set_memory_limit("2Gi")
     queued = state_component(store=store, run_id=run_id).after(collected)

@@ -1,4 +1,4 @@
-"""Publish an app release from a prepared parsing run (union or ms2 parser).
+"""Publish an app release from a prepared parsing run (parser v6).
 
 The app reads ``live/current.json`` -> ``releases/<id>/manifest.json`` -> jobs.json,
 jd_requirements.jsonl and job_embeddings.jsonl. This module writes exactly those
@@ -23,6 +23,7 @@ from collections import Counter
 from pathlib import Path
 
 from .contract import sha256
+from .dedupe import DEDUPE_VERSION, dedupe_skills
 from .storage import jsonl, read_jsonl
 from .storage import ObjectStore
 
@@ -92,15 +93,18 @@ def _one(store, job, status, embedder, project):
     outcome.update(level_reason=level["reason"], required_min_years=level["required_min_years"])
     if not level["recommendation_eligible"]:
         return {**outcome, "status": "excluded_experience"}, None
-    parsed_dict = parsed.model_dump()
+    parsed_dict, merged = dedupe_skills(parsed.model_dump())
+    outcome["skills_merged"] = merged
     try:
         row, reused = _vector(store, entry, parsed_dict, embedder, project)
     except Exception as exc:
         return {**outcome, "status": "embed_failed", "error_type": type(exc).__name__, "error": str(exc)[:500]}, None
+    facts = store.read_json(status["facts_key"]) if status.get("facts_key") else {}
+    facts_row = {"job_id": job_id, "job_facts": facts.get("job_facts", [])}
     level_row = {"job_id": job_id, "level": entry["level"],
                  "level_basis": "unspecified" if level["level"] is None else level["reason"],
                  "required_min_years": level["required_min_years"]}
-    return {**outcome, "status": "published", "vector_reused": reused}, (entry, parsed_dict, row, level_row)
+    return {**outcome, "status": "published", "vector_reused": reused}, (entry, parsed_dict, row, level_row, facts_row)
 
 
 def _move_pointer(store, release_id, generation):
@@ -143,13 +147,14 @@ def publish_parsed(store: ObjectStore, *, parse_run_id: str | None = None, summa
     embedder = embedder or embed
     project = project or (None if embedder is not embed else project_id())
 
-    catalog, parses, vectors, levels, outcomes = [], [], [], [], []
+    catalog, parses, vectors, levels, facts, outcomes = [], [], [], [], [], []
     for job in jobs:
         outcome, payload = _one(store, job, statuses.get(job["job_id"]), embedder, project)
         outcomes.append(outcome)
         if payload is None:
             continue
-        entry, parsed, row, level_row = payload
+        entry, parsed, row, level_row, facts_row = payload
+        facts.append(facts_row)
         catalog.append(entry)
         parses.append(parsed)
         vectors.append({**row, "snapshot_id": job["snapshot_id"], "content_hash": job["content_hash"]})
@@ -173,6 +178,7 @@ def publish_parsed(store: ObjectStore, *, parse_run_id: str | None = None, summa
              "parses": (f"{prefix}/jd_requirements.jsonl", jsonl(parses)),
              "vectors": (f"{prefix}/job_embeddings.jsonl", jsonl(vectors)),
              "levels": (f"{prefix}/job_levels.jsonl", jsonl(levels)),
+             "facts": (f"{prefix}/job_facts.jsonl", jsonl(facts)),
              "status": (f"{prefix}/status.jsonl", jsonl(outcomes))}
     for key, data in files.values():
         store.write_bytes(key, data)
@@ -182,11 +188,14 @@ def publish_parsed(store: ObjectStore, *, parse_run_id: str | None = None, summa
                 "snapshot_id": jobs[0]["snapshot_id"] if jobs else None,
                 "jobs_key": files["jobs"][0], "parses_key": files["parses"][0],
                 "vectors_key": files["vectors"][0], "levels_key": files["levels"][0],
+                "facts_key": files["facts"][0],
                 "status_key": files["status"][0],
                 "artifact_sha256": {name: sha256(data) for name, (_, data) in files.items()},
                 "queue_job_count": len(jobs), "indexed_job_count": len(catalog),
                 "status_counts": dict(counts),
                 "level_basis_counts": dict(Counter(row["level_basis"] for row in levels)),
+                "dedupe_version": DEDUPE_VERSION,
+                "skills_merged": sum(o.get("skills_merged", 0) for o in outcomes),
                 "vectors_reused": sum(o.get("vector_reused", False) for o in outcomes)}
     store.write_json(manifest_key, manifest)
     if move_pointer:

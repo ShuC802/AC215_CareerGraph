@@ -1,5 +1,13 @@
+# gcloud builds submit --config cloud/line_classifier_serve/cloudbuild.yaml \
+#   --substitutions _IMAGE=<region>-docker.pkg.dev/<project>/<repo>/line-classifier-v5:<tag>,_MODELS=gs://<bucket>/careergraph/ml/line-classifier/v5 .
 steps:
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args: ["-c", "mkdir -p cloud/line_classifier_serve/model && gsutil cp ${_MODELS}/model3label_v5_s*.pt cloud/line_classifier_serve/model/"]
   - name: gcr.io/cloud-builders/docker
-    args: [build, --file, Dockerfile, --tag, "${_IMAGE}", .]
+    args: [build, --file, cloud/line_classifier_serve/Dockerfile, --tag, "${_IMAGE}", .]
 images:
   - "${_IMAGE}"
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 1800s
