@@ -107,9 +107,6 @@ jobs:
       - name: "Container job-pipeline"
         if: always()
         run: uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests
-      - name: "Container line-classifier-train"
-        if: always()
-        run: uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py
       - name: "Container line-classifier-serve"
         if: always()
         run: uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_serve/test_server.py
@@ -140,13 +137,8 @@ jobs:
         env:
           JOB_PIPELINE_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
           CAREERGRAPH_LLM_PROJECT: ci-placeholder
-          LINE_CLASSIFIER_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/line-classifier-train:ci
         run: |
-          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --output /tmp/job_pipeline.json
-          python3 -m json.tool /tmp/job_pipeline.json > /dev/null
-          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --mode preprocess-parse --output /tmp/preprocess_parse_pipeline.yaml
-          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --mode full --output /tmp/legacy_full_pipeline.yaml
-          uv run --no-sync --project src/job-pipeline python cloud/line_classifier_pipeline.py --output /tmp/line_classifier_pipeline.yaml
+          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --output /tmp/daily_pipeline.yaml
 
   docker:
     name: Docker build + API integration + browser tests

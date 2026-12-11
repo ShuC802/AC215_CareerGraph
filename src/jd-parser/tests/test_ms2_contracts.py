@@ -1,47 +1,16 @@
 """Exercise the retained MS2 batch and qualification contracts."""
 
-import hashlib
 import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "schemas"), str(ROOT / "shared"), str(ROOT / "src/jd-parser")]
 from jd_parser import parse_job  # noqa: E402
-from parse_jobs import parse_jobs  # noqa: E402
 from qualification_terms import degree_grounded, minimum_years, year_mentions  # noqa: E402
 from skill_rules import parse_skill_list  # noqa: E402
-
-
-def test_batch_parse_reuses_same_snapshot_without_a_second_model_call(tmp_path):
-    text = "Qualifications\nProficiency in SQL"
-    job = {
-        "job_id": "fixture:sql", "snapshot_id": "snap_2026-11-29", "company": "Fixture Co",
-        "title": "Data Analyst", "location": "Boston", "role_family": "DA", "level": "new_grad",
-        "first_seen_at": None, "posted_at": None, "description_text": text,
-        "content_hash": "sha256:" + hashlib.sha256(text.encode()).hexdigest(),
-        "source": {"ats": "html", "source_job_id": "sql", "url": "https://example.test/sql"},
-    }
-    source = tmp_path / "job.json"
-    source.write_text(json.dumps(job), encoding="utf-8")
-
-    class NoModelCalls:
-        models = SimpleNamespace(generate_content=lambda **_: pytest.fail("local SQL rule should not call the model"))
-
-    first, second, db = tmp_path / "first.jsonl", tmp_path / "second.jsonl", tmp_path / "progress.sqlite"
-    parse_jobs(source, first, NoModelCalls(), model="fixture", db_path=db)
-    parse_jobs(source, second, NoModelCalls(), model="fixture", db_path=db)
-    assert first.read_text(encoding="utf-8") == second.read_text(encoding="utf-8")
-    result = json.loads(first.read_text(encoding="utf-8"))
-    assert [(row["kind"], row["source_quote"]) for row in result["requirements"]] == [
-        ("skill", "Proficiency in SQL")]
-    with pytest.raises(FileExistsError):
-        parse_jobs(source, first, NoModelCalls(), model="fixture", db_path=db)
-    with pytest.raises(ValueError, match="limit must be positive"):
-        parse_jobs(source, tmp_path / "third.jsonl", NoModelCalls(), model="fixture", limit=0)
 
 
 def test_explicit_skill_lists_preserve_and_or_and_preferred_priority():

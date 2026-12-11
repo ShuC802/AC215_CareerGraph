@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from careergraph_jobs.contract import sha256  # noqa: E402
-from careergraph_jobs.ingest import jsonl  # noqa: E402
+from careergraph_jobs.storage import jsonl  # noqa: E402
 from careergraph_jobs.parse_contract import ParseConfig  # noqa: E402
 from careergraph_jobs.parse_level import infer_level  # noqa: E402
 from careergraph_jobs.parse_storage import ParseStore, put_once  # noqa: E402

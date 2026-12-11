@@ -6,7 +6,7 @@ import pytest
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 from careergraph_jobs.contract import sha256  # noqa: E402
-from careergraph_jobs.ingest import jsonl  # noqa: E402
+from careergraph_jobs.storage import jsonl  # noqa: E402
 from careergraph_jobs.parse_contract import ParseConfig  # noqa: E402
 from careergraph_jobs.parse_storage import ParseStore  # noqa: E402
 from careergraph_jobs.prepared_parsing import parse_prepared_run  # noqa: E402

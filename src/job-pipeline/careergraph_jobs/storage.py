@@ -8,6 +8,14 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 
+def jsonl(rows: list[dict]) -> bytes:
+    return ("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows)).encode()
+
+
+def read_jsonl(data: bytes) -> list[dict]:
+    return [json.loads(line) for line in data.decode("utf-8").splitlines() if line.strip()]
+
+
 class ObjectStore:
     def __init__(self, root: str):
         self.root = root.rstrip("/")

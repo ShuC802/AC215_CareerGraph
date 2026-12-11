@@ -23,7 +23,7 @@ from collections import Counter
 from pathlib import Path
 
 from .contract import sha256
-from .ingest import jsonl, read_jsonl
+from .storage import jsonl, read_jsonl
 from .storage import ObjectStore
 
 ROOT = Path(__file__).resolve().parents[3]

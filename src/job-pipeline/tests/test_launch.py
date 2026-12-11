@@ -5,21 +5,17 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from google.api_core.exceptions import AlreadyExists
-import pytest
 
-from careergraph_jobs.launch import launch
+from careergraph_jobs.launch import default_run_id, launch
 from careergraph_jobs.storage import ObjectStore
 
 
-@pytest.mark.parametrize("mode", ["preprocess", "preprocess-parse"])
-def test_retry_after_submit_uses_existing_vertex_job(tmp_path, monkeypatch, mode):
+def test_default_run_id_is_the_utc_date():
+    assert default_run_id(datetime(2026, 12, 11, 3, 0, tzinfo=timezone.utc)) == "run_2026-12-11"
+
+
+def test_retry_after_submit_uses_existing_vertex_job(tmp_path, monkeypatch):
     store = ObjectStore(str(tmp_path))
-    store.write_json("exports/latest.json", {"run_id": "tracker-2026-11-06"})
-    store.write_json("exports/tracker-2026-11-06/manifest.json", {
-        "exported_at": datetime.now(timezone.utc).isoformat(),
-        "companies": {"Example": "success"},
-        "job_count": 1,
-    })
 
     from google.cloud import aiplatform
 
@@ -31,9 +27,9 @@ def test_retry_after_submit_uses_existing_vertex_job(tmp_path, monkeypatch, mode
             self.job_id = kwargs["job_id"]
             self.resource_name = f"projects/p/locations/us-central1/pipelineJobs/{self.job_id}"
             created.append(self.job_id)
-            if "parameter_values" in kwargs and mode == "preprocess-parse":
+            if "parameter_values" in kwargs:
                 assert kwargs["parameter_values"]["classifier_url"] == "https://classifier.example"
-                assert not any("adapter" in key for key in kwargs["parameter_values"])
+                assert kwargs["parameter_values"]["run_id"] == "run_2026-12-11"
 
         def submit(self, *, service_account):
             if self.job_id in submitted:
@@ -48,12 +44,12 @@ def test_retry_after_submit_uses_existing_vertex_job(tmp_path, monkeypatch, mode
     monkeypatch.setattr(aiplatform, "init", lambda **kwargs: None)
     monkeypatch.setattr(aiplatform, "PipelineJob", FakePipelineJob)
 
-    kwargs = dict(project="p", region="us-central1", model="parser-model", mode=mode,
+    kwargs = dict(project="p", region="us-central1", model="parser-model", run_id="run_2026-12-11",
                   classifier_url="https://classifier.example",
                   template_path="gs://bucket/spec.yaml", pipeline_root="gs://bucket/root",
                   service_account="runtime@p.iam.gserviceaccount.com")
     first = launch(store, **kwargs)
-    marker = f"runs/run_tracker-2026-11-06/pipeline_job_{mode}.json"
+    marker = "runs/run_2026-12-11/pipeline_job.json"
     assert store.read_json(marker) == first
     (tmp_path / marker).unlink()  # Simulate a crash after Vertex accepted the job.
 
