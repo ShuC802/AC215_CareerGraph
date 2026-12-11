@@ -78,8 +78,8 @@ test('job card labels notes by type and shows warnings and related skills only w
   const full = text(JobCard({ job: { ...job, notes, more_notes: 2, level_basis: 'unspecified',
     quality_warning: 'Listed location: Paris.',
     related_skills: { listed: ['python', 'sql'], often_also: [{ skill: 'spark', probability: 0.424 }] } } }));
-  assert.match(full, /Missing: note 0.*Show more: note 1.*Check: note 2/);
-  assert.match(full, /See more details.*note 3.*2 additional notes are omitted/);
+  assert.match(full, /Why this recommendation · 1 to check · 1 to show more · 2 missing/);
+  assert.match(full, /Missing: note 0.*Show more: note 1.*Check: note 2.*Missing: note 3.*2 additional notes are omitted/);
   assert.match(full, /Listed location: Paris\./);
   assert.match(full, /Experience level not confirmed/);
   assert.match(full, /Postings that list python, sql often also list: spark 42%/);
@@ -88,11 +88,20 @@ test('job card labels notes by type and shows warnings and related skills only w
   }
 });
 
+test('job card keeps its notes and related skills closed until the user opens them', () => {
+  const card = JobCard({ job: { ...job, notes: [{ type: 'build', text: 'note' }],
+    related_skills: { listed: ['sql'], often_also: [{ skill: 'spark', probability: 0.4 }] } } });
+  const folds = elements(card).filter(el => el.type === 'details');
+  assert.deepEqual(folds.map(el => text(find(el, child => child.type === 'summary'))),
+    ['Why this recommendation · 1 missing', 'Related skills (experimental)']);
+  assert.ok(folds.every(el => !el.props.open));
+});
+
 test('plan panel counts each item over the jobs within reach', () => {
   const panel = text(PlanPanel({ plan, offline: false }));
   assert.match(panel, /Based on your 3 jobs within reach\./);
   assert.match(panel, /spark · required in 2 of 3 jobs within reach/);
-  assert.match(panel, /Acme – Data Scientist · Beta – Data Scientist/);
+  assert.match(panel, /Which jobsAcme – Data ScientistBeta – Data Scientist/);   // job names sit in a closed <details>
   assert.match(panel, /dbt · nice to have in 2 of 3 jobs within reach/);
   assert.match(panel, /Acme – Data Scientist \(nice to have\)/);
   assert.match(panel, /Nothing to add for the jobs within reach\./);   // the empty "show" list
@@ -122,7 +131,7 @@ test('matches page shows the plan only for a complete result that has jobs', () 
   const result = { phase: 'complete', total_matched: 5, candidate_count: 9, showing: 1, jobs: [job], plan };
   const done = text(matches({ result }));
   assert.match(done, /5 jobs checked · Showing 1/);
-  assert.match(done, /Your plan across jobs/);
+  assert.match(done, /Your plan across jobs/);   // in the page, but on the hidden Plan tab (next test)
   const partial = text(matches({ result: { ...result, phase: 'partial' } }));
   assert.match(partial, /5 of 9 jobs checked · Showing 1\. Recommendations may change/);
   assert.doesNotMatch(partial, /Your plan across jobs/);
@@ -133,6 +142,27 @@ test('matches page shows the plan only for a complete result that has jobs', () 
   assert.match(none, /No jobs match these role and experience selections\./);
   assert.doesNotMatch(none, /Your plan across jobs/);
   assert.doesNotMatch(text(matches({ result: { ...result, plan: null } })), /Your plan across jobs/);   // older saved results
+});
+
+test('jobs and plan are separate tabs, and the plan tab waits for a complete result', () => {
+  const result = { phase: 'complete', total_matched: 5, candidate_count: 9, showing: 1, jobs: [job], plan };
+  const tabs = page => elements(page).filter(el => el.props.role === 'tab');
+  const panels = page => elements(page).filter(el => el.props.role === 'tabpanel');
+  const done = matches({ result });
+  assert.deepEqual(tabs(done).map(text), ['Jobs', 'Plan']);
+  assert.deepEqual(tabs(done).map(el => el.props['aria-selected']), [true, false]);
+  // The page opens on the jobs; the plan panel is in the page but hidden.
+  assert.deepEqual(panels(done).map(el => [el.props.hidden, /Your plan across jobs/.test(text(el))]),
+    [[true, true], [false, false]]);
+  tabs(done)[1].props.onClick();
+  assert.equal(state.at(-1), 'plan');
+  const partial = matches({ result: { ...result, phase: 'partial' } });
+  assert.equal(tabs(partial)[1].props.disabled, true);
+  assert.equal(text(tabs(partial)[1]), 'Plan (after all jobs are checked)');
+  assert.equal(panels(partial).length, 1);
+  // No tab bar when a plan can never come: no jobs, or an older saved result without a plan.
+  assert.equal(tabs(matches({ result: { ...result, jobs: [], showing: 0 } })).length, 0);
+  assert.equal(tabs(matches({ result: { ...result, plan: null } })).length, 0);
 });
 
 test('a saved result offers a fresh run', () => {

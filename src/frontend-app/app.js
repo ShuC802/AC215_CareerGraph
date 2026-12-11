@@ -77,6 +77,9 @@ function PreferencesStep({ preferences, onChange, onBack, onMatch }) {
 
 function JobCard({ job }) {
   const isPreliminary = job.action === 'preliminary';
+  const counts = [['review','to check'],['reframe','to show more'],['build','missing']]
+    .map(([type, word]) => [job.notes.filter(note => note.type === type).length, word])
+    .filter(([count]) => count).map(([count, word]) => `${count} ${word}`).join(' · ');
   return h('article', { className:'job-card' },
     h('div', { className:'card-top' },
       h('div', null, h('h2', null, job.title),
@@ -90,18 +93,15 @@ function JobCard({ job }) {
     job.level_basis === 'unspecified' && h('p', { className:'note level-note' },
       'Experience level not confirmed from the posting; listed as entry level by default. Check the original posting before applying.'),
     job.quality_warning && h('p', { className:'warning' }, job.quality_warning),
-    job.notes.length > 0 && h('div', { className:'job-notes' },
-      h('h3', null, 'Why this recommendation'),
-      h('ul', null, job.notes.slice(0, 3).map((note, i) =>
+    job.notes.length > 0 && h('details', { className:'job-notes' },
+      h('summary', null, h('strong', null, 'Why this recommendation'), counts && ` · ${counts}`),
+      h('ul', null, job.notes.map((note, i) =>
         h('li', { key:i }, h('strong', null, note.type === 'review' ? 'Check: ' :
           note.type === 'reframe' ? 'Show more: ' : 'Missing: '), note.text))),
-      (job.notes.length > 3 || job.more_notes > 0) && h('details', null,
-        h('summary', null, 'See more details'),
-        h('ul', null, job.notes.slice(3).map((note, i) => h('li', { key:i }, note.text))),
-        job.more_notes > 0 && h('p', { className:'note' }, `${job.more_notes} additional notes are omitted from this preview.`))
+      job.more_notes > 0 && h('p', { className:'note' }, `${job.more_notes} additional notes are omitted from this preview.`)
     ),
-    job.related_skills && h('div', { className:'job-notes' },
-      h('h3', null, 'Related skills (experimental)'),
+    job.related_skills && h('details', { className:'job-notes' },
+      h('summary', null, h('strong', null, 'Related skills (experimental)')),
       h('p', { className:'note' }, `Postings that list ${job.related_skills.listed.join(', ')} often also list: `,
         h('strong', null, job.related_skills.often_also.map(item =>
           `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · ')))
@@ -122,8 +122,10 @@ function PlanList({ title, hint, items, more, reach }) {
         h('strong', null, item.label),
         item.required_in ? ` · required in ${item.required_in} of ${reach}` :
           ` · nice to have in ${item.jobs.length} of ${reach}`,
-        h('div', { className:'job-meta' }, item.jobs.map(job => `${job.company} – ${job.title}` +
-          (job.priority === 'preferred' ? ' (nice to have)' : '')).join(' · '))))),
+        h('details', null,
+          h('summary', null, `Which job${item.jobs.length === 1 ? '' : 's'}`),
+          h('ul', { className:'job-meta' }, item.jobs.map(job => h('li', { key:job.job_id },
+            `${job.company} – ${job.title}` + (job.priority === 'preferred' ? ' (nice to have)' : '')))))))),
     more > 0 && h('p', { className:'note' }, `${more} more not shown.`));
 }
 
@@ -135,7 +137,9 @@ function PlanPanel({ plan, offline }) {
       'No job is within reach yet, so there is no plan across jobs. ', REACH,
       offline && ' This is an offline run: the AI judge was not called, so most requirements could not be checked.') :
       h(React.Fragment, null,
-        h('p', { className:'note' }, `Based on your ${reach}. `, REACH),
+        h('p', { className:'note' }, `Based on your ${reach}.`),
+        h('details', null, h('summary', null, 'What does “within reach” mean?'),
+          h('p', { className:'note' }, REACH)),
         h(PlanList, { title:'Show what you already have', reach, items:plan.show_on_resume,
           more:plan.more_show_on_resume,
           hint:'These skills are only in your skills section. Add one bullet that uses each one.' }),
@@ -144,8 +148,14 @@ function PlanPanel({ plan, offline }) {
 }
 
 function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
+  const [tab, setTab] = useState('jobs');
   const isPreliminary = result?.phase === 'preliminary';
   const isPartial = result?.phase === 'partial';
+  // No tabs when a plan can never come: no jobs, or a complete result saved without a plan.
+  const showTabs = result?.jobs.length > 0 && (result.phase !== 'complete' || Boolean(result.plan));
+  const planReady = showTabs && result.phase === 'complete';
+  // A fresh run keeps this page mounted, so a stale 'plan' choice falls back to the jobs.
+  const shown = planReady && tab === 'plan' ? 'plan' : 'jobs';
   return h('section', { className:'results-page' },
     h('button', { className:'text-button', onClick:onBack }, '← Back to preferences'),
     h('h1', null, 'Matches'),
@@ -164,9 +174,16 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
         h('p', { className:'note result-count' }, isPartial ?
           `${result.total_matched} of ${result.candidate_count} jobs checked · Showing ${result.showing}. Recommendations may change as more jobs finish.` :
           `${result.total_matched} jobs checked · Showing ${result.showing}`),
-      result.phase === 'complete' && result.plan && result.jobs.length > 0 && h(PlanPanel, { plan:result.plan, offline }),
-      result.jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
-        result.jobs.map(job => h(JobCard, { key:job.job_id, job }))
+      // ponytail: each tab is a plain button reached with the Tab key; add arrow-key movement if more tabs come.
+      showTabs && h('div', { className:'tabs', role:'tablist' },
+        h('button', { role:'tab', 'aria-selected':shown === 'jobs', onClick:() => setTab('jobs') }, 'Jobs'),
+        h('button', { role:'tab', 'aria-selected':shown === 'plan', disabled:!planReady, onClick:() => setTab('plan') },
+          planReady ? 'Plan' : 'Plan (after all jobs are checked)')),
+      // Both panels stay in the page (one hidden), so opened details survive a tab switch.
+      planReady && h('div', { role:'tabpanel', hidden:shown !== 'plan' }, h(PlanPanel, { plan:result.plan, offline })),
+      h('div', { role:showTabs ? 'tabpanel' : null, hidden:shown !== 'jobs' },
+        result.jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
+          result.jobs.map(job => h(JobCard, { key:job.job_id, job })))
     )
   );
 }
