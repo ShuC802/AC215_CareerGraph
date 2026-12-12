@@ -13,8 +13,10 @@ RUN python -c "from transformers import AutoModel, AutoTokenizer as T; m='BAAI/b
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 COPY src/jd-parser/cg_v5.py src/jd-parser/fix_lines.py src/jd-parser/select_v5.py /app/src/jd-parser/
 COPY src/line-classifier/tracking.py src/line-classifier/v5_data.py src/line-classifier/v5_eval.py \
-     src/line-classifier/v5_train.py /app/src/line-classifier/
+     src/line-classifier/v5_train.py src/line-classifier/deploy.py /app/src/line-classifier/
 COPY cloud/line_classifier_train/steps.py /app/cloud/line_classifier_train/steps.py
+# The deploy step computes the served-model fingerprint with the server's own function.
+COPY cloud/line_classifier_serve/server.py /app/cloud/line_classifier_serve/server.py
 # Recorded on every MLflow run (tags source_commit, image).
 ARG SOURCE_COMMIT=unknown
 ARG IMAGE=unknown

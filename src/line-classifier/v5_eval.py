@@ -116,9 +116,10 @@ def evaluate(rows, label, preds) -> tuple[dict, str]:
     return {k: float(v) for k, v in m.items()}, "\n".join(lines)
 
 
-# The gate a new model must pass before it can be registered. Production is whatever version
-# carries the "production" alias; the margins are the noise seen across seeds and the CI width.
-GATE = {"any_f1_margin": 0.02, "class_f1_margin": 0.03, "extra_missed": 5}
+# The gate a new model must pass to be registered and deployed. Production is whatever version
+# carries the "production" alias. Quality: the margins are the noise seen across seeds and the CI
+# width. Cost: lines between the two cut-offs each cost an LLM judgment, so at most 10% more of them.
+GATE = {"any_f1_margin": 0.02, "class_f1_margin": 0.03, "extra_missed": 5, "llm_lines_ratio": 1.10}
 
 
 def gate(new: dict, prod: dict | None, rules: dict = GATE) -> tuple[bool, list[str]]:
@@ -136,4 +137,7 @@ def gate(new: dict, prod: dict | None, rules: dict = GATE) -> tuple[bool, list[s
     cap = prod["band_drop_missed_any"] + rules["extra_missed"]
     checks.append((new["band_drop_missed_any"] <= cap,
                    f"true lines dropped below {LOW}: {int(new['band_drop_missed_any'])} <= production {int(prod['band_drop_missed_any'])} + {rules['extra_missed']}"))
+    cap = prod["band_llm_any"] * rules["llm_lines_ratio"]
+    checks.append((new["band_llm_any"] <= cap,
+                   f"lines sent to the LLM: {int(new['band_llm_any'])} <= production {int(prod['band_llm_any'])} x {rules['llm_lines_ratio']}"))
     return all(ok for ok, _ in checks), [f"{msg}: {'pass' if ok else 'FAIL'}" for ok, msg in checks]

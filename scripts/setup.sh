@@ -11,10 +11,10 @@
 # ML workflow (v5 line classifier; MLflow tracking, see cloud/line_classifier_train/README.md):
 #   bash scripts/setup.sh train-image     build the GPU training image (once per code change)
 #   bash scripts/setup.sh train [smoke]   upload the training data, submit the Vertex pipeline
-#                                         prepare -> baseline -> train (T4) -> evaluate (gate) -> register
+#                                         prepare -> baseline -> train (T4) -> evaluate (gate) -> register -> deploy
 #   bash scripts/setup.sh mlflow-ui       browse runs and model versions (Cloud Shell Web Preview, port 8080)
-#   bash scripts/setup.sh promote VERSION serve an MLflow model version: copy its checkpoints to MODELS_URI,
-#                                         alias it "production", redeploy the classifier service
+#   bash scripts/setup.sh promote VERSION serve any MLflow version by hand (same deploy step; e.g. go back to 1)
+#   bash scripts/setup.sh github-trigger [OWNER/REPO]   let GitHub Actions retrain on new data / code (retrain.yml)
 #
 # Creates (names come from .env):
 #   APIs; bucket gs://$BUCKET; Artifact Registry repo $AR_REPO;
@@ -119,24 +119,59 @@ check_llm() {
 }
 
 classifier() {
-  step "v5 classifier: stage checkpoints from $MODELS_URI"
-  local dir=cloud/line_classifier_serve/model
-  mkdir -p "$dir"
+  # The image holds code only; each revision reads its checkpoints from MODEL_URI at start-up.
+  # A rebuild keeps the revision's current MODEL_URI, so it never changes which model is served.
+  local image="$AR/line-classifier-v5:$TAG" model_uri before after
+  model_uri="$(current_model_uri)"
+  model_uri="${model_uri:-$MODELS_URI}"
+  before="$(served_model)"
   for s in 1 2 3; do
-    local name="model3label_v5_s$s.pt"
-    [[ -s "$dir/$name" ]] && continue
-    gcloud storage cp "$MODELS_URI/$name" "$dir/$name" "${G[@]}" || {
-      echo "Missing $MODELS_URI/$name. Upload the three checkpoints first (cloud/README.md, step 1)." >&2; exit 1; }
+    gcloud storage ls "$model_uri/model3label_v5_s$s.pt" "${G[@]}" >/dev/null 2>&1 || {
+      echo "Missing $model_uri/model3label_v5_s$s.pt. Upload the three checkpoints first (cloud/README.md, step 1)." >&2; exit 1; }
   done
-  local image="$AR/line-classifier-v5:$TAG"
-  step "v5 classifier: build $image"
+  step "v5 classifier: build $image (code only)"
   gcloud builds submit --config cloud/line_classifier_serve/cloudbuild.yaml --substitutions "_IMAGE=$image" "${G[@]}" .
-  step "v5 classifier: deploy Cloud Run service $CLASSIFIER_SERVICE (private)"
+  gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAccount:$CLASSIFIER" \
+    --role roles/storage.objectViewer "${G[@]}" >/dev/null
+  step "v5 classifier: deploy Cloud Run service $CLASSIFIER_SERVICE (private), MODEL_URI=$model_uri"
   gcloud run deploy "$CLASSIFIER_SERVICE" --image "$image" --region "$REGION" --service-account "$CLASSIFIER" \
     --no-allow-unauthenticated --cpu 2 --memory 4Gi --concurrency 4 --min-instances 0 --max-instances 4 \
-    --timeout 120 "${G[@]}"
+    --timeout 120 --set-env-vars "MODEL_URI=$model_uri" "${G[@]}"
   gcloud run services add-iam-policy-binding "$CLASSIFIER_SERVICE" --region "$REGION" \
     --member "serviceAccount:$RUNTIME" --role roles/run.invoker "${G[@]}" >/dev/null
+  # The training pipeline's deploy step (runs as $RUNTIME_SA) rolls out new revisions of this service.
+  gcloud run services add-iam-policy-binding "$CLASSIFIER_SERVICE" --region "$REGION" \
+    --member "serviceAccount:$RUNTIME" --role roles/run.developer "${G[@]}" >/dev/null
+  gcloud iam service-accounts add-iam-policy-binding "$CLASSIFIER" --member "serviceAccount:$RUNTIME" \
+    --role roles/iam.serviceAccountUser "${G[@]}" >/dev/null
+  after="$(served_model)"
+  echo "Served model: ${after:-unknown}"
+  if [[ "$before" && "$after" && "$before" != "$after" ]]; then
+    echo "WARNING: the served model changed (was $before). Roll back with:" >&2
+    echo "  gcloud run services update-traffic $CLASSIFIER_SERVICE --region $REGION --to-revisions <previous>=100" >&2
+    exit 1
+  fi
+}
+
+current_model_uri() {
+  gcloud run services describe "$CLASSIFIER_SERVICE" --region "$REGION" "${G[@]}" --format json 2>/dev/null |
+    python3 -c 'import json, sys
+try:
+    svc = json.load(sys.stdin)
+except ValueError:
+    sys.exit()
+for c in svc["spec"]["template"]["spec"]["containers"]:
+    for e in c.get("env", []):
+        if e["name"] == "MODEL_URI":
+            print(e.get("value", ""))' || true
+}
+
+served_model() {   # the /metadata fingerprint of the live service, empty if there is none
+  local url
+  url="$(classifier_url 2>/dev/null || true)"
+  [[ "$url" ]] || return 0
+  curl -s --max-time 300 -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$url/metadata" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin).get("model", ""))' 2>/dev/null || true
 }
 
 classifier_url() {
@@ -216,7 +251,13 @@ train_image() {
 train() {
   local smoke="${1:-}" image
   [[ -z "$smoke" || "$smoke" == smoke ]] || { echo "usage: bash scripts/setup.sh train [smoke]" >&2; exit 2; }
-  image="$(gcloud storage cat "$TRAIN_ROOT/image.txt" "${G[@]}" 2>/dev/null || true)"
+  if [[ "${TRAIN_IMAGE:-}" ]]; then        # set by .github/workflows/retrain.yml after it pushed the image
+    image="$TRAIN_IMAGE"
+    printf '%s\n' "$image" > /tmp/careergraph_train_image.txt
+    gcloud storage cp /tmp/careergraph_train_image.txt "$TRAIN_ROOT/image.txt" "${G[@]}"
+  else
+    image="$(gcloud storage cat "$TRAIN_ROOT/image.txt" "${G[@]}" 2>/dev/null || true)"
+  fi
   [[ "$image" ]] || { echo "No training image yet: run bash scripts/setup.sh train-image" >&2; exit 1; }
   ml_env
   step "Training data: data/line-classifier/v5 -> $TRAIN_DATA_URI"
@@ -225,8 +266,10 @@ train() {
   LINE_CLASSIFIER_TRAIN_IMAGE="$image" "$ML_VENV/bin/python" cloud/line_classifier_pipeline.py \
     --output /tmp/careergraph_line_classifier_pipeline.yaml --submit --project "$PROJECT_ID" --region "$REGION" \
     --service-account "$RUNTIME" --pipeline-root "$TRAIN_ROOT/vertex-pipelines" --store "$MLFLOW_STORE" \
-    --data "$TRAIN_DATA_URI" --models-uri "$MODELS_URI" ${smoke:+--smoke}
-  echo "When it finishes (about 50 minutes; smoke about 15): bash scripts/setup.sh mlflow-ui"
+    --data "$TRAIN_DATA_URI" --models-uri "$MODELS_URI" --service "$CLASSIFIER_SERVICE" ${smoke:+--smoke} \
+    ${NO_DEPLOY:+--no-deploy}
+  echo "When it finishes (about 55 minutes; smoke about 15): bash scripts/setup.sh mlflow-ui"
+  echo "A model that passes the gate is deployed by the pipeline itself (unless NO_DEPLOY=1)."
 }
 
 mlflow_ui() {
@@ -246,12 +289,53 @@ mlflow_ui() {
 promote() {
   local version="${1:?usage: bash scripts/setup.sh promote VERSION   (MLflow version of line-classifier-v5)}"
   ml_env
-  step "Promote MLflow version $version to production (old checkpoints kept in $MODELS_URI/archive/)"
-  echo "Do not run this while the daily pipeline is parsing: its parse step checks the model does not change mid-run."
+  step "Serve MLflow version $version (same deploy as the pipeline: new revision, /metadata check, rollback on failure)"
   "$ML_VENV/bin/python" cloud/line_classifier_train/steps.py promote --store "$MLFLOW_STORE" \
-    --version "$version" --models-uri "$MODELS_URI"
-  rm -f cloud/line_classifier_serve/model/model3label_v5_s*.pt   # classifier() stages the promoted ones
-  classifier
+    --version "$version" --models-uri "$MODELS_URI" --project "$PROJECT_ID" --region "$REGION" \
+    --service "$CLASSIFIER_SERVICE"
+}
+
+github_trigger() {
+  # Lets .github/workflows/retrain.yml (main branch of one GitHub repo only) build the training image
+  # and submit the training pipeline in this project. Keyless: GitHub OIDC -> Workload Identity.
+  local repo="${1:-${GITHUB_REPO:-ShuC802/AC215_CareerGraph}}" name=careergraph-retrainer
+  local pool=careergraph-retrain provider=github-main number who
+  who="$(sa "$name")"
+  number="$(gcloud projects describe "$PROJECT_ID" --format 'value(projectNumber)')"
+  step "Retrain trigger for GitHub repo $repo (main branch)"
+  gcloud services enable iamcredentials.googleapis.com sts.googleapis.com "${G[@]}"
+  gcloud iam service-accounts describe "$who" "${G[@]}" >/dev/null 2>&1 ||
+    gcloud iam service-accounts create "$name" --display-name "CareerGraph classifier retraining (GitHub)" "${G[@]}"
+  gcloud artifacts repositories add-iam-policy-binding "$AR_REPO" --location "$REGION" \
+    --member "serviceAccount:$who" --role roles/artifactregistry.writer "${G[@]}" >/dev/null
+  gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAccount:$who" \
+    --role roles/storage.objectAdmin "${G[@]}" >/dev/null
+  for role in roles/aiplatform.user roles/serviceusage.serviceUsageConsumer; do
+    gcloud projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$who" --role "$role" \
+      --condition None --quiet >/dev/null
+  done
+  gcloud iam service-accounts add-iam-policy-binding "$RUNTIME" --member "serviceAccount:$who" \
+    --role roles/iam.serviceAccountUser "${G[@]}" >/dev/null
+  gcloud iam workload-identity-pools describe "$pool" --location global "${G[@]}" >/dev/null 2>&1 ||
+    gcloud iam workload-identity-pools create "$pool" --location global --display-name "CareerGraph retrain" "${G[@]}"
+  gcloud iam workload-identity-pools providers describe "$provider" --workload-identity-pool "$pool" \
+    --location global "${G[@]}" >/dev/null 2>&1 ||
+    gcloud iam workload-identity-pools providers create-oidc "$provider" --workload-identity-pool "$pool" \
+      --location global --issuer-uri https://token.actions.githubusercontent.com \
+      --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+      --attribute-condition "assertion.repository == '$repo' && assertion.ref == 'refs/heads/main'" "${G[@]}"
+  gcloud iam service-accounts add-iam-policy-binding "$who" --role roles/iam.workloadIdentityUser \
+    --member "principalSet://iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/$pool/attribute.repository/$repo" \
+    "${G[@]}" >/dev/null
+  cat <<EOF
+
+Done. In GitHub ($repo): Settings > Secrets and variables > Actions > Variables, add
+  RETRAIN_GCP_PROJECT_ID  $PROJECT_ID
+  RETRAIN_GCP_REGION      $REGION
+  RETRAIN_WIF_PROVIDER    projects/$number/locations/global/workloadIdentityPools/$pool/providers/$provider
+  RETRAIN_SA              $who
+Then Actions > "Retrain classifier" > Run workflow (or push a change under data/line-classifier/ to main).
+EOF
 }
 
 summary() {
@@ -279,5 +363,6 @@ case "${1:-all}" in
   train) shift; train "$@" ;;
   mlflow-ui) mlflow_ui ;;
   promote) shift; promote "$@" ;;
-  *) echo "usage: bash scripts/setup.sh [all|classifier|pipeline|schedule|run|accept RUN_ID|train-image|train [smoke]|mlflow-ui|promote VERSION]" >&2; exit 2 ;;
+  github-trigger) shift; github_trigger "$@" ;;
+  *) echo "usage: bash scripts/setup.sh [all|classifier|pipeline|schedule|run|accept RUN_ID|train-image|train [smoke]|mlflow-ui|promote VERSION|github-trigger [OWNER/REPO]]" >&2; exit 2 ;;
 esac

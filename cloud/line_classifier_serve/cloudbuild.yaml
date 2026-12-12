@@ -1,5 +1,4 @@
-# Build the v5 classifier image. Run from the repository root after the three checkpoints are in
-# cloud/line_classifier_serve/model/ (scripts/setup.sh copies them there from MODELS_URI):
+# Build the v5 classifier image (code only; checkpoints come from MODEL_URI at start-up). From the repository root:
 #   gcloud builds submit --config cloud/line_classifier_serve/cloudbuild.yaml --substitutions _IMAGE=... .
 steps:
   - name: gcr.io/cloud-builders/docker

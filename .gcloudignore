@@ -1,5 +1,6 @@
-# What `gcloud builds submit .` uploads. Unlike .gitignore, this keeps
-# cloud/line_classifier_serve/model/ (the v5 checkpoints setup.sh stages for the build).
+# What `gcloud builds submit .` uploads. Checkpoints are not part of any image: the classifier
+# service reads them from GCS (MODEL_URI) at start-up.
+cloud/line_classifier_serve/model/
 .git
 .gitignore
 .env

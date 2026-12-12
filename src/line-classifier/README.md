@@ -19,6 +19,7 @@ a versioned dataset, and their SHA-256 is recorded on every training run.
 | `v5_train.py` | Training (the Colab notebook `Retrain_3_Labels.ipynb` cell 4 as a function) |
 | `v5_eval.py` | Test metrics as in the notebook, plus the gate against the production model |
 | `tracking.py` | MLflow on a SQLite file in GCS; model registry helpers |
+| `deploy.py` | Serve a registered version on Cloud Run: new revision, `/metadata` check, rollback |
 
 Pipeline, MLflow, gate and promotion: [cloud/line_classifier_train/README.md](../../cloud/line_classifier_train/README.md).
 Serving: `cloud/line_classifier_serve/` (inference code is `src/jd-parser/select_v5.py`).

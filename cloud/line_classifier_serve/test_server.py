@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "jd-parser"))
 import cg_v5  # noqa: E402
-from server import CHECKPOINTS, make_handler, model_version  # noqa: E402
+from server import CHECKPOINTS, fetch_checkpoints, make_handler, model_version  # noqa: E402
 
 VERSION = "careergraph-line-classifier-v5-sha256-" + "a" * 64
 
@@ -68,6 +68,10 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post(b"not JSON")[0], 400)
         self.assertEqual(self.post(json.dumps({"description_text": " "}).encode())[0], 400)
         self.assertEqual(self.post(b"{}", "text/plain")[0], 415)
+
+    def test_local_model_uri_is_used_as_is(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(fetch_checkpoints(tmp, Path(tmp, "unused")), Path(tmp))
 
     def test_version_changes_with_any_checkpoint(self):
         with tempfile.TemporaryDirectory() as folder:

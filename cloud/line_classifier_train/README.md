@@ -1,17 +1,26 @@
-# ML workflow: training the v5 line classifier (Vertex AI + MLflow)
+# ML workflow: training and deploying the v5 line classifier (Vertex AI + MLflow)
 
 ```
-bash scripts/setup.sh train
-  -> Vertex pipeline careergraph-line-classifier-v5 (runs as careergraph-pipeline)
-       prepare   check data/line-classifier/v5 (uploaded to TRAIN_DATA_URI), record file hashes and counts
-       baseline  first run only: the Colab-trained production checkpoints become MLflow version 1, alias "production"
-       train     3 seeds x 8 epochs, bge-small + 6 line features, one NVIDIA T4 (~35 min)
-       evaluate  test metrics + gate against "production"; a failing gate stops the pipeline
-       register  new MLflow model version, alias "candidate"
+trigger   push to main touching data/line-classifier/**, src/line-classifier/**, the training code or the
+          inference code it shares  ->  .github/workflows/retrain.yml   (or by hand: bash scripts/setup.sh train)
+            build the training image, then submit:
+Vertex pipeline careergraph-line-classifier-v5 (runs as careergraph-pipeline)
+  prepare   check data/line-classifier/v5 (uploaded to TRAIN_DATA_URI), record file hashes and counts
+  baseline  first run only: the Colab-trained production checkpoints become MLflow version 1, alias "production"
+  train     3 seeds x 8 epochs, bge-small + 6 line features, one NVIDIA T4 (~35 min)
+  evaluate  test metrics + gate against "production" (quality and LLM cost); a failing gate stops the pipeline
+  register  new MLflow model version, alias "candidate"
+  deploy    wait while the daily run is parsing; copy the checkpoints to MODELS_URI/serving/mlflow-v<N>/;
+            new Cloud Run revision of line-classifier-v5 with MODEL_URI pointing there; check /metadata returns
+            the fingerprint of exactly those checkpoints, else route traffic back to the previous revision;
+            alias "production"
 bash scripts/setup.sh mlflow-ui           compare runs, curves, versions
-bash scripts/setup.sh promote VERSION     copy the version's checkpoints to MODELS_URI, alias "production",
-                                          rebuild + redeploy the line-classifier-v5 service
+bash scripts/setup.sh promote VERSION     the same deploy by hand, for any version (e.g. back to version 1)
 ```
+
+Rollback without retraining: `bash scripts/setup.sh promote <older version>`, or move traffic in Cloud Run
+(`gcloud run services update-traffic line-classifier-v5 --to-revisions <revision>=100`); every revision
+keeps the model folder it was deployed with.
 
 ## What is tracked in MLflow
 
@@ -32,16 +41,22 @@ other run uploaded meanwhile, so two concurrent trainings fail loudly instead of
 
 ## The gate (`src/line-classifier/v5_eval.py`)
 
-A trained model is registered only if, on the 36 test JDs, compared with the `production` version:
+A trained model is registered and deployed only if, on the 36 test JDs, compared with the `production` version:
 
-- any-class F1 is at most 0.02 lower (the seed-to-seed spread in the Colab run was 0.004; the CI is about ±0.02),
-- each class F1 (G, S, I) is at most 0.03 lower,
-- at most 5 more true lines fall below 0.01 (those are dropped before the LLM sees them).
+| Check | Threshold | Why |
+|---|---|---|
+| any-class F1 | at most 0.02 lower | the seed-to-seed spread in the Colab run was 0.004; the 95% CI is about ±0.02 |
+| each class F1 (G, S, I) | at most 0.03 lower | per-class CIs are wider (G and I have ~90 positives each) |
+| true lines scored below 0.01 | at most 5 more | those are dropped before the LLM ever sees them |
+| lines between 0.01 and 0.9 | at most 10% more | each one costs an LLM judgment in the daily parse |
 
-Registering does not change what is served; `promote` does, and it keeps the replaced checkpoints
-under `MODELS_URI/archive/`. Do not promote while the daily run is parsing (its parse step checks the
-classifier model does not change mid-run). Parse results are cached by JD text, not by classifier
-version, so promoting does not re-parse existing jobs; new and changed JDs use the new model.
+First Vertex run (2026-12-12): any F1 0.903 (production 0.903), G 0.936, S 0.891, I 0.907, 6 true lines
+dropped (production 7), but 304 lines for the LLM vs 256 (+19%). It was registered as version 2 before the
+cost check existed; with the cost check it would not be deployed, and it was not.
+
+Deploying waits while the daily pipeline runs, because its parse step pins the classifier model for the
+whole run. Parse results are cached by JD text, not by classifier version, so a new model does not
+re-parse existing jobs; new and changed JDs use it.
 
 ## Same code as serving
 
@@ -58,12 +73,24 @@ and any exactly; S F1 0.888 vs 0.885, because the saved scores were rounded to 4
 
 | File | What it is |
 |---|---|
-| `steps.py` | The step commands (prepare, baseline, train, evaluate, register, promote) |
+| `steps.py` | The step commands (prepare, baseline, train, evaluate, register, deploy, promote) |
+| `../../src/line-classifier/deploy.py` | Cloud Run deploy: wait for the daily run, new revision, `/metadata` check, rollback |
+| `../../.github/workflows/retrain.yml` | The trigger: new data or code on main -> image build -> pipeline |
 | `Dockerfile`, `cloudbuild.yaml` | Training image: PyTorch 2.5.1 CUDA 12.1, transformers 4.46.3, MLflow 3.18.1, bge-small baked in |
-| `test_steps.py` | Tests: data rules, report reproduction, gate, full MLflow flow on a local store, CPU smoke training |
+| `test_steps.py` | Tests: data rules, report reproduction, gate, full MLflow flow on a local store, deploy/rollback against a fake Cloud Run, CPU smoke training |
 | `../line_classifier_pipeline.py` | The Vertex pipeline (compile + submit) |
-| `../../src/line-classifier/` | `v5_data.py`, `v5_train.py`, `v5_eval.py`, `tracking.py` |
+| `../../src/line-classifier/` | `v5_data.py`, `v5_train.py`, `v5_eval.py`, `tracking.py`, `deploy.py` |
 | `../../data/line-classifier/v5/` | Lines and labels (539 JDs), plus the Colab predictions and report used for the baseline |
+
+## Setting up the trigger (once)
+
+```bash
+bash scripts/setup.sh github-trigger OWNER/REPO     # service account careergraph-retrainer + Workload Identity
+```
+
+Then add the four repository variables it prints (GitHub > Settings > Secrets and variables > Actions >
+Variables; needs repository admin). Only the main branch of that repository can use the account, and it can
+only push the training image, use the bucket and submit Vertex runs as careergraph-pipeline.
 
 ## Cost
 

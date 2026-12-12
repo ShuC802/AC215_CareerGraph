@@ -3,9 +3,11 @@
     prepare   check the labelled data, copy it with a manifest of file hashes and counts
     baseline  once: record the Colab-trained production model in MLflow as version 1 ("production")
     train     train 3 seeds (GPU), log params, per-epoch curves and checkpoints to an MLflow run
-    evaluate  test-set metrics + gate against the production version; logged to the same run
+    evaluate  test-set metrics + gate (quality and LLM cost) against the production version
     register  the gated run becomes a new registered version with alias "candidate"
-    promote   (manual, from Cloud Shell) copy a version's checkpoints to MODELS_URI, alias "production"
+    deploy    the registered version goes live on the classifier service (src/line-classifier/deploy.py),
+              is verified through /metadata, and gets alias "production"; failure rolls traffic back
+    promote   the same deploy for any version, by hand from Cloud Shell (e.g. to go back to version 1)
 
 Each step that touches MLflow opens tracking.session(store) only for the time it logs, so the
 35-minute training does not hold the tracking database. See cloud/line_classifier_train/README.md.
@@ -206,42 +208,62 @@ def evaluate(store: str, prepared: Path, model: Path, out: Path) -> bool:
 
 
 # ------------------------------------------------------------------ register
-def register(store: str, report: Path) -> str | None:
+def register(store: str, report: Path, out: Path | None = None) -> str | None:
     gate = json.loads((report / "gate.json").read_text(encoding="utf-8"))
+    version = None
     if gate["smoke"]:
         print("smoke run: not registered")
-        return None
-    if not gate["passed"]:
+    elif not gate["passed"]:
         raise SystemExit("gate failed: not registered")
-    with tracking.session(store):
-        version = tracking.register(gate["run_id"], tracking.CANDIDATE,
-                                    description="passed the training gate; promote with: bash scripts/setup.sh promote <version>")
-    print(f"registered version {version.version} as '{tracking.CANDIDATE}'. "
-          f"To serve it: bash scripts/setup.sh promote {version.version}")
-    return str(version.version)
+    else:
+        with tracking.session(store):
+            version = str(tracking.register(gate["run_id"], tracking.CANDIDATE,
+                                            description="passed the training gate").version)
+        print(f"registered version {version} as '{tracking.CANDIDATE}'")
+    if out is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "registered.json").write_text(json.dumps({"version": version, "run_id": gate["run_id"]}), encoding="utf-8")
+    return version
 
 
-# ------------------------------------------------------------------ promote
-def promote(store: str, version: str, models_uri: str) -> None:
-    """Copy the version's checkpoints over MODELS_URI (old ones kept under archive/) and move 'production'."""
+# ------------------------------------------------------------------ deploy / promote
+def deploy_version(store: str, version: str, models_uri: str, project: str, region: str, service: str,
+                   http=None, metadata=None) -> dict:
+    """Serve MLflow `version` (see src/line-classifier/deploy.py), then alias it "production"."""
+    import deploy as cloud_deploy
+
     with tracking.session(store):
         v = tracking.get_version(version)
-        local = Path(tempfile.mkdtemp(prefix="promote-"))
+        local = Path(tempfile.mkdtemp(prefix="deploy-"))
         files = {p.name: p for p in tracking.download_dir(v.source, local)}
-        missing = [n for n in CHECKPOINTS if n not in files]
-        if missing:
-            raise SystemExit(f"version {version} has no {missing} under {v.source}")
-        current = tracking.version_by_alias(tracking.PRODUCTION)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        old = Path(tempfile.mkdtemp(prefix="archive-"))
-        base = models_uri.rstrip("/")
-        for name in CHECKPOINTS:
-            if tracking.download_file(f"{base}/{name}", old / name):
-                tracking.upload_file(old / name, f"{base}/archive/{stamp}-v{current.version if current else 'x'}/{name}")
-        for name in CHECKPOINTS:
-            tracking.upload_file(files[name], f"{models_uri.rstrip('/')}/{name}")
+    missing = [n for n in CHECKPOINTS if n not in files]
+    if missing:
+        raise SystemExit(f"version {version} has no {missing} under {v.source}")
+    model_dir = files[CHECKPOINTS[0]].parent
+    serving_uri = f"{models_uri.rstrip('/')}/serving/mlflow-v{version}"
+    facts = cloud_deploy.deploy(model_dir, serving_uri, f"mlflow-v{version}", project, region, service,
+                                upload=tracking.upload_file, http=http,
+                                **({"metadata": metadata} if metadata else {}))
+    with tracking.session(store):
         tracking.set_alias(tracking.PRODUCTION, version)
-    print(f"version {version} is now 'production'; checkpoints copied to {models_uri} (previous ones in archive/{stamp}-*)")
+        c = tracking.client()
+        for k, val in facts.items():
+            c.set_model_version_tag(tracking.MODEL, version, f"deployed_{k}", str(val))
+        c.set_model_version_tag(tracking.MODEL, version, "deployed_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    print(f"version {version} is 'production', served by revision {facts['revision']}")
+    return facts
+
+
+def deploy(store: str, registered: Path, models_uri: str, project: str, region: str, service: str,
+           enabled: bool = True) -> dict | None:
+    reg = json.loads((registered / "registered.json").read_text(encoding="utf-8"))
+    if reg["version"] is None:
+        print("nothing was registered (smoke run): nothing to deploy")
+        return None
+    if not enabled:
+        print(f"auto deploy is off: version {reg['version']} stays '{tracking.CANDIDATE}'")
+        return None
+    return deploy_version(store, reg["version"], models_uri, project, region, service)
 
 
 def main(argv=None) -> int:
@@ -268,10 +290,19 @@ def main(argv=None) -> int:
     p = sub.add_parser("register")
     p.add_argument("--store", required=True)
     p.add_argument("--report", type=Path, required=True)
-    p = sub.add_parser("promote")
-    p.add_argument("--store", required=True)
-    p.add_argument("--version", required=True)
-    p.add_argument("--models-uri", required=True)
+    p.add_argument("--out", type=Path)
+    for name in ("deploy", "promote"):
+        p = sub.add_parser(name)
+        p.add_argument("--store", required=True)
+        p.add_argument("--models-uri", required=True)
+        p.add_argument("--project", required=True)
+        p.add_argument("--region", required=True)
+        p.add_argument("--service", required=True)
+        if name == "deploy":
+            p.add_argument("--registered", type=Path, required=True)
+            p.add_argument("--enabled", default="true")
+        else:
+            p.add_argument("--version", required=True)
     a = cli.parse_args(argv)
     if a.cmd == "prepare":
         prepare(a.data, a.out)
@@ -284,9 +315,12 @@ def main(argv=None) -> int:
         if not evaluate(a.store, a.prepared, a.model, a.out):
             return 1
     elif a.cmd == "register":
-        register(a.store, a.report)
+        register(a.store, a.report, a.out)
+    elif a.cmd == "deploy":
+        deploy(a.store, a.registered, a.models_uri, a.project, a.region, a.service,
+               enabled=a.enabled.lower() not in ("", "0", "false", "no"))
     elif a.cmd == "promote":
-        promote(a.store, a.version, a.models_uri)
+        deploy_version(a.store, a.version, a.models_uri, a.project, a.region, a.service)
     return 0
 
 

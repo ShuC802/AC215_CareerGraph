@@ -10,6 +10,11 @@ Lines come from ``cg_v5.prepare`` and scores from ``select_v5.score_lines``: the
 job pipeline imports, so the pipeline can check that the lines it parses are the lines scored.
 The model version is a fingerprint of the three checkpoints and the line-splitting version,
 so the pipeline's score and parse caches change whenever either does.
+
+Checkpoints: MODEL_URI (a GCS folder, gs://.../serving/<tag>/) is downloaded at start-up. Each Cloud Run
+revision carries its own MODEL_URI, so a revision always serves the same model and rolling back
+traffic to an older revision also rolls back the model. Without MODEL_URI, MODEL_DIR is read (tests,
+local runs with mounted checkpoints).
 """
 
 from __future__ import annotations
@@ -27,6 +32,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src" / "jd-parser"))
 
 MODEL_DIR = Path(os.environ.get("MODEL_DIR", "/app/model"))
+MODEL_URI = os.environ.get("MODEL_URI", "")
+DOWNLOAD_DIR = Path(os.environ.get("MODEL_DOWNLOAD_DIR", "/tmp/model"))
 CHECKPOINTS = ("model3label_v5_s1.pt", "model3label_v5_s2.pt", "model3label_v5_s3.pt")
 INFERENCE_VERSION = "lines-cg_v5-score-v5"   # bump when splitting, features or scoring change
 MAX_REQUEST_BYTES = 1_000_000
@@ -66,6 +73,20 @@ def model_version(model_dir: Path, inference_version: str = INFERENCE_VERSION) -
                 content.update(chunk)
         digest.update(name.encode() + b"\0" + content.digest())
     return "careergraph-line-classifier-v5-sha256-" + digest.hexdigest()
+
+
+def fetch_checkpoints(uri: str, dest: Path) -> Path:
+    """Download the three checkpoints under gs://bucket/folder into dest (a local folder is used as is)."""
+    if not uri.startswith("gs://"):
+        return Path(uri)
+    from google.cloud import storage
+
+    bucket_name, _, prefix = uri[len("gs://"):].partition("/")
+    bucket = storage.Client().bucket(bucket_name)
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in CHECKPOINTS:
+        bucket.blob(f"{prefix.rstrip('/')}/{name}").download_to_filename(dest / name)
+    return dest
 
 
 def make_handler(model, version: str):
@@ -131,8 +152,13 @@ def make_handler(model, version: str):
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    model = V5Scorer(MODEL_DIR)
-    version = model_version(MODEL_DIR)
+    model_dir = fetch_checkpoints(MODEL_URI, DOWNLOAD_DIR) if MODEL_URI else MODEL_DIR
+    model = V5Scorer(model_dir)
+    version = model_version(model_dir)
+    if model_dir == DOWNLOAD_DIR:          # Cloud Run's /tmp is memory: free it once the weights are loaded
+        for name in CHECKPOINTS:
+            (DOWNLOAD_DIR / name).unlink(missing_ok=True)
+    LOGGER.info("model_source %s", MODEL_URI or MODEL_DIR)
     port = int(os.environ.get("PORT", "8080"))
     server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(model, version))
     LOGGER.info("model_loaded port=%d model=%s", port, version)
