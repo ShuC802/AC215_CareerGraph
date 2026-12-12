@@ -107,9 +107,12 @@ jobs:
       - name: "Container job-pipeline"
         if: always()
         run: uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests
-      - name: "Container line-classifier-train"
+      - name: "Container line-classifier-train (steps, Vertex submission, label checks)"
         if: always()
-        run: uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py
+        run: |
+          uv run --no-sync --project src/api-service python -m pytest -q \
+            cloud/line_classifier_train/test_steps.py cloud/test_submit_line_classifier.py
+          uv run --no-sync --project src/api-service python cloud/line_classifier_train/steps.py prepare --out /tmp/prepared
       - name: "Container line-classifier-serve"
         if: always()
         run: uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_serve/test_server.py

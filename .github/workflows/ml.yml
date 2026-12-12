@@ -1,0 +1,158 @@
+name: ML retraining
+
+# Retrains the requirement-line classifier when its code or its labelled data changes.
+#
+#   merge to main that touches the training code or data/labels/lines   (new code or new data)
+#   or "Run workflow" by hand (optionally with a different F1 gate)
+#     -> check:   unit tests, label checks (no job in two splits, human test labels stay in test),
+#                 pipeline compiles                                   (free, about 2 minutes)
+#     -> retrain: build the training image (tag = commit SHA), push it, and run the Vertex AI
+#                 pipeline prepare -> train -> evaluate, waiting for the result.
+#                 evaluate is the validation gate: test F1 below the gate fails the run,
+#                 so this workflow turns red and the model is not accepted.
+#
+# The labelled lines are copied into the training image, so new data always arrives through Git.
+# Deploying an accepted model to the classifier service is the next step (owner: pipeline team).
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables). The retrain job
+# is skipped until ML_GCP_PROJECT is set; the check job always runs.
+#   ML_GCP_PROJECT     project that runs training, e.g. ms3-run-513900
+#   ML_GCP_REGION      e.g. us-central1
+#   ML_WIF_PROVIDER    projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   ML_CI_SA           service account GitHub acts as: pushes the image, submits the pipeline
+#   ML_PIPELINE_SA     service account the pipeline steps run as
+#   ML_PIPELINE_ROOT   gs:// folder for pipeline outputs, e.g. gs://ms3_data_ingestion/vertex-pipelines
+#   ML_IMAGE_REPO      e.g. us-central1-docker.pkg.dev/ms3-run-513900/ms3/line-classifier-train
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/line-classifier/**"
+      - "cloud/line_classifier_train/**"
+      - "cloud/line_classifier_pipeline.py"
+      - "cloud/submit_line_classifier.py"
+      - "data/labels/lines/**"
+      - "src/jd-parser/clause_router.py"
+      - "schemas/models.py"
+      - ".github/workflows/ml.yml"
+  workflow_dispatch:
+    inputs:
+      min_f1:
+        description: "Lowest acceptable test F1 (validation gate)"
+        default: "0.88"
+        required: true
+
+permissions:
+  contents: read
+
+# One retraining at a time; a newer merge waits instead of cancelling a run in progress.
+concurrency:
+  group: ml-retraining
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check code, labels and pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.7"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install locked dependencies
+        run: |
+          uv sync --locked --project src/api-service --group dev
+          uv sync --locked --project src/job-pipeline --extra test --extra compile
+      - name: Unit tests (training steps, pipeline submission)
+        run: >-
+          uv run --no-sync --project src/api-service python -m pytest -q
+          cloud/line_classifier_train/test_steps.py cloud/test_submit_line_classifier.py
+      - name: Check the labelled lines (prepare step)
+        run: uv run --no-sync --project src/api-service python cloud/line_classifier_train/steps.py prepare --out /tmp/prepared
+      - name: Compile the pipeline
+        env:
+          LINE_CLASSIFIER_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/ms3/line-classifier-train:ci
+        run: uv run --no-sync --project src/job-pipeline python cloud/line_classifier_pipeline.py --output /tmp/line_classifier_pipeline.yaml
+
+  retrain:
+    name: Retrain on Vertex AI and apply the F1 gate
+    needs: check
+    if: vars.ML_GCP_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write   # GitHub OIDC token for keyless login to Google Cloud
+    env:
+      IMAGE: ${{ vars.ML_IMAGE_REPO }}:${{ github.sha }}
+      MIN_F1: ${{ inputs.min_f1 || '0.88' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check settings
+        env:
+          ML_GCP_REGION: ${{ vars.ML_GCP_REGION }}
+          ML_WIF_PROVIDER: ${{ vars.ML_WIF_PROVIDER }}
+          ML_CI_SA: ${{ vars.ML_CI_SA }}
+          ML_PIPELINE_SA: ${{ vars.ML_PIPELINE_SA }}
+          ML_PIPELINE_ROOT: ${{ vars.ML_PIPELINE_ROOT }}
+          ML_IMAGE_REPO: ${{ vars.ML_IMAGE_REPO }}
+        run: |
+          missing=""
+          for name in ML_GCP_REGION ML_WIF_PROVIDER ML_CI_SA ML_PIPELINE_SA ML_PIPELINE_ROOT ML_IMAGE_REPO; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Set these repository variables:$missing"
+            exit 1
+          fi
+          case "$MIN_F1" in
+            0.[0-9]*|1|1.0) ;;
+            *) echo "::error::min_f1 must be a number between 0 and 1, got '$MIN_F1'"; exit 1 ;;
+          esac
+      - name: Build the training image (labelled lines included)
+        run: docker build -f cloud/line_classifier_train/Dockerfile -t "$IMAGE" .
+      - name: Log in to Google Cloud with GitHub OIDC
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.ML_GCP_PROJECT }}
+          workload_identity_provider: ${{ vars.ML_WIF_PROVIDER }}
+          service_account: ${{ vars.ML_CI_SA }}
+          token_format: access_token
+      - name: Push the training image
+        env:
+          GCP_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          printf '%s' "$GCP_ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://${IMAGE%%/*}"
+          docker push "$IMAGE"
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.7"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Compile the pipeline for this image
+        env:
+          LINE_CLASSIFIER_IMAGE: ${{ env.IMAGE }}
+        run: |
+          uv sync --locked --project src/job-pipeline --extra compile
+          uv run --no-sync --project src/job-pipeline python cloud/line_classifier_pipeline.py --output /tmp/line_classifier_pipeline.yaml
+      - name: Run prepare -> train -> evaluate on Vertex AI and wait for the gate
+        env:
+          ML_GCP_PROJECT: ${{ vars.ML_GCP_PROJECT }}
+          ML_GCP_REGION: ${{ vars.ML_GCP_REGION }}
+          ML_PIPELINE_ROOT: ${{ vars.ML_PIPELINE_ROOT }}
+          ML_PIPELINE_SA: ${{ vars.ML_PIPELINE_SA }}
+        run: >-
+          uv run --no-sync --project src/job-pipeline python cloud/submit_line_classifier.py
+          --template /tmp/line_classifier_pipeline.yaml
+          --project "$ML_GCP_PROJECT" --region "$ML_GCP_REGION"
+          --pipeline-root "$ML_PIPELINE_ROOT" --service-account "$ML_PIPELINE_SA"
+          --min-f1 "$MIN_F1"

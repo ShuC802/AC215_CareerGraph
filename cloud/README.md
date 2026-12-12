@@ -171,8 +171,8 @@ It has no parser or embedding task.
 
 ## Automatic image and spec publishing from GitHub
 
-The dedicated `.github/workflows/preprocess.yml` workflow runs on pushes to
-`ms4-jasper`. It tests preprocessing and Workday source enrichment, compiles and inspects the six-task Vertex
+The dedicated `.github/workflows/preprocess.yml` workflow runs on merges to
+`main` (pull requests into `main` only validate). It ran on `ms4-jasper` during MS4. It tests preprocessing and Workday source enrichment, compiles and inspects the six-task Vertex
 graph, and builds the job-pipeline Docker image. The spec and image both refer
 to the full commit SHA. After these checks, GitHub Actions authenticates to
 GCP, pushes the image to Artifact Registry, and uploads both
@@ -190,7 +190,8 @@ as a manual fallback.
 Run the following **once** in this project's Cloud Shell. These are resource
 IDs, not secrets. The repo is `ShuC802/AC215_CareerGraph`, even though Jasper
 is a collaborator. The provider accepts tokens only from that repository's
-`ms4-jasper` branch. The publisher service account is separate from the
+`main` branch (`ms4-jasper` during MS4; `scripts/setup_ml_retraining_gcp.sh`
+moves the condition). The publisher service account is separate from the
 Tracker exporter, Vertex runtime, and Cloud Build's default compute account.
 
 ```bash
@@ -260,6 +261,33 @@ both spec objects under GCS → `ms3_data_ingestion` → `careergraph/specs`.
 Each SHA spec is an exact record of which image Vertex would run; the current
 spec points to the most recently successful publish. A code push does not
 automatically submit a Vertex run.
+
+## Automatic retraining of the line classifier (MS5)
+
+`.github/workflows/ml.yml` retrains the requirement-line classifier whenever a
+merge to `main` changes its training code or its labelled lines
+(`data/labels/lines/`, copied into the training image, so new data always
+arrives through Git), or when someone clicks **Run workflow**.
+
+1. **check** (always, free): unit tests for the training steps and the
+   submission script; `steps.py prepare` checks the labels (no posting in two
+   splits, every human test label stays in the test split); the pipeline compiles.
+2. **retrain** (once the `ML_*` repository variables exist): builds the
+   training image tagged with the commit SHA, pushes it, and runs the Vertex AI
+   pipeline **prepare → train → evaluate**, waiting for the result
+   (`cloud/submit_line_classifier.py`).
+3. **Validation gate**: `evaluate` scores the model on the 1,441 human-labelled
+   test lines and fails the run when F1 is below `min_f1` (0.88 by default,
+   adjustable for a manual run). A failed gate turns the workflow red, and the
+   job summary says the model was not accepted, with a link to the Vertex run.
+
+The pipeline trains model 1 (TF-IDF + logistic regression), which needs no
+GPU. Deploying an accepted model to the classifier service is the next step.
+
+One-time setup in the ML project (owner, Cloud Shell):
+`bash scripts/setup_ml_retraining_gcp.sh`. It moves the GitHub provider to
+`main`, creates `careergraph-ml-ci` with only the rights listed in the script,
+and prints the seven repository variables to add.
 
 ### First Vertex preprocessing run
 

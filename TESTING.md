@@ -192,12 +192,14 @@ screenshot to `e2e-artifacts/`.
 
 ## Continuous integration and deployment (CI/CD)
 
-Two workflows in `.github/workflows/`:
+Four workflows in `.github/workflows/`:
 
 | Workflow | When | What |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | every pull request, every push to a branch other than `main`, manually | checks only; no credentials, no model calls, nothing published |
 | [`cd.yml`](.github/workflows/cd.yml) | every push (merge) to `main`, manually | runs `ci.yml` on the merged code, then builds, pushes and deploys |
+| [`ml.yml`](.github/workflows/ml.yml) | merges to `main` that change the classifier's code or labelled lines, manually | checks the labels and code, then retrains on Vertex AI (prepare → train → evaluate) and fails if test F1 is below the gate (0.88). [Details](cloud/README.md#automatic-retraining-of-the-line-classifier-ms5) |
+| [`preprocess.yml`](.github/workflows/preprocess.yml) | pull requests into `main` (validate), merges to `main` (publish) | tests the daily job pipeline, then publishes its image and Vertex specs |
 
 **`ci.yml`** has three parallel jobs:
 
@@ -235,9 +237,11 @@ trust limited to `main` of this repository): `bash scripts/setup_cicd_gcp.sh
 <PROJECT_ID>`, then add the repository variables it prints. `main` is protected:
 changes arrive by pull request, and the `ci.yml` checks must pass before merging.
 
-The separate `.github/workflows/preprocess.yml` publishes preprocessing images
-and pipeline specs on `ms4-jasper`. Its tests retain the Workday and lifecycle
-coverage; the general CI above remains offline and does not publish resources.
+`preprocess.yml` publishes the daily pipeline's image and Vertex specs on merges
+to `main`, and `ml.yml` retrains the classifier (see the table above). Their
+cloud steps use a separate GitHub identity in the pipeline's Google Cloud
+project, set up by `scripts/setup_ml_retraining_gcp.sh`; `ci.yml` stays offline
+and publishes nothing.
 
 The lifecycle suite covers closure confirmation, failed-source text retention,
 old-run migration, complete queues for missing jobs, quality-gate pointer
