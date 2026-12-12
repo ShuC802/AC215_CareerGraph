@@ -17,10 +17,12 @@ from skill_factor.data import (  # noqa: E402
     OBSERVED_PRESENT,
     UNKNOWN_ENTRY,
     build_dataset,
+    make_masked_instances,
+    split_employers_three_way,
 )
 from skill_factor import __main__ as cli  # noqa: E402
-from skill_factor.evaluate import compare_models, tune_and_fit_all  # noqa: E402
-from skill_factor.gate import MIN_POSTINGS, decide  # noqa: E402
+from skill_factor.evaluate import candidate_grids, compare_models, tune_and_fit_all  # noqa: E402
+from skill_factor.gate import MIN_EMPLOYERS, MIN_POSTINGS, as_markdown, decide, gate  # noqa: E402
 from skill_factor.models import (  # noqa: E402
     CooccurrenceModel,
     FrequencyBaseline,
@@ -134,31 +136,47 @@ def test_tuning_and_comparison_run_on_the_small_dataset():
 
 # ---------------------------------------------------------------- validation gate
 
-def cross_validation(recall_ci, loss_ci, postings=232):
+def cross_validation(recall_ci, loss_ci, postings=232, employers=96):
     """A cross-validation result with the given paired intervals (co-occurrence minus frequency)."""
     scores = {"recall_at_3": 0.6, "masked_log_loss": 0.25}
     return {"summary": {"frequency": scores, "cooccurrence": scores},
             "cooccurrence_vs_frequency": {
-                "recall_at_3_cooc_minus_freq": {"delta_b_minus_a": sum(recall_ci) / 2, "ci95": list(recall_ci)},
+                "recall_at_3_cooc_minus_freq": {"delta_b_minus_a": sum(recall_ci) / 2, "ci95": list(recall_ci),
+                                                "n_employers": employers},
                 "masked_log_loss_cooc_minus_freq": {"delta_b_minus_a": sum(loss_ci) / 2, "ci95": list(loss_ci)}},
             "protocol": {"deduplicated_jobs": postings, "employers": 117, "total_outer_evaluations": 15,
                          "source_sha256": {}}}
 
 
-def test_gate_passes_only_a_model_that_beats_the_baseline_on_both_metrics():
-    def failed(report):
-        return [check["check"] for check in report["checks"] if not check["passed"]]
+def failed(report):
+    return [check["check"] for check in report["checks"] if not check["passed"]]
 
+
+def test_gate_passes_only_a_model_that_ranks_better_and_is_not_worse_on_log_loss():
     better = decide(cross_validation(recall_ci=(0.04, 0.08), loss_ci=(-0.04, -0.02)))
     assert better["passed"] and failed(better) == []
-    # An interval that contains zero is not "better with 95% confidence".
+    # Ranking: an interval that contains zero is not "better with 95% confidence".
     same_recall = decide(cross_validation(recall_ci=(-0.01, 0.08), loss_ci=(-0.04, -0.02)))
     assert not same_recall["passed"] and failed(same_recall) == ["recall_at_3_gain"]
-    worse_loss = decide(cross_validation(recall_ci=(0.04, 0.08), loss_ci=(-0.01, 0.02)))
+    # Probabilities: no clear difference passes; clearly worse than the baseline fails.
+    assert decide(cross_validation(recall_ci=(0.04, 0.08), loss_ci=(-0.01, 0.02)))["passed"]
+    worse_loss = decide(cross_validation(recall_ci=(0.04, 0.08), loss_ci=(0.001, 0.02)))
     assert not worse_loss["passed"] and failed(worse_loss) == ["masked_log_loss_change"]
-    too_few = decide(cross_validation(recall_ci=(0.04, 0.08), loss_ci=(-0.04, -0.02), postings=MIN_POSTINGS - 1))
-    assert not too_few["passed"] and failed(too_few) == ["postings"]
-    assert decide(cross_validation((0.04, 0.08), (-0.04, -0.02), postings=MIN_POSTINGS))["passed"]
+
+
+def test_gate_fails_on_too_little_data_or_numbers_that_could_not_be_computed():
+    good = {"recall_ci": (0.04, 0.08), "loss_ci": (-0.04, -0.02)}
+    assert failed(decide(cross_validation(**good, postings=MIN_POSTINGS - 1))) == ["postings"]
+    assert decide(cross_validation(**good, postings=MIN_POSTINGS, employers=MIN_EMPLOYERS))["passed"]
+    # One employer gives an interval of width zero: the employer floor stops it from passing.
+    assert failed(decide(cross_validation((0.05, 0.05), (-0.03, -0.03), employers=1))) == ["employers"]
+    unknown = decide(cross_validation((float("nan"), float("nan")), (-0.04, -0.02)))
+    assert failed(unknown) == ["recall_at_3_gain"] and unknown["checks"][2]["value"] is None
+    json.dumps(unknown, allow_nan=False)                      # the API can return the report as JSON
+    # Postings that cannot be evaluated give a failed report with the reason, not an exception.
+    broken = gate(REPO / "no-such-folder")
+    assert broken["passed"] is False and broken["error"].startswith("FileNotFoundError")
+    assert "could not run" in as_markdown(broken)
 
 
 def test_gate_passes_on_the_repository_postings_and_the_command_reports_it(tmp_path, monkeypatch, capsys):
@@ -178,3 +196,38 @@ def test_gate_command_exits_with_1_when_the_model_fails(monkeypatch, capsys):
     monkeypatch.setattr(cli, "gate", lambda repo: decide(cross_validation((-0.01, 0.08), (-0.04, -0.02))))
     assert cli.main(["gate"]) == 1
     assert "Skill model gate: FAIL" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- the case the app serves
+
+def test_served_case_gives_the_model_only_the_listed_skills():
+    matrix = np.array([[1, 1, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1]], dtype=np.int8)
+    told = make_masked_instances(matrix, ["a", "b"], ["x", "y"], n_masks_per_job=4, seed=1)
+    served = make_masked_instances(matrix, ["a", "b"], ["x", "y"], n_masks_per_job=4, seed=1, absent_known=False)
+    assert any(np.any(case.observed == OBSERVED_ABSENT) for case in told)        # the older evaluation
+    for case in served:
+        assert not np.any(case.observed == OBSERVED_ABSENT)                      # never told "absent"
+        assert np.any(case.observed == OBSERVED_PRESENT)                         # a case with nothing listed is dropped
+        assert np.array_equal(case.ground_truth, matrix[["a", "b"].index(case.job_id)])
+    assert 0 < len(served) < len(told)
+
+
+def test_pos_weight_shrinks_predictions_toward_the_overall_rate():
+    X = _synthetic_correlated_matrix()
+    observed = np.full(X.shape[1], UNKNOWN_ENTRY, dtype=np.int8)
+    observed[0] = OBSERVED_PRESENT
+    full = CooccurrenceModel(pos_weight=1.0).fit(X)
+    none = CooccurrenceModel(pos_weight=0.0).fit(X)
+    half = CooccurrenceModel(pos_weight=0.5).fit(X)
+    assert np.allclose(none.predict_proba(observed), none.prevalence_)           # weight 0: the overall rate
+    lift = full.predict_proba(observed)[1] - full.prevalence_[1]                 # s1 appears with s0
+    assert lift > 0 and 0 < half.predict_proba(observed)[1] - half.prevalence_[1] < lift
+    assert model_from_dict(half.to_dict()).pos_weight == 0.5
+    served_grid = candidate_grids(absent_known=False)["cooccurrence"]
+    assert {hp["neg_weight"] for hp in served_grid} == {0.0} and len({hp["pos_weight"] for hp in served_grid}) > 1
+
+
+def test_a_part_with_fraction_zero_stays_empty():
+    records = [{"job_id": f"j{i}", "company": f"c{i % 7}"} for i in range(40)]
+    train, val, unused = split_employers_three_way(records, seed=3, fractions=(0.8, 0.2, 0.0))
+    assert unused == [] and len(train) + len(val) == 40 and train and val

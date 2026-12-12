@@ -261,10 +261,11 @@ def action_if(match: dict, jd: dict, closed: frozenset[str] = frozenset()) -> st
 
 
 def mark_if_closed(items: list[dict], pairs: list[tuple[dict, dict]], whole: set[tuple[str, str]]) -> None:
-    """Add "if_closed" to a gap's job entries: the job's action if the resume showed this gap, when that
-    differs from the action now. Only where the gap is the whole requirement (`whole`: a skill
-    requirement, or a capability line). A skill read from the text of a longer line is left out:
-    showing that skill may not satisfy the line."""
+    """Add "if_closed" to a gap's job entries: the job's action if the resume fully showed this gap,
+    when that differs from the action now. Only for capability lines (`whole`), where the gap is the
+    requirement sentence itself. Named skills get none: a skill read from the text of a longer line may
+    not satisfy the line, and a skill requirement that asks for depth or years ("proficiency in SQL")
+    stays partly shown after one bullet that uses the skill (rules.match_skill)."""
     by_job = {match["job_id"]: (match, jd) for match, jd in pairs}
     for item in items:
         per_job: dict[str, list[dict]] = {}
@@ -295,7 +296,7 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
     supported, the skills are read from its text, so "Proficiency in SQL" counts as SQL in every job."""
     idx = SkillIndex(resume, normalizer)
     fixes, skills, caps, shared = {}, {}, {}, {}
-    whole = set()       # (job_id, requirement_id) where the listed gap is the whole requirement
+    whole = set()       # (job_id, requirement_id) of the capability lines: the gap is the whole requirement
     # Names are shown as the resume spells them, else as the first posting does ("SQL", not the table's "sql").
     spelling = {normalizer.canonical(s["raw"]): s["raw"] for s in resume["skills_listed"]}
     for match, jd in pairs:
@@ -308,7 +309,6 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
             q = req[r["requirement_id"]]
             where = {"job_id": match["job_id"], "requirement_id": r["requirement_id"], "priority": r["priority"]}
             if r["method"] == "alias":
-                whole.add((match["job_id"], r["requirement_id"]))
                 name = " or ".join(dict.fromkeys(normalizer.canonical(x["raw"]) for x in q["skills_any_of"]))
                 for x in q["skills_any_of"]:
                     spelling.setdefault(normalizer.canonical(x["raw"]), x["raw"])

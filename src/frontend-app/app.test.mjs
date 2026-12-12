@@ -86,7 +86,7 @@ test('job card labels notes by type and shows warnings and related skills only w
   assert.doesNotMatch(full, /Model check/);   // no scores in the result: older API, or no model served
   const checked = text(JobCard({ model: { postings: 349, recall_at_3: 0.676, baseline_recall_at_3: 0.617 },
     job: { ...job, related_skills: { listed: ['sql'], often_also: [{ skill: 'spark', probability: 0.4 }] } } }));
-  assert.match(checked, /Model check on the current 349 unique postings: its top 3 guesses find 68% .* finds 62%\./);
+  assert.match(checked, /Model check on the 349 unique postings of this job set: on average, its top 3 guesses find 68% .* finds 62%\./);
   for (const absent of [/Why this recommendation/, /Related skills/, /Experience level not confirmed/]) {
     assert.doesNotMatch(text(JobCard({ job })), absent);
   }
@@ -120,11 +120,11 @@ test('plan panel says which jobs would change action, only where the API says so
     jobs: [moved('Acme', 'build', 'apply'), moved('Beta', 'build', 'reframe'), moved('Delta', 'build', 'apply'),
       where('Gamma')] }, plan.to_build[1]] };
   const panel = text(PlanPanel({ plan: changing, offline: false }));
-  assert.match(panel, /If your resume showed this: 2 jobs would move to Apply, 1 job to Reframe\./);
+  assert.match(panel, /If your resume fully showed this: 2 jobs would move to Apply, 1 job to Reframe\./);
   assert.match(panel, /Acme – Data Scientist · Build → Apply/);
   assert.match(panel, /Beta – Data Scientist · Build → Reframe/);
   assert.match(panel, /Gamma – Data Scientist(?! ·)/);   // no change known: nothing is claimed
-  assert.equal(panel.match(/If your resume showed this/g).length, 1);   // the dbt item has no such line
+  assert.equal(panel.match(/If your resume fully showed this/g).length, 1);   // the dbt item has no such line
   assert.match(panel, /How is “would move” worked out\?.*not a prediction of a hiring decision/);
   assert.doesNotMatch(text(PlanPanel({ plan, offline: false })), /would move/);
 });

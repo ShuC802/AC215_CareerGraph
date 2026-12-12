@@ -241,8 +241,8 @@ class GapJob(Strict):
     requirement_id: str
     priority: Literal["required", "preferred"]
     if_closed: Literal["apply", "reframe", "build", "needs_review"] | None = Field(
-        default=None, description="The job's action if the resume showed this gap, by the matcher's rule; "
-                                  "only present when it differs from the action now and the gap is the whole requirement")
+        default=None, description="The job's action if the resume fully showed this gap, by the matcher's rule; "
+                                  "only present for a capability line, when it differs from the action now")
 
 
 class ResumeFix(Strict):

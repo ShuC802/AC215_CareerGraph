@@ -53,10 +53,10 @@ Stop with `docker compose down`.
 2. Click **Continue**, then select at least one role and one level.
 3. Click **View matches**. The page shows the current stage, then early cards,
    then up to eight checked job cards on the **Jobs** tab. When matching is
-   complete, the **Plan** tab opens: skills to show on your resume and gaps to
-   close, across the jobs within reach. Where a plan item is a whole requirement
-   of a posting, the plan also says which job's action would change if your
-   resume showed it (for example Build → Apply).
+   complete, the **Plan** tab can be opened: skills to show on your resume and
+   gaps to close, across the jobs within reach. Where a plan item is a whole
+   requirement sentence of a posting, the plan also says which job's action
+   would change if your resume fully showed it (for example Build → Apply).
 4. Long parts start closed; click to open them: the notes on a card, its
    related skills, and the job names under each plan item.
 5. Read each card: its action, the notes that cite your resume lines, and
@@ -164,7 +164,7 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 | Every later change | Merge a pull request into `main`. `.github/workflows/cd.yml` runs all tests, builds and pushes the images (tagged with the commit SHA), rolls them out, and tests the public URL. A failed rollout is undone |
 | Pull requests | `.github/workflows/ci.yml`: lint, unit tests for every container with a coverage gate, HTTP integration tests against the running API, browser tests. Details: [TESTING.md](TESTING.md) |
 | Scale by hand | `kubectl -n careergraph scale deployment/api --replicas=3` ([demo steps](deploy/README.md#manual-scaling-the-ms5-demo)) |
-| ML workflow (skill model) | The model behind the "Related skills" line is retrained and checked automatically: in CI on every code or data change, and in the API on every new job release. It is served only when it beats a frequency baseline with 95% confidence on Recall@3 and log loss. Steps, thresholds and report: [skill model README](src/skill-factor/README.md#ml-workflow-retrain-evaluate-gate-deploy) |
+| ML workflow (skill model) | The model behind the "Related skills" line is retrained and checked automatically: in CI on every code or data change, and in the API on every new job release. It is scored the way the app uses it, and served only when it ranks better than a frequency baseline (Recall@3, 95% interval) and its probabilities are not worse (log loss). Steps, thresholds and report: [skill model README](src/skill-factor/README.md#ml-workflow-retrain-evaluate-gate-deploy) |
 | Remove everything | `pulumi destroy` in `deploy/` |
 
 ## Known issues

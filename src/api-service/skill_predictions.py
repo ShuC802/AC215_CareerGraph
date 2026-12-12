@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import json
 import sys
+import threading
 import traceback
 from pathlib import Path
 from typing import Annotated
@@ -29,6 +30,20 @@ class SkillRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=50)
 
 
+def one_at_a_time(cached):
+    """On Kubernetes a pod runs two requests at once. When both need a new catalog's model, the
+    second waits for the first result; without this, both would do the same work on one CPU."""
+    lock = threading.Lock()
+
+    @functools.wraps(cached)
+    def call(*args):
+        with lock:
+            return cached(*args)
+    call.cache_info, call.cache_clear = cached.cache_info, cached.cache_clear
+    return call
+
+
+@one_at_a_time
 @functools.lru_cache(maxsize=2)
 def validation(jobs_path: Path | None = None, jds_path: Path | None = None) -> dict:
     """The validation gate's report for one job catalog (skill_factor/gate.py): cross-validated on
@@ -41,6 +56,7 @@ def validation(jobs_path: Path | None = None, jds_path: Path | None = None) -> d
         return {"passed": False, "error": str(exc)[:200]}
 
 
+@one_at_a_time
 @functools.lru_cache(maxsize=2)
 def predictor(jobs_path: Path | None = None, jds_path: Path | None = None) -> tuple[SkillPredictorBundle, dict] | None:
     """Fit the co-occurrence model once per job catalog, at its first request, from that catalog's
@@ -55,7 +71,8 @@ def predictor(jobs_path: Path | None = None, jds_path: Path | None = None) -> tu
     if not check["passed"]:
         return None
     try:
-        dataset = build_dataset(REPO, jobs_path=jobs_path, jds_path=jds_path)
+        # absent_known=False: tuned for the case served below (only listed skills are given), as the gate scored it
+        dataset = build_dataset(REPO, jobs_path=jobs_path, jds_path=jds_path, absent_known=False)
         if dataset.source_sha256 != check["source_sha256"]:
             raise RuntimeError("the fitted files are not the files the gate checked")
         models, _ = tune_and_fit_all(dataset)

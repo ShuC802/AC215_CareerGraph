@@ -106,10 +106,10 @@ function JobCard({ job, model, levelNoteAbove }) {
         h('strong', null, job.related_skills.often_also.map(item =>
           `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · '))),
       // The API serves this model only while it passes its validation gate on the current postings.
-      model && h('p', { className:'note' }, `Model check on the current ${model.postings} unique postings: its top 3 ` +
-        `guesses find ${Math.round(model.recall_at_3 * 100)}% of a posting's hidden skills; guessing the most ` +
-        `common skills finds ${Math.round(model.baseline_recall_at_3 * 100)}%. This line is shown only while ` +
-        'the model beats that baseline.')
+      model && h('p', { className:'note' }, `Model check on the ${model.postings} unique postings of this job set: ` +
+        `on average, its top 3 guesses find ${Math.round(model.recall_at_3 * 100)}% of the skills hidden from a ` +
+        `posting; guessing the most common skills finds ${Math.round(model.baseline_recall_at_3 * 100)}%. ` +
+        'This line is shown only when the model beats that baseline.')
     ),
     h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗')
   );
@@ -135,7 +135,7 @@ function PlanList({ title, hint, items, more, reach }) {
         h('strong', null, item.label),
         item.required_in ? ` · required in ${item.required_in} of ${reach}` :
           ` · nice to have in ${item.jobs.length} of ${reach}`,
-        wouldMove(item.jobs) && h('div', { className:'then' }, `If your resume showed this: ${wouldMove(item.jobs)}.`),
+        wouldMove(item.jobs) && h('div', { className:'then' }, `If your resume fully showed this: ${wouldMove(item.jobs)}.`),
         h('details', null,
           h('summary', null, `Which job${item.jobs.length === 1 ? '' : 's'}`),
           h('ul', { className:'job-meta' }, item.jobs.map(job => h('li', { key:job.job_id },
@@ -158,8 +158,9 @@ function PlanPanel({ plan, offline }) {
         [...plan.show_on_resume, ...plan.to_build].some(item => wouldMove(item.jobs)) &&
           h('details', null, h('summary', null, 'How is “would move” worked out?'),
             h('p', { className:'note' }, 'The rules that set the action on each job card are applied again, with ' +
-              'this one requirement counted as shown on your resume. It is given only where the plan item is the ' +
-              'whole requirement in the posting. It is not a prediction of a hiring decision.')),
+              'this one requirement counted as fully met. A short mention on your resume may not be enough for ' +
+              'that. It is given only where the plan item is a whole requirement sentence of the posting, not a ' +
+              'single named skill. It is not a prediction of a hiring decision.')),
         h(PlanList, { title:'Show what you already have', reach, items:plan.show_on_resume,
           more:plan.more_show_on_resume,
           hint:'These skills are only in your skills section. Add one bullet that uses each one.' }),

@@ -224,7 +224,7 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
             "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id),
-            "skill_model": skill_model(catalog)}
+            "skill_model": skill_model(catalog) if cards else None}
 
 
 def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:

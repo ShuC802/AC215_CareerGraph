@@ -78,6 +78,7 @@ class CooccurrenceModel:
     tau: float = 5.0
     neg_weight: float = 0.25
     alpha: float = 1.0
+    pos_weight: float = 1.0   # below 1: trust the skills a posting lists less (shrinks toward the skill's overall rate)
     prevalence_: np.ndarray | None = None
     base_logit_: np.ndarray | None = None
     delta_pos_: np.ndarray | None = None  # shape (D, D): k -> j log-odds lift when x_k = 1
@@ -133,7 +134,7 @@ class CooccurrenceModel:
         # For each target j, denominator is count of OTHER observed positives/negatives.
         n_pos_total = np.sum(pos_ind, axis=1, keepdims=True)
         n_pos_other = np.sqrt(np.maximum(1.0, n_pos_total - pos_ind))
-        pos_shift = (pos_ind @ self.delta_pos_) / n_pos_other
+        pos_shift = self.pos_weight * ((pos_ind @ self.delta_pos_) / n_pos_other)
 
         if self.neg_weight > 0.0:
             n_neg_total = np.sum(neg_ind, axis=1, keepdims=True)
@@ -155,6 +156,7 @@ class CooccurrenceModel:
                 "tau": float(self.tau),
                 "neg_weight": float(self.neg_weight),
                 "alpha": float(self.alpha),
+                "pos_weight": float(self.pos_weight),
             },
             "parameters": {
                 "prevalence": self.prevalence_.tolist(),
@@ -172,6 +174,7 @@ class CooccurrenceModel:
             tau=float(hp["tau"]),
             neg_weight=float(hp["neg_weight"]),
             alpha=float(hp["alpha"]),
+            pos_weight=float(hp.get("pos_weight", 1.0)),
         )
         obj.prevalence_ = np.asarray(p["prevalence"], dtype=np.float64)
         obj.base_logit_ = np.asarray(p["base_logit"], dtype=np.float64)

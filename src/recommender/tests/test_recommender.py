@@ -225,14 +225,47 @@ def test_gap_entry_says_what_closing_it_would_change():
     assert marked(match("needs_review", "insufficient", "supported")) is None
 
 
-def test_marks_in_a_built_report_fit_its_jobs():
-    for name in ("10_senior_data_analyst", "13_cs_undergrad"):
-        report, problems = R.build_report(PROFILES[name], pairs_for(name, make_judge(["dashboards"])))
-        assert problems == []                                                  # the schema accepts the new field
-        action = {job["job_id"]: job["action"] for job in report["jobs"]}
-        for item in report["show_on_resume"] + report["to_build"]:
-            for entry in item["jobs"]:
-                assert entry.get("if_closed") != action[entry["job_id"]]
+def test_only_capability_lines_are_marked_in_a_report():
+    # A named skill gets no claim: one bullet may not satisfy a line that asks for depth or years,
+    # and a skill read from a longer line may not satisfy that line.
+    for name in PROFILES:
+        for judge in (make_judge(), make_judge(["experience"]), make_judge(["dashboards"])):
+            report, problems = R.build_report(PROFILES[name], pairs_for(name, judge))
+            assert problems == []                                              # the schema accepts the new field
+            action = {job["job_id"]: job["action"] for job in report["jobs"]}
+            assert not any("if_closed" in entry for item in report["show_on_resume"] for entry in item["jobs"])
+            for item in report["to_build"]:
+                for entry in item["jobs"]:
+                    if "if_closed" in entry:
+                        assert item["kind"] == "capability" and entry["if_closed"] != action[entry["job_id"]]
+
+
+def test_capability_gap_in_a_report_says_what_closing_it_would_change():
+    # Made from the fixtures without naming a requirement, so it does not depend on the alias table:
+    # take a required capability line the fake judge found supported, and call it "insufficient".
+    for name, profile in PROFILES.items():
+        idx = R.SkillIndex(profile, NORM)
+        for match, jd in pairs_for(name, make_judge()):
+            before = match["recommendation"]["action"]
+            quotes = {q["id"]: q for q in jd["requirements"]}
+            for result in match["results"]:
+                q = quotes[result["requirement_id"]]
+                if not (result["method"] == "llm" and result["priority"] == "required" and before != "build"
+                        and result["status"] == "supported" and q["kind"] == "capability"
+                        and not R.is_soft(q["source_quote"]) and not R.named_in(q["source_quote"], idx)):
+                    continue
+                changed = copy.deepcopy(match)
+                gap_result = next(r for r in changed["results"] if r["requirement_id"] == result["requirement_id"])
+                gap_result.update(status="insufficient", evidence_ids=[], evidence_type="none")
+                changed["recommendation"]["action"] = R.action_if(changed, jd)
+                if changed["recommendation"]["action"] != "build" or not R.within_reach(changed, jd):
+                    continue
+                _, build = R.cross_job_gaps([(changed, jd)], NORM, profile)
+                gap = next(g for g in build if any(j["requirement_id"] == result["requirement_id"] for j in g["jobs"]))
+                assert gap["kind"] == "capability"
+                assert {j["if_closed"] for j in gap["jobs"]} == {before}       # closing it gives the action back
+                return
+    raise AssertionError("no capability line in the fixtures to test with")
 
 
 def test_report_is_built_when_the_what_if_step_fails(monkeypatch):
