@@ -85,7 +85,7 @@ def download_dir(uri: str, dest: Path) -> list[Path]:
             if not rel or rel.endswith("/"):
                 continue
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-            blob.download_to_filename(dest / rel)
+            blob.download_to_filename(dest / rel, timeout=600)
             out.append(dest / rel)
         return out
     src = Path(urlparse(uri).path) if uri.startswith("file:") else Path(uri)
@@ -101,7 +101,7 @@ def download_file(uri: str, dest: Path) -> bool:
         blob = bucket.get_blob(name)
         if blob is None:
             return False
-        blob.download_to_filename(dest)
+        blob.download_to_filename(dest, timeout=600)
         return True
     if not Path(uri).is_file():
         return False
@@ -112,10 +112,29 @@ def download_file(uri: str, dest: Path) -> bool:
 def upload_file(path: Path, uri: str) -> None:
     if uri.startswith("gs://"):
         bucket, name = _gcs(uri)
-        bucket.blob(name).upload_from_filename(path)
+        blob = bucket.blob(name, chunk_size=16 * 1024 * 1024)    # resumable, 16 MB per request
+        blob.upload_from_filename(path, timeout=600)
         return
     Path(uri).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, uri)
+
+
+def copy_uri(src: str, dst: str) -> None:
+    """Copy one object. gs:// to gs:// is done inside GCS (rewrite), so nothing passes through this machine."""
+    if src.startswith("gs://") and dst.startswith("gs://"):
+        src_bucket, src_name = _gcs(src)
+        dst_bucket, dst_name = _gcs(dst)
+        source, target = src_bucket.blob(src_name), dst_bucket.blob(dst_name)
+        token, _, _ = target.rewrite(source, timeout=600)
+        while token is not None:
+            token, _, _ = target.rewrite(source, token=token, timeout=600)
+        return
+    local = Path(urlparse(src).path) if src.startswith("file:") else Path(src)
+    if dst.startswith("gs://"):
+        upload_file(local, dst)
+        return
+    Path(dst).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(local, dst)
 
 
 def _artifact_root(store: str) -> str:

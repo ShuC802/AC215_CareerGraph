@@ -160,15 +160,18 @@ def verify(url: str, expected: str, metadata=served_model, attempts: int = 5, sl
 
 # ------------------------------------------------------------------ all steps
 def deploy(model_dir: Path, serving_uri: str, label: str, project: str, region: str, service: str,
-           upload, http=None, metadata=served_model, sleep=time.sleep, log=print, wait_minutes: float = 180) -> dict:
-    """model_dir holds the 3 checkpoints. upload(local_path, uri) copies one file. Returns deployment facts."""
+           publish, http=None, metadata=served_model, sleep=time.sleep, log=print, wait_minutes: float = 180) -> dict:
+    """model_dir holds a local copy of the 3 checkpoints (to compute the fingerprint).
+    publish(name, uri) puts checkpoint `name` at uri (a server-side copy in GCS). Returns deployment facts."""
     from server import CHECKPOINTS
 
     http = http or session()
     expected = fingerprint(model_dir)
+    log(f"{label}: checkpoint fingerprint {expected}")
     wait_for_daily_run(http, project, region, max_minutes=wait_minutes, sleep=sleep, log=log)
+    log(f"copying the checkpoints to {serving_uri}")
     for name in CHECKPOINTS:
-        upload(model_dir / name, f"{serving_uri.rstrip('/')}/{name}")
+        publish(name, f"{serving_uri.rstrip('/')}/{name}")
     before = get_service(http, project, region, service)
     previous = before.get("latestReadyRevision", "")
     log(f"deploying {label}: MODEL_URI={serving_uri} (previous revision {previous.split('/')[-1]})")

@@ -304,8 +304,11 @@ github_trigger() {
   number="$(gcloud projects describe "$PROJECT_ID" --format 'value(projectNumber)')"
   step "Retrain trigger for GitHub repo $repo (main branch)"
   gcloud services enable iamcredentials.googleapis.com sts.googleapis.com "${G[@]}"
-  gcloud iam service-accounts describe "$who" "${G[@]}" >/dev/null 2>&1 ||
+  if ! gcloud iam service-accounts describe "$who" "${G[@]}" >/dev/null 2>&1; then
     gcloud iam service-accounts create "$name" --display-name "CareerGraph classifier retraining (GitHub)" "${G[@]}"
+    echo "Waiting 30s for the new service account to become usable in IAM..."
+    sleep 30
+  fi
   gcloud artifacts repositories add-iam-policy-binding "$AR_REPO" --location "$REGION" \
     --member "serviceAccount:$who" --role roles/artifactregistry.writer "${G[@]}" >/dev/null
   gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAccount:$who" \

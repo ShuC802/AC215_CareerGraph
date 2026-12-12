@@ -286,8 +286,9 @@ def test_deploy_waits_for_the_daily_run_then_serves_and_verifies(tmp_path):
     import deploy
 
     fake, waits = FakeCloud(busy_polls=2), []
-    facts = deploy.deploy(_ckpts(tmp_path / "m", b"new-"), str(tmp_path / "serving" / "mlflow-v3"), "mlflow-v3",
-                          "p", "us-central1", "svc", upload=tracking.upload_file, sleep=waits.append, **fake.kwargs())
+    m = _ckpts(tmp_path / "m", b"new-")
+    facts = deploy.deploy(m, str(tmp_path / "serving" / "mlflow-v3"), "mlflow-v3", "p", "us-central1", "svc",
+                          publish=lambda n, dst: tracking.copy_uri(str(m / n), dst), sleep=waits.append, **fake.kwargs())
     assert waits[:2] == [120, 120]                                # two polls while the daily run was busy
     assert facts["fingerprint"] == deploy.fingerprint(tmp_path / "m") and facts["revision"] == "svc-00002"
     assert fake.patches[0]["template"]["labels"]["model"] == "mlflow-v3"
@@ -299,8 +300,9 @@ def test_failed_verification_routes_traffic_back(tmp_path):
 
     fake = FakeCloud(serve_wrong=True)
     with pytest.raises(deploy.DeployError, match="expected"):
-        deploy.deploy(_ckpts(tmp_path / "m", b"new-"), str(tmp_path / "serving" / "x"), "x", "p", "us-central1", "svc",
-                      upload=tracking.upload_file, sleep=lambda s: None, **fake.kwargs())
+        m = _ckpts(tmp_path / "m", b"new-")
+        deploy.deploy(m, str(tmp_path / "serving" / "x"), "x", "p", "us-central1", "svc",
+                      publish=lambda n, dst: tracking.copy_uri(str(m / n), dst), sleep=lambda s: None, **fake.kwargs())
     assert fake.svc["routed_to"] == "svc-00001"                   # previous revision gets 100% again
 
 

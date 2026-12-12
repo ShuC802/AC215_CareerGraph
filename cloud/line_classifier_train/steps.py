@@ -234,15 +234,17 @@ def deploy_version(store: str, version: str, models_uri: str, project: str, regi
 
     with tracking.session(store):
         v = tracking.get_version(version)
-        local = Path(tempfile.mkdtemp(prefix="deploy-"))
-        files = {p.name: p for p in tracking.download_dir(v.source, local)}
+    print(f"version {version}: downloading its checkpoints from {v.source} to compute the fingerprint", flush=True)
+    local = Path(tempfile.mkdtemp(prefix="deploy-"))
+    files = {p.name: p for p in tracking.download_dir(v.source, local)}
     missing = [n for n in CHECKPOINTS if n not in files]
     if missing:
         raise SystemExit(f"version {version} has no {missing} under {v.source}")
     model_dir = files[CHECKPOINTS[0]].parent
     serving_uri = f"{models_uri.rstrip('/')}/serving/mlflow-v{version}"
+    source = v.source.rstrip("/")
     facts = cloud_deploy.deploy(model_dir, serving_uri, f"mlflow-v{version}", project, region, service,
-                                upload=tracking.upload_file, http=http,
+                                publish=lambda name, dst: tracking.copy_uri(f"{source}/{name}", dst), http=http,
                                 **({"metadata": metadata} if metadata else {}))
     with tracking.session(store):
         tracking.set_alias(tracking.PRODUCTION, version)
