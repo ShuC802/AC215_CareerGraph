@@ -14,6 +14,7 @@ Parsing: [src/job-pipeline/PARSING.md](../src/job-pipeline/PARSING.md), [src/jd-
 | `job_pipeline.py` | The Vertex pipeline (4 container steps of the job-pipeline image) |
 | `cloudbuild.job_pipeline.yaml` | Build the job-pipeline image, compile the pipeline, upload the spec |
 | `line_classifier_serve/` | The v5 classifier service (server, Dockerfile, Cloud Build) |
+| `line_classifier_pipeline.py`, `line_classifier_train/` | ML workflow: train the classifier on a T4, MLflow tracking, gate, registry ([README](line_classifier_train/README.md)) |
 | `../scripts/setup.sh` | Creates everything in one project from `.env` |
 
 ## Deploy into a project
@@ -50,6 +51,17 @@ so moving to another project is a new `.env` plus `setup.sh`.
    ```bash
    gcloud storage cat gs://$BUCKET/careergraph-v6/runs/run_$(date -u +%F)/report.json
    ```
+
+## Retrain the classifier (ML workflow)
+
+```bash
+bash scripts/setup.sh train-image      # ~10 min, after training-code changes
+bash scripts/setup.sh train            # ~50 min (one T4): prepare -> baseline -> train -> evaluate -> register
+bash scripts/setup.sh mlflow-ui        # Web Preview, port 8080
+bash scripts/setup.sh promote 2        # only if you want to serve version 2
+```
+
+Details: [line_classifier_train/README.md](line_classifier_train/README.md).
 
 ## Accounts (least privilege)
 

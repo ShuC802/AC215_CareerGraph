@@ -8,6 +8,14 @@
 #   bash scripts/setup.sh run       start one run now and wait for the launcher (the pipeline keeps running in Vertex)
 #   bash scripts/setup.sh accept run_YYYY-MM-DD [attempt]   accept a reviewed red run (default attempt 2)
 #
+# ML workflow (v5 line classifier; MLflow tracking, see cloud/line_classifier_train/README.md):
+#   bash scripts/setup.sh train-image     build the GPU training image (once per code change)
+#   bash scripts/setup.sh train [smoke]   upload the training data, submit the Vertex pipeline
+#                                         prepare -> baseline -> train (T4) -> evaluate (gate) -> register
+#   bash scripts/setup.sh mlflow-ui       browse runs and model versions (Cloud Shell Web Preview, port 8080)
+#   bash scripts/setup.sh promote VERSION serve an MLflow model version: copy its checkpoints to MODELS_URI,
+#                                         alias it "production", redeploy the classifier service
+#
 # Creates (names come from .env):
 #   APIs; bucket gs://$BUCKET; Artifact Registry repo $AR_REPO;
 #   service accounts: $RUNTIME_SA (pipeline steps), $LAUNCHER_SA (submits the Vertex run),
@@ -36,6 +44,12 @@ RUNTIME="$(sa "$RUNTIME_SA")" LAUNCHER="$(sa "$LAUNCHER_SA")"
 SCHEDULER="$(sa "$SCHEDULER_SA")" CLASSIFIER="$(sa "$CLASSIFIER_SA")"
 G=(--project "$PROJECT_ID" --quiet)
 step() { printf '\n== %s\n' "$*"; }
+
+# ML workflow settings. Defaults keep an older .env working.
+MLFLOW_STORE="${MLFLOW_STORE:-$STORE/mlflow}"
+TRAIN_DATA_URI="${TRAIN_DATA_URI:-$STORE/ml/line-classifier/data/v5}"
+TRAIN_ROOT="$STORE/ml/line-classifier/training"
+ML_VENV="${ML_VENV:-/tmp/careergraph-ml}"   # under /tmp: the Cloud Shell home disk has only 5 GB
 
 apis() {
   step "Enable APIs"
@@ -177,6 +191,69 @@ accept() {
     --args "$(launcher_args "$(classifier_url)");--run-id;$run_id;--attempt;$attempt;--accept-degraded"
 }
 
+# ------------------------------------------------------------------ ML workflow
+ml_env() {
+  if [[ -x "$ML_VENV/bin/python" ]] && "$ML_VENV/bin/python" -c "import mlflow, kfp, google.cloud.aiplatform" 2>/dev/null; then
+    return
+  fi
+  step "Python tools for the ML workflow in $ML_VENV (MLflow, KFP, Vertex SDK; a few minutes, once per Cloud Shell session)"
+  python3 -m venv "$ML_VENV"
+  PIP_CACHE_DIR=/tmp/careergraph-pip-cache "$ML_VENV/bin/pip" install -q "mlflow==3.18.1" "kfp==2.16.1" \
+    "google-cloud-aiplatform>=1.70,<2" "google-cloud-storage>=2.18,<4"
+}
+
+train_image() {
+  local image="$AR/line-classifier-train:$TAG" commit
+  commit="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  step "Training image: build $image (PyTorch + CUDA, about 10 minutes)"
+  gcloud builds submit --config cloud/line_classifier_train/cloudbuild.yaml \
+    --substitutions "_IMAGE=$image,_COMMIT=$commit" "${G[@]}" .
+  printf '%s\n' "$image" > /tmp/careergraph_train_image.txt
+  gcloud storage cp /tmp/careergraph_train_image.txt "$TRAIN_ROOT/image.txt" "${G[@]}"
+  echo "Training image recorded in $TRAIN_ROOT/image.txt"
+}
+
+train() {
+  local smoke="${1:-}" image
+  [[ -z "$smoke" || "$smoke" == smoke ]] || { echo "usage: bash scripts/setup.sh train [smoke]" >&2; exit 2; }
+  image="$(gcloud storage cat "$TRAIN_ROOT/image.txt" "${G[@]}" 2>/dev/null || true)"
+  [[ "$image" ]] || { echo "No training image yet: run bash scripts/setup.sh train-image" >&2; exit 1; }
+  ml_env
+  step "Training data: data/line-classifier/v5 -> $TRAIN_DATA_URI"
+  gcloud storage rsync data/line-classifier/v5 "$TRAIN_DATA_URI" "${G[@]}"
+  step "Submit the training pipeline${smoke:+ (smoke: 12 JDs, 1 epoch, never registered)}"
+  LINE_CLASSIFIER_TRAIN_IMAGE="$image" "$ML_VENV/bin/python" cloud/line_classifier_pipeline.py \
+    --output /tmp/careergraph_line_classifier_pipeline.yaml --submit --project "$PROJECT_ID" --region "$REGION" \
+    --service-account "$RUNTIME" --pipeline-root "$TRAIN_ROOT/vertex-pipelines" --store "$MLFLOW_STORE" \
+    --data "$TRAIN_DATA_URI" --models-uri "$MODELS_URI" ${smoke:+--smoke}
+  echo "When it finishes (about 50 minutes; smoke about 15): bash scripts/setup.sh mlflow-ui"
+}
+
+mlflow_ui() {
+  ml_env
+  local dir=/tmp/careergraph-mlflow-ui
+  mkdir -p "$dir"
+  gcloud storage cp "$MLFLOW_STORE/mlflow.db" "$dir/mlflow.db" "${G[@]}" ||
+    { echo "No $MLFLOW_STORE/mlflow.db yet: run bash scripts/setup.sh train first" >&2; exit 1; }
+  step "MLflow UI on a copy of $MLFLOW_STORE/mlflow.db"
+  echo "Cloud Shell: Web Preview (top right) > Preview on port 8080. Ctrl+C to stop."
+  echo "This is a read-only snapshot; changes made in the UI are not saved back."
+  MLFLOW_DISABLE_TELEMETRY=true DO_NOT_TRACK=true "$ML_VENV/bin/mlflow" ui \
+    --backend-store-uri "sqlite:///$dir/mlflow.db" --host 127.0.0.1 --port 8080 --workers 1 \
+    --allowed-hosts "localhost*,127.0.0.1*,*.cloudshell.dev" --cors-allowed-origins "https://*.cloudshell.dev"
+}
+
+promote() {
+  local version="${1:?usage: bash scripts/setup.sh promote VERSION   (MLflow version of line-classifier-v5)}"
+  ml_env
+  step "Promote MLflow version $version to production (old checkpoints kept in $MODELS_URI/archive/)"
+  echo "Do not run this while the daily pipeline is parsing: its parse step checks the model does not change mid-run."
+  "$ML_VENV/bin/python" cloud/line_classifier_train/steps.py promote --store "$MLFLOW_STORE" \
+    --version "$version" --models-uri "$MODELS_URI"
+  rm -f cloud/line_classifier_serve/model/model3label_v5_s*.pt   # classifier() stages the promoted ones
+  classifier
+}
+
 summary() {
   cat <<EOF
 
@@ -198,5 +275,9 @@ case "${1:-all}" in
   schedule) schedule ;;
   run) run_now ;;
   accept) shift; accept "$@" ;;
-  *) echo "usage: bash scripts/setup.sh [all|classifier|pipeline|schedule|run|accept RUN_ID]" >&2; exit 2 ;;
+  train-image) train_image ;;
+  train) shift; train "$@" ;;
+  mlflow-ui) mlflow_ui ;;
+  promote) shift; promote "$@" ;;
+  *) echo "usage: bash scripts/setup.sh [all|classifier|pipeline|schedule|run|accept RUN_ID|train-image|train [smoke]|mlflow-ui|promote VERSION]" >&2; exit 2 ;;
 esac
