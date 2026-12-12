@@ -39,7 +39,7 @@ jobs:
           npm run lint
 
   tests:
-    name: Unit tests per container (coverage gate 70%)
+    name: Unit tests per container (coverage gate 75%)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -116,15 +116,20 @@ jobs:
       - name: "Skill-factor model (runs inside the job pipeline)"
         if: always()
         run: uv run --no-sync --project src/skill-factor python -m pytest -q src/skill-factor/tests
+      - name: "Kubernetes deployment program (Pulumi, mocked Google Cloud)"
+        if: always()
+        run: >-
+          uv run --no-project --python 3.12 --with-requirements deploy/requirements.txt --with "pytest>=8,<9"
+          python -m pytest -q deploy/test_program.py
 
-      - name: Coverage report (fails below 70%)
+      - name: Coverage report (fails below 75%)
         if: always()
         shell: bash
         run: |
           uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --format=markdown >> "$GITHUB_STEP_SUMMARY"
           uv run --no-sync --project src/api-service coverage xml --rcfile=.coveragerc -o coverage.xml
           uv run --no-sync --project src/api-service coverage html --rcfile=.coveragerc -d htmlcov
-          uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=70
+          uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=75
 
       - name: Upload coverage report
         if: always()

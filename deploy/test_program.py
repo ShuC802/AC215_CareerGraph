@@ -57,7 +57,7 @@ def test_api_pods_share_the_run_store_and_use_the_commit_image():
         assert env["CAREERGRAPH_RUN_STORE"] == "gs://demo-project-careergraph-runs/runs"
         assert env["CAREERGRAPH_OFFLINE"] == "0"
         assert "/projects/demo-project/" in env["OPENAI_BASE_URL"]
-        assert spec["replicas"] == 2
+        assert spec["replicas"] == 1          # cheap default; scaled by hand for demos
         assert spec["template"]["spec"]["service_account_name"] == "careergraph-api"
         assert spec["strategy"]["rolling_update"]["max_unavailable"] == 0
     return program.api.spec.apply(check)
@@ -88,3 +88,14 @@ def test_pods_get_google_access_through_workload_identity_not_keys():
         assert bucket["publicAccessPrevention"] == "enforced"
         assert json.dumps(bucket["lifecycleRules"]).count('"age": 7') == 1
     return pulumi.Output.all(program.ksa.id, program.runs_bucket.id, program.api.id).apply(check)
+
+
+@pulumi.runtime.test
+def test_apis_needed_for_permissions_are_enabled_first():
+    """The first real deployment failed because Cloud Resource Manager was off in a new project."""
+    def check(_):
+        enabled = {outputs["service"] for name, outputs in created.items()
+                   if name.startswith("gcp:projects/service:Service::")}
+        assert {"cloudresourcemanager.googleapis.com", "iam.googleapis.com", "container.googleapis.com",
+                "aiplatform.googleapis.com"} <= enabled
+    return pulumi.Output.all(program.api.id, program.app_sa.email).apply(check)

@@ -22,14 +22,17 @@ image_tag = config.require("imageTag")                      # commit SHA of imag
 registry = config.get("registry") or f"{region}-docker.pkg.dev/{project}/careergraph"
 data_store = config.get("dataStore") or "gs://ms3_data_ingestion/careergraph"   # job releases (read only)
 llm_model = config.get("llmModel") or "openai/gpt-oss-120b-maas"
-api_replicas = config.get_int("apiReplicas") or 2
-frontend_replicas = config.get_int("frontendReplicas") or 2
+# One pod each keeps the cost near $2 a day; scale up for demos (see README.md).
+api_replicas = config.get_int("apiReplicas") or 1
+frontend_replicas = config.get_int("frontendReplicas") or 1
 namespace_name = "careergraph"
 ksa_name = "careergraph-api"
 
 # ---------------------------------------------------------------- Google Cloud
 services = [gcp.projects.Service(f"api-{name.split('.')[0]}", service=name, disable_on_destroy=False)
-            for name in ("container.googleapis.com", "compute.googleapis.com", "aiplatform.googleapis.com")]
+            for name in ("container.googleapis.com", "compute.googleapis.com", "aiplatform.googleapis.com",
+                         # needed to change project permissions (app-vertex below) and service accounts
+                         "cloudresourcemanager.googleapis.com", "iam.googleapis.com")]
 
 # Autopilot: Google manages the machines; we only say what each pod needs, and pay per pod.
 cluster = gcp.container.Cluster(
@@ -58,9 +61,11 @@ runs_bucket = gcp.storage.Bucket(
 )
 
 app_sa = gcp.serviceaccount.Account("careergraph-app", account_id="careergraph-app",
-                                    display_name="CareerGraph API pods")
+                                    display_name="CareerGraph API pods",
+                                    opts=pulumi.ResourceOptions(depends_on=services))
 app_member = app_sa.email.apply(lambda email: f"serviceAccount:{email}")
-gcp.projects.IAMMember("app-vertex", project=project, role="roles/aiplatform.user", member=app_member)
+gcp.projects.IAMMember("app-vertex", project=project, role="roles/aiplatform.user", member=app_member,
+                       opts=pulumi.ResourceOptions(depends_on=services))
 gcp.storage.BucketIAMMember("app-runs", bucket=runs_bucket.name, role="roles/storage.objectAdmin",
                             member=app_member)
 gcp.storage.BucketIAMMember("app-data", bucket=data_store.removeprefix("gs://").split("/")[0],
