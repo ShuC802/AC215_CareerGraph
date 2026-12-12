@@ -233,6 +233,41 @@ def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
                                      "more_show_on_resume": 0, "more_to_build": 0}
 
 
+def test_resume_part_covers_every_checked_job_in_card_order(monkeypatch):
+    ids = [f"j{n}" for n in range(1, 10)]                            # nine jobs: one more than the cards show
+    jobs = [{"job_id": job_id, "snapshot_id": "s1", "company": f"Co {job_id}", "title": "Data Scientist",
+             "location": None, "source": {"url": "https://example.com"}, "role_family": "DS", "level": "new_grad"}
+            for job_id in ids]
+    jds = {job_id: {"job_id": job_id, "requirements": [{"priority": "required"}]} for job_id in ids}
+    jds["j1"]["requirements"] = [{"priority": "preferred"}]          # nothing required: this card goes last
+    monkeypatch.setattr(api, "catalog_rows", lambda catalog=None: (jobs, jds))
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: None)
+    lines = [{"id": "E1.1", "text": "Built dashboards in Tableau."}, {"id": "P1.1", "text": "Trained a model."}]
+
+    def cite(job_id, quote, ids, priority="required"):
+        return {"job_id": job_id, "requirement_id": "R1", "priority": priority, "quote": quote, "evidence_ids": ids}
+
+    report = {"resume_id": "r1", "jobs": [{"job_id": job_id, "rank": rank, "action": "apply", "eligibility": "met",
+                                           "required_coverage": 0.8, "notes": [], "more_notes": 0}
+                                          for rank, job_id in enumerate(ids, 1)],
+              "resume_lines": lines,
+              "citations": [cite("j1", "Tableau", ["E1.1"], "preferred"), cite("j9", "ML", ["P1.1"]),
+                            cite("j2", "Dashboards", ["E1.1", "P1.1"])]}
+    result = api.view(report)
+    assert result["showing"] == 8
+    resume = result["resume"]
+    assert resume["lines"] == lines
+    assert [job["job_id"] for job in resume["jobs"]] == ids[1:] + ["j1"]     # card order, not cut to eight
+    assert resume["jobs"][0] == {"job_id": "j2", "company": "Co j2", "title": "Data Scientist"}
+    assert resume["cites"] == [
+        {"job_id": "j2", "quote": "Dashboards", "priority": "required", "lines": ["E1.1", "P1.1"]},
+        {"job_id": "j9", "quote": "ML", "priority": "required", "lines": ["P1.1"]},
+        {"job_id": "j1", "quote": "Tableau", "priority": "preferred", "lines": ["E1.1"]}]
+    # A report saved before these lists existed gives no resume part, so the page shows no tab for it.
+    old = {key: value for key, value in report.items() if key not in {"resume_lines", "citations"}}
+    assert api.view(old)["resume"] is None
+
+
 def test_location_warning_flags_every_non_us_baseline_location():
     def warns(location):
         return any(text.startswith("Listed location") for text in api.posting_warnings({"location": location, "title": ""}))

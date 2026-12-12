@@ -20,7 +20,7 @@ vm.runInContext(read('vendor/react.production.min.js'), context);
 // only by the browser tests (tests/e2e); use a DOM test library if component state needs unit tests.
 context.React.useState = initial => [initial, value => state.push(value)];
 vm.runInContext(read('app.js'), context);
-const { JobCard, MatchesPage, PlanPanel, PreferencesStep, ResumeStep } = context;
+const { JobCard, MatchesPage, PlanPanel, PreferencesStep, ResumePanel, ResumeStep } = context;
 
 /** Every HTML element under a node, with function components called. */
 function elements(node, found = []) {
@@ -53,6 +53,14 @@ const where = (company, priority = 'required') => ({ job_id: company, company, t
 const plan = { within_reach: 3, show_on_resume: [], more_show_on_resume: 0, more_to_build: 4,
   to_build: [{ label: 'spark', kind: 'skill', required_in: 2, jobs: [where('Acme'), where('Beta')] },
     { label: 'dbt', kind: 'skill', required_in: 0, jobs: [where('Acme', 'preferred'), where('Gamma', 'preferred')] }] };
+const resume = {
+  lines: [{ id: 'E1.1', text: 'Built dashboards in Tableau.' }, { id: 'E1.2', text: 'Wrote Spark pipelines.' },
+    { id: 'P1.1', text: 'Co-authored a poster.' }],
+  jobs: [{ job_id: 'j1', company: 'Acme', title: 'Data Scientist' }, { job_id: 'j2', company: 'Beta', title: 'Analyst' },
+    { job_id: 'j3', company: 'Gamma', title: 'Engineer' }],
+  cites: [{ job_id: 'j1', quote: 'Experience with Spark', priority: 'required', lines: ['E1.2'] },
+    { job_id: 'j2', quote: 'Build data pipelines', priority: 'preferred', lines: ['E1.1', 'E1.2'] },
+    { job_id: 'j2', quote: 'Big data tools', priority: 'required', lines: ['E1.2'] }] };
 const matches = props => MatchesPage({ onBack() {}, onFresh() {}, reused: false, run: null, result: null,
   error: '', offline: false, ...props });
 const resumeStep = props => ResumeStep({ resume: null, onChange() {}, onNext() {}, offline: false, ...props });
@@ -182,6 +190,59 @@ test('jobs and plan are separate tabs, and the plan tab waits for a complete res
   // No tab bar when a plan can never come: no jobs, or an older saved result without a plan.
   assert.equal(tabs(matches({ result: { ...result, jobs: [], showing: 0 } })).length, 0);
   assert.equal(tabs(matches({ result: { ...result, plan: null } })).length, 0);
+});
+
+test('resume panel puts the most-cited line first, with one square per checked job', () => {
+  const panel = ResumePanel({ resume, offline: false });
+  const lines = find(panel, el => el.props.className === 'lines').props.children;
+  assert.deepEqual(lines.map(line => line.key), ['E1.2', 'E1.1', 'P1.1']);
+  assert.match(text(lines[0]), /Wrote Spark pipelines\.Cited in 2 of 3 jobs/);
+  assert.match(text(lines[1]), /Cited in 1 of 3 jobs/);
+  assert.match(text(lines[2]), /Co-authored a poster\.Not cited in these 3 jobs/);
+  const squares = line => find(line, el => el.props.className === 'strip').props.children;
+  assert.deepEqual(squares(lines[0]).map(el => el.props.className), ['cited', 'cited', null]);
+  assert.deepEqual(squares(lines[1]).map(el => el.props.className), [null, 'cited', null]);
+  assert.equal(squares(lines[0])[1].props.title, 'Beta – Analyst');
+  // The requirements stay closed; a requirement names the other lines the judge cited with this one.
+  const details = find(lines[1], el => el.type === 'details');
+  assert.equal(details.props.open, undefined);
+  assert.equal(text(find(details, el => el.type === 'summary')), 'Which requirement');
+  assert.match(text(details),
+    /Beta – Analyst: “Build data pipelines” \(nice to have\) · cited together with: “Wrote Spark pipelines\.”/);
+  const cited = find(find(lines[0], el => el.type === 'details'), el => el.type === 'ul').props.children.map(text);
+  assert.deepEqual(cited, ['Acme – Data Scientist: “Experience with Spark”',   // one line cited: nothing to add
+    'Beta – Analyst: “Build data pipelines” (nice to have) · cited together with: “Built dashboards in Tableau.”',
+    'Beta – Analyst: “Big data tools”']);
+  assert.equal(find(lines[2], el => el.type === 'details'), undefined);
+});
+
+test('resume panel explains an empty result, and why in offline mode', () => {
+  const none = { ...resume, cites: [] };
+  assert.match(text(ResumePanel({ resume: none, offline: false })), /cited none of your resume lines for these jobs\.$/);
+  assert.match(text(ResumePanel({ resume: none, offline: true })), /offline run: the AI judge was not called/);
+  assert.equal(find(ResumePanel({ resume: none, offline: true }), el => el.props.className === 'lines'), undefined);
+});
+
+test('a complete result with resume lines adds the resume tab and names the most-cited line', () => {
+  const result = { phase: 'complete', total_matched: 3, showing: 1, jobs: [job], plan, resume };
+  const tabs = page => elements(page).filter(el => el.props.role === 'tab');
+  const headline = page => find(page, el => el.props.className === 'headline');
+  const done = matches({ result });
+  assert.deepEqual(tabs(done).map(text), ['Jobs', 'Plan', 'Your resume']);
+  assert.match(text(headline(done)),
+    /^Your most-cited resume line: “Wrote Spark pipelines\.” The matcher cites it in 2 of 3 jobs checked\. See every line$/);
+  button(done, 'See every line').props.onClick();
+  assert.equal(state.at(-1), 'resume');
+  const panels = elements(done).filter(el => el.props.role === 'tabpanel');
+  assert.deepEqual(panels.map(el => el.props.hidden), [true, true, false]);     // plan, resume, jobs
+  // Nothing to name when no line is cited; no tab for a partial result or a result saved without resume lines.
+  const empty = matches({ result: { ...result, resume: { ...resume, cites: [] } } });
+  assert.equal(headline(empty), undefined);
+  assert.equal(tabs(empty).length, 3);
+  for (const other of [{ ...result, phase: 'partial', candidate_count: 9 }, { ...result, resume: null }]) {
+    assert.equal(headline(matches({ result: other })), undefined);
+    assert.equal(tabs(matches({ result: other })).length, 2);
+  }
 });
 
 test('a level note that applies to every card is shown once, above the cards', () => {

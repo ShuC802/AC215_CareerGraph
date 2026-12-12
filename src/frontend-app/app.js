@@ -168,6 +168,51 @@ function PlanPanel({ plan, offline }) {
           hint:'Your resume does not show these yet.' })));
 }
 
+const jobCount = count => `${count} job${count === 1 ? '' : 's'}`;
+
+// One entry per resume line, most-cited first: the requirements the matcher cites it for, and in which jobs.
+function citedLines(resume) {
+  return resume.lines.map(line => {
+    const cites = resume.cites.filter(cite => cite.lines.includes(line.id));
+    return { ...line, cites, jobs: new Set(cites.map(cite => cite.job_id)) };
+  }).sort((a, b) => b.jobs.size - a.jobs.size);   // the sort is stable: equal counts keep the resume's order
+}
+
+function ResumePanel({ resume, offline }) {
+  const total = resume.jobs.length;
+  const text = Object.fromEntries(resume.lines.map(line => [line.id, line.text]));
+  const name = Object.fromEntries(resume.jobs.map(job => [job.job_id, `${job.company} – ${job.title.trim()}`]));
+  return h('section', { className:'job-card', 'aria-label':'Your resume, line by line' },
+    h('h2', null, 'Your resume, line by line'),
+    resume.cites.length === 0 ? h('p', { className:'note' },
+      'The matcher cited none of your resume lines for these jobs.',
+      offline && ' This is an offline run: the AI judge was not called, so no line could be checked.') :
+      h(React.Fragment, null,
+        h('p', { className:'note' }, `Each line of your resume, with the number of jobs (of the ${total} checked) ` +
+          'where the matcher cites it as evidence that you meet a requirement. One square is one job, best match first.'),
+        h('details', null, h('summary', null, 'How to read this'),
+          h('p', { className:'note' }, 'The AI judge reads each requirement of a posting together with your ' +
+            'resume. When it marks a requirement as met, it names the lines it used. Those are the citations ' +
+            'counted here. Soft-skill requirements, such as communication, are not counted. A citation is the ' +
+            'judge’s reading, not a proof: open “Which requirements” to check it. A line with few citations is ' +
+            'not a bad line. It means that few of these jobs ask for what it shows.')),
+        h('ul', { className:'lines' }, citedLines(resume).map(line => h('li', { key:line.id },
+          h('p', null, line.text),
+          // The squares repeat the count below them, so screen readers skip them.
+          h('div', { className:'strip', 'aria-hidden':true }, resume.jobs.map(job =>
+            h('span', { key:job.job_id, title:name[job.job_id], className:line.jobs.has(job.job_id) ? 'cited' : null }))),
+          h('p', { className:'note' }, line.jobs.size ? `Cited in ${line.jobs.size} of ${jobCount(total)}` :
+            `Not cited in ${total === 1 ? 'this job' : `these ${total} jobs`}`),
+          line.cites.length > 0 && h('details', null,
+            h('summary', null, `Which requirement${line.cites.length === 1 ? '' : 's'}`),
+            h('ul', { className:'job-meta' }, line.cites.map((cite, i) => h('li', { key:i },
+              `${name[cite.job_id]}: “${cite.quote}”`, cite.priority === 'preferred' && ' (nice to have)',
+              // The judge decides on all the lines it cites together, so the others are named too.
+              cite.lines.length > 1 && ' · cited together with: ' +
+                cite.lines.filter(id => id !== line.id).map(id => `“${text[id]}”`).join(', ')))))))))
+  );
+}
+
 function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
   const [tab, setTab] = useState('jobs');
   const isPreliminary = result?.phase === 'preliminary';
@@ -178,7 +223,10 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
   // The same level note on every card is noise: when it applies to all of them, it is shown once above.
   const levelNoteAbove = result?.jobs.length > 1 && result.jobs.every(job => job.level_basis === 'unspecified');
   // A fresh run keeps this page mounted, so a stale 'plan' choice falls back to the jobs.
-  const shown = planReady && tab === 'plan' ? 'plan' : 'jobs';
+  // A result saved before the resume tab existed has no "resume" part.
+  const resumeReady = planReady && Boolean(result.resume);
+  const shown = planReady && tab === 'plan' ? 'plan' : resumeReady && tab === 'resume' ? 'resume' : 'jobs';
+  const top = resumeReady && citedLines(result.resume)[0];
   return h('section', { className:'results-page' },
     h('button', { className:'text-button', onClick:onBack }, '← Back to preferences'),
     h('h1', null, 'Matches'),
@@ -197,13 +245,21 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
         h('p', { className:'note result-count' }, isPartial ?
           `${result.total_matched} of ${result.candidate_count} jobs checked · Showing ${result.showing}. Recommendations may change as more jobs finish.` :
           `${result.total_matched} jobs checked · Showing ${result.showing}`),
+      top && top.jobs.size > 0 && h('p', { className:'headline' }, 'Your most-cited resume line: ',
+        h('strong', null, `“${top.text}”`),
+        ` The matcher cites it in ${top.jobs.size} of ${jobCount(result.resume.jobs.length)} checked. `,
+        h('button', { className:'text-button', onClick:() => setTab('resume') }, 'See every line')),
       // ponytail: each tab is a plain button reached with the Tab key; add arrow-key movement if more tabs come.
       showTabs && h('div', { className:'tabs', role:'tablist' },
         h('button', { role:'tab', 'aria-selected':shown === 'jobs', onClick:() => setTab('jobs') }, 'Jobs'),
         h('button', { role:'tab', 'aria-selected':shown === 'plan', disabled:!planReady, onClick:() => setTab('plan') },
-          planReady ? 'Plan' : 'Plan (after all jobs are checked)')),
+          planReady ? 'Plan' : 'Plan (after all jobs are checked)'),
+        resumeReady && h('button', { role:'tab', 'aria-selected':shown === 'resume', onClick:() => setTab('resume') },
+          'Your resume')),
       // Both panels stay in the page (one hidden), so opened details survive a tab switch.
       planReady && h('div', { role:'tabpanel', hidden:shown !== 'plan' }, h(PlanPanel, { plan:result.plan, offline })),
+      resumeReady && h('div', { role:'tabpanel', hidden:shown !== 'resume' },
+        h(ResumePanel, { resume:result.resume, offline })),
       h('div', { role:showTabs ? 'tabpanel' : null, hidden:shown !== 'jobs' },
         levelNoteAbove && h('p', { className:'note level-note' }, 'Experience level is not confirmed from any of ' +
           'these postings; they are listed as entry level by default. Check the original posting before applying.'),

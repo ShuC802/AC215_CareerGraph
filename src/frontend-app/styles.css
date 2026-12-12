@@ -60,3 +60,13 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 .job-card > details { margin-top: 14px; }
 .job-notes details ul { margin: 4px 0 0; }
 .then { color: #285e43; }
+.headline { margin: 0 0 16px; padding: 10px 12px; border-left: 3px solid #285e43; background: #edf4ee; font-size: 14px; line-height: 1.5; }
+.headline .text-button { padding: 0; }
+.lines { list-style: none; margin: 14px 0 0; padding: 0; }
+.lines > li { padding: 14px 0; border-top: 1px solid #e4e8e2; }
+.lines p { margin: 0; font-size: 14px; line-height: 1.5; }
+.strip { display: flex; align-items: flex-start; gap: 3px; margin: 8px 0 2px; }
+.strip span { flex: 0 1 14px; aspect-ratio: 1; border-radius: 3px; background: #e4e8e2; }
+.strip .cited { background: #285e43; }
+.lines details ul { margin: 4px 0 0; padding-left: 20px; }
+.lines details li { margin: 7px 0; line-height: 1.55; }

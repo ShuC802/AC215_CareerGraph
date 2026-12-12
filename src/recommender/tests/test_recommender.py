@@ -321,6 +321,41 @@ def test_coverage_ignores_soft_skills():
     assert R.required_coverage(m, jd) == expected
 
 
+def test_citations_are_the_supported_requirements_that_cite_a_bullet():
+    resume = {"evidence": [{"id": "E1.1", "source_text": "Built dashboards in Tableau."},
+                           {"id": "P1.1", "source_text": "Trained a model."}]}
+    quotes = ["Experience with Tableau", "Strong communication skills", "A degree in statistics",
+              "Experience with Spark", "Python"]
+    jd = {"requirements": [{"id": f"R{i}", "source_quote": quote} for i, quote in enumerate(quotes, 1)]}
+
+    def result(rid, status, ids, priority="required"):
+        return {"requirement_id": rid, "priority": priority, "status": status, "evidence_ids": ids}
+
+    match = {"job_id": "j1", "results": [
+        result("R1", "supported", ["E1.1", "P1.1"], "preferred"),   # cited, with both bullets
+        result("R2", "supported", ["E1.1"]),                        # a soft skill: left out
+        result("R3", "supported", ["ED1"]),                         # an education record, not a bullet
+        result("R4", "partial", ["P1.1"]),                          # not fully met
+        result("R5", "insufficient", [])]}
+    lines, citations = R.cited_lines(resume, [(match, jd)])
+    assert lines == [{"id": "E1.1", "text": "Built dashboards in Tableau."}, {"id": "P1.1", "text": "Trained a model."}]
+    assert citations == [{"job_id": "j1", "requirement_id": "R1", "priority": "preferred",
+                          "quote": "Experience with Tableau", "evidence_ids": ["E1.1", "P1.1"]}]
+
+
+def test_report_lists_every_bullet_and_cites_only_real_ones():
+    name = "07_messy_format"
+    pairs = pairs_for(name, make_judge(["dashboards"]))
+    report, problems = R.build_report(PROFILES[name], pairs)
+    assert problems == []                                   # the report schema accepts the two new lists
+    assert [line["id"] for line in report["resume_lines"]] == [e["id"] for e in PROFILES[name]["evidence"]]
+    ids = {line["id"] for line in report["resume_lines"]}
+    assert report["citations"] and all(c["evidence_ids"] and set(c["evidence_ids"]) <= ids for c in report["citations"])
+    methods = {(m["job_id"], r["requirement_id"]): r["method"] for m, _ in pairs for r in m["results"]}
+    cited_by = {methods[c["job_id"], c["requirement_id"]] for c in report["citations"]}
+    assert {"alias", "llm"} <= cited_by                     # the skill table and the judge both cite bullets
+
+
 def test_validate_report_catches_wrong_note_types_and_ids():
     pairs = pairs_for("07_messy_format", make_judge(["dashboards"]))
     report, _ = R.build_report(PROFILES["07_messy_format"], pairs)

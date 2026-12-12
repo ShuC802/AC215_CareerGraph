@@ -189,6 +189,18 @@ def plan(report: dict, reach: list[str], by_id: dict) -> dict:
             "more_show_on_resume": max(0, len(show) - PLAN_SIZE), "more_to_build": max(0, len(build) - PLAN_SIZE)}
 
 
+def resume_lines(report: dict, cards: list[dict]) -> dict | None:
+    """The recommender's resume lines and citations for the "Your resume" tab, with every checked job
+    in card order. None for a report without resume lines (an older report, or a resume with no bullets)."""
+    if not report.get("resume_lines"):
+        return None
+    order = {card["job_id"]: i for i, card in enumerate(cards)}
+    return {"lines": report["resume_lines"],
+            "jobs": [{"job_id": card["job_id"], "company": card["company"], "title": card["title"]} for card in cards],
+            "cites": [{"job_id": c["job_id"], "quote": c["quote"], "priority": c["priority"], "lines": c["evidence_ids"]}
+                      for c in sorted(report.get("citations", []), key=lambda c: order[c["job_id"]])]}
+
+
 def view(report: dict, catalog: Catalog | None = None) -> dict:
     """Join internal report IDs with job metadata and guard uncertain recommendations."""
     jobs, jds = catalog_rows(catalog)
@@ -219,12 +231,13 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
+    resume = resume_lines(report, cards)
     cards = cards[:8]
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
             "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id),
-            "skill_model": skill_model(catalog) if cards else None}
+            "skill_model": skill_model(catalog) if cards else None, "resume": resume}
 
 
 def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:

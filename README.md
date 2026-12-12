@@ -1,8 +1,9 @@
 # CareerGraph
 
 Upload a resume, choose job roles and levels, and get up to eight job cards:
-**Apply**, **Reframe**, **Build**, or **Needs review**. Each card shows the job's
-requirements and the resume lines that meet them.
+**Apply**, **Reframe**, **Build**, or **Needs review**. Each card explains its
+action. Two more tabs show a plan across the jobs, and your resume line by line
+with the jobs whose requirements each line is cited for.
 
 Harvard AC215 · Milestone 5 · jobs are refreshed daily from real postings.
 
@@ -57,6 +58,10 @@ Stop with `docker compose down`.
    gaps to close, across the jobs within reach. Where a plan item is a whole
    requirement sentence of a posting, the plan also says which job's action
    would change if your resume fully showed it (for example Build → Apply).
+   The **Your resume** tab also opens then. It lists each line of your resume
+   with the number of checked jobs where the matcher cites that line as
+   evidence that you meet a requirement, one square per job. The most-cited
+   line is named above the tabs.
 4. Long parts start closed; click to open them: the notes on a card, its
    related skills, and the job names under each plan item.
 5. Read each card: its action, the notes that cite your resume lines, and

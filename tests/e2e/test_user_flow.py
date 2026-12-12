@@ -74,6 +74,11 @@ def test_sample_resume_gets_recommendation_cards(home: Page):
     home.get_by_role("tab", name="Plan").click(timeout=MATCH_TIMEOUT_MS)
     expect(plan).to_contain_text("within reach")
     expect(cards.first).to_be_hidden()
+    # The resume tab says which resume lines the matcher cites, or that it cited none (offline mode).
+    home.get_by_role("tab", name="Your resume").click()
+    expect(home.get_by_role("region", name="Your resume, line by line")).to_contain_text(
+        re.compile("Cited in|cited none of your resume lines"))
+    expect(plan).to_be_hidden()
 
 
 def test_back_keeps_the_selected_preferences(home: Page):

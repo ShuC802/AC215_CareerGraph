@@ -27,7 +27,7 @@ from normalize import Normalizer  # noqa: E402
 from recommend import ACTION_ORDER  # noqa: E402  (same action order as the matcher)
 from rules import NO_TEXT_SEARCH, SkillIndex  # noqa: E402  (same skill names as the matcher's text search)
 
-RECOMMENDER_VERSION = "recommender-v0.7"
+RECOMMENDER_VERSION = "recommender-v0.8"
 MAX_NOTES = 6
 
 # Lower number = shown first.
@@ -356,6 +356,26 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
     return show, sorted(build, key=_by_importance)
 
 
+# ---------------------------------------------------------------- resume lines
+
+def cited_lines(resume: dict, pairs: list[tuple[dict, dict]]) -> tuple[list[dict], list[dict]]:
+    """Every resume bullet, and each requirement the matcher marked as supported with the bullets it cited.
+
+    Soft-skill requirements are left out, as in the coverage: almost any bullet is cited for them."""
+    lines = [{"id": e["id"], "text": e["source_text"]} for e in resume["evidence"]]
+    bullets = {line["id"] for line in lines}
+    citations = []
+    for match, jd in pairs:
+        reqs = {q["id"]: q for q in jd["requirements"]}
+        for r in match["results"]:
+            ids = [i for i in r["evidence_ids"] if i in bullets]
+            quote = reqs[r["requirement_id"]]["source_quote"]
+            if r["status"] == "supported" and ids and not is_soft(quote):
+                citations.append({"job_id": match["job_id"], "requirement_id": r["requirement_id"],
+                                  "priority": r["priority"], "quote": quote, "evidence_ids": ids})
+    return lines, citations
+
+
 # ---------------------------------------------------------------- report
 
 def build_report(resume: dict, pairs: list[tuple[dict, dict]], *, max_notes: int = MAX_NOTES,
@@ -394,9 +414,10 @@ def build_report(resume: dict, pairs: list[tuple[dict, dict]], *, max_notes: int
             "more_notes": max(0, len(notes) - max_notes),
         })
     show, build = cross_job_gaps(pairs, normalizer, resume)
+    lines, citations = cited_lines(resume, pairs)
     report = {"resume_id": resume["resume_id"], "recommender_version": f"{RECOMMENDER_VERSION}+{normalizer.version}",
               "jobs": jobs, "jobs_within_reach": [m["job_id"] for m, jd in ranked if within_reach(m, jd)],
-              "show_on_resume": show, "to_build": build}
+              "show_on_resume": show, "to_build": build, "resume_lines": lines, "citations": citations}
     problems += validate_report(report, pairs, resume)
     return report, problems
 
