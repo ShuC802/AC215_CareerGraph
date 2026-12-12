@@ -75,7 +75,7 @@ function PreferencesStep({ preferences, onChange, onBack, onMatch }) {
   );
 }
 
-function JobCard({ job, model }) {
+function JobCard({ job, model, levelNoteAbove }) {
   const isPreliminary = job.action === 'preliminary';
   const counts = [['review','to check'],['reframe','to show more'],['build','missing']]
     .map(([type, word]) => [job.notes.filter(note => note.type === type).length, word])
@@ -90,7 +90,7 @@ function JobCard({ job, model }) {
       h('p', { className:'job-stats' }, 'Eligibility: ', h('strong', null, (job.eligibility || 'unknown').replace('_', ' ')),
         ' · Required coverage: ', h('strong', null,
           job.required_coverage == null ? 'Unable to assess' : Math.round(job.required_coverage * 100) + '%')),
-    job.level_basis === 'unspecified' && h('p', { className:'note level-note' },
+    job.level_basis === 'unspecified' && !levelNoteAbove && h('p', { className:'note level-note' },
       'Experience level not confirmed from the posting; listed as entry level by default. Check the original posting before applying.'),
     job.quality_warning && h('p', { className:'warning' }, job.quality_warning),
     job.notes.length > 0 && h('details', { className:'job-notes' },
@@ -106,7 +106,7 @@ function JobCard({ job, model }) {
         h('strong', null, job.related_skills.often_also.map(item =>
           `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · '))),
       // The API serves this model only while it passes its validation gate on the current postings.
-      model && h('p', { className:'note' }, `Model check on the current ${model.postings} postings: its top 3 ` +
+      model && h('p', { className:'note' }, `Model check on the current ${model.postings} unique postings: its top 3 ` +
         `guesses find ${Math.round(model.recall_at_3 * 100)}% of a posting's hidden skills; guessing the most ` +
         `common skills finds ${Math.round(model.baseline_recall_at_3 * 100)}%. This line is shown only while ` +
         'the model beats that baseline.')
@@ -118,6 +118,14 @@ function JobCard({ job, model }) {
 const REACH = 'A job is within reach when its eligibility conditions do not rule you out and your resume ' +
   'covers at least half of its required qualifications.';
 
+// "1 job would move to Apply, 2 jobs to Reframe": the jobs whose action the API says would change.
+function wouldMove(jobs) {
+  const moves = Object.keys(actions).map(action => [jobs.filter(job => job.if_closed === action).length, action])
+    .filter(([count]) => count);
+  return moves.map(([count, action], i) => `${count} job${count === 1 ? '' : 's'}` +
+    `${i ? '' : ' would move'} to ${actions[action]}`).join(', ');
+}
+
 function PlanList({ title, hint, items, more, reach }) {
   return h('div', { className:'job-notes' },
     h('h3', null, title),
@@ -127,10 +135,12 @@ function PlanList({ title, hint, items, more, reach }) {
         h('strong', null, item.label),
         item.required_in ? ` · required in ${item.required_in} of ${reach}` :
           ` · nice to have in ${item.jobs.length} of ${reach}`,
+        wouldMove(item.jobs) && h('div', { className:'then' }, `If your resume showed this: ${wouldMove(item.jobs)}.`),
         h('details', null,
           h('summary', null, `Which job${item.jobs.length === 1 ? '' : 's'}`),
           h('ul', { className:'job-meta' }, item.jobs.map(job => h('li', { key:job.job_id },
-            `${job.company} – ${job.title}` + (job.priority === 'preferred' ? ' (nice to have)' : '')))))))),
+            `${job.company} – ${job.title}` + (job.priority === 'preferred' ? ' (nice to have)' : '') +
+            (job.if_closed ? ` · ${actions[job.action]} → ${actions[job.if_closed]}` : '')))))))),
     more > 0 && h('p', { className:'note' }, `${more} more not shown.`));
 }
 
@@ -145,6 +155,11 @@ function PlanPanel({ plan, offline }) {
         h('p', { className:'note' }, `Based on your ${reach}.`),
         h('details', null, h('summary', null, 'What does “within reach” mean?'),
           h('p', { className:'note' }, REACH)),
+        [...plan.show_on_resume, ...plan.to_build].some(item => wouldMove(item.jobs)) &&
+          h('details', null, h('summary', null, 'How is “would move” worked out?'),
+            h('p', { className:'note' }, 'The rules that set the action on each job card are applied again, with ' +
+              'this one requirement counted as shown on your resume. It is given only where the plan item is the ' +
+              'whole requirement in the posting. It is not a prediction of a hiring decision.')),
         h(PlanList, { title:'Show what you already have', reach, items:plan.show_on_resume,
           more:plan.more_show_on_resume,
           hint:'These skills are only in your skills section. Add one bullet that uses each one.' }),
@@ -159,6 +174,8 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
   // No tabs when a plan can never come: no jobs, or a complete result saved without a plan.
   const showTabs = result?.jobs.length > 0 && (result.phase !== 'complete' || Boolean(result.plan));
   const planReady = showTabs && result.phase === 'complete';
+  // The same level note on every card is noise: when it applies to all of them, it is shown once above.
+  const levelNoteAbove = result?.jobs.length > 1 && result.jobs.every(job => job.level_basis === 'unspecified');
   // A fresh run keeps this page mounted, so a stale 'plan' choice falls back to the jobs.
   const shown = planReady && tab === 'plan' ? 'plan' : 'jobs';
   return h('section', { className:'results-page' },
@@ -187,8 +204,10 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
       // Both panels stay in the page (one hidden), so opened details survive a tab switch.
       planReady && h('div', { role:'tabpanel', hidden:shown !== 'plan' }, h(PlanPanel, { plan:result.plan, offline })),
       h('div', { role:showTabs ? 'tabpanel' : null, hidden:shown !== 'jobs' },
+        levelNoteAbove && h('p', { className:'note level-note' }, 'Experience level is not confirmed from any of ' +
+          'these postings; they are listed as entry level by default. Check the original posting before applying.'),
         result.jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
-          result.jobs.map(job => h(JobCard, { key:job.job_id, job, model:result.skill_model })))
+          result.jobs.map(job => h(JobCard, { key:job.job_id, job, model:result.skill_model, levelNoteAbove })))
     )
   );
 }

@@ -190,6 +190,58 @@ def test_skills_named_in_a_free_text_line_fill_the_lists():
     assert "machine learning" not in {g["name"].lower() for g in fields["to_build"]}
 
 
+def test_action_rule_gives_the_saved_action_for_every_fixture():
+    # mark_if_closed applies the matcher's policy again; with nothing closed it must agree with the matcher
+    for name in PROFILES:
+        for judge in (M.offline_judge, make_judge(), make_judge(["experience"])):
+            for match, jd in pairs_for(name, judge):
+                assert R.action_if(match, jd) == match["recommendation"]["action"]
+
+
+def test_gap_entry_says_what_closing_it_would_change():
+    # Hand-made results, so the test does not depend on which skills the alias table knows.
+    jd = {"job_id": "j", "requirements": [{"id": rid, "source_quote": quote} for rid, quote in
+                                          (("R1", "Build data pipelines"), ("R2", "Design dashboards"))]}
+
+    def match(action, r1, r2):
+        return {"job_id": "j", "recommendation": {"action": action}, "results": [
+            {"requirement_id": rid, "priority": "required", "method": "llm", "status": status}
+            for rid, status in (("R1", r1), ("R2", r2))]}
+
+    def marked(saved, whole=(("j", "R1"),)):
+        items = [{"name": "pipelines", "kind": "capability",
+                  "jobs": [{"job_id": "j", "requirement_id": "R1", "priority": "required"}]}]
+        R.mark_if_closed(items, [(saved, jd)], set(whole))
+        return items[0]["jobs"][0].get("if_closed")
+
+    assert marked(match("build", "insufficient", "supported")) == "apply"      # the only required gap
+    assert marked(match("build", "insufficient", "partial")) == "reframe"      # the rest is partly shown
+    assert marked(match("build", "insufficient", "uncertain")) == "needs_review"
+    assert marked(match("build", "insufficient", "insufficient")) is None      # another gap: no change
+    # A skill read from the text of a longer line is not the whole requirement: nothing is claimed
+    # (the Fivetran entry in test_skills_named_in_a_free_text_line_fill_the_lists has no "if_closed").
+    assert marked(match("build", "insufficient", "supported"), whole=()) is None
+    # Nothing is claimed when the rule and the saved action disagree.
+    assert marked(match("needs_review", "insufficient", "supported")) is None
+
+
+def test_marks_in_a_built_report_fit_its_jobs():
+    for name in ("10_senior_data_analyst", "13_cs_undergrad"):
+        report, problems = R.build_report(PROFILES[name], pairs_for(name, make_judge(["dashboards"])))
+        assert problems == []                                                  # the schema accepts the new field
+        action = {job["job_id"]: job["action"] for job in report["jobs"]}
+        for item in report["show_on_resume"] + report["to_build"]:
+            for entry in item["jobs"]:
+                assert entry.get("if_closed") != action[entry["job_id"]]
+
+
+def test_report_is_built_when_the_what_if_step_fails(monkeypatch):
+    monkeypatch.setattr(R, "mark_if_closed", lambda *args: 1 / 0)
+    report, problems = R.build_report(PROFILES["13_cs_undergrad"], pairs_for("13_cs_undergrad", make_judge()))
+    assert problems == [] and report["to_build"]
+    assert not any("if_closed" in j for g in report["to_build"] for j in g["jobs"])
+
+
 def test_jobs_out_of_reach_do_not_fill_the_lists():
     # without the LLM, every capability is "uncertain": no job reaches 50% required coverage
     report, problems = R.build_report(PROFILES["09_ms_stats_student"], pairs_for("09_ms_stats_student"))

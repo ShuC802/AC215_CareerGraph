@@ -52,9 +52,14 @@ Stop with `docker compose down`.
    input is disabled, so click **Use a sample resume**.
 2. Click **Continue**, then select at least one role and one level.
 3. Click **View matches**. The page shows the current stage, then early cards,
-   then up to eight checked job cards. When matching is complete, a plan
-   across jobs appears above the cards.
-4. Read each card: its action, the notes that cite your resume lines, and
+   then up to eight checked job cards on the **Jobs** tab. When matching is
+   complete, the **Plan** tab opens: skills to show on your resume and gaps to
+   close, across the jobs within reach. Where a plan item is a whole requirement
+   of a posting, the plan also says which job's action would change if your
+   resume showed it (for example Build → Apply).
+4. Long parts start closed; click to open them: the notes on a card, its
+   related skills, and the job names under each plan item.
+5. Read each card: its action, the notes that cite your resume lines, and
    **View original job**.
 
 | Action | Meaning |

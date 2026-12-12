@@ -158,16 +158,24 @@ def plan(report: dict, reach: list[str], by_id: dict) -> dict:
     """The recommender's cross-job lists, limited to `reach`: jobs within reach that the cards also trust.
 
     One entry per job (required wins over preferred), jobs in rank order, most-required items first.
-    Reports without these lists give an empty plan."""
+    A job entry has "action" and "if_closed" when the recommender found that showing this item on the
+    resume would change the job's action (recommender.mark_if_closed). Reports without these lists
+    give an empty plan."""
+    now = {job["job_id"]: job["action"] for job in report["jobs"]}
+
     def items(section: str) -> list[dict]:
         found = []
         for item in report.get(section, []):
-            priority = {}
+            priority, then = {}, {}
             for where in item["jobs"]:
                 if priority.get(where["job_id"]) != "required":
                     priority[where["job_id"]] = where["priority"]
+                if where.get("if_closed"):
+                    then[where["job_id"]] = where["if_closed"]
             jobs = [{"job_id": job_id, "company": by_id[job_id]["company"], "title": by_id[job_id]["title"],
-                     "priority": priority[job_id]} for job_id in reach if job_id in priority]
+                     "priority": priority[job_id],
+                     **({"action": now[job_id], "if_closed": then[job_id]} if job_id in then else {})}
+                    for job_id in reach if job_id in priority]
             if jobs:
                 found.append({"label": item.get("skill") or item["name"],
                               **({"kind": item["kind"]} if "kind" in item else {}),

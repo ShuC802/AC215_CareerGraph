@@ -38,7 +38,7 @@ The interaction was designed in MS2 as three steps: resume, preferences, matches
 |---|---|---|---|
 | 1 | Upload your resume | Chooses a PDF/DOCX (≤ 10 MB) or the synthetic sample resume | Checks file type and size in the browser; **Continue** stays disabled until a resume is chosen |
 | 2 | Choose your preferences | Selects one or more role families (DA, DS, MLE, DE) and levels (internship, campus hire, new grad) | **View matches** stays disabled until at least one role and one level are chosen |
-| 3 | Matches | Waits, then reads job cards and opens the original posting | Shows the current stage, then retrieved candidates, then checked job cards as they finish (progressive results). When matching is complete, a **plan across jobs** appears above the cards |
+| 3 | Matches | Waits, then reads job cards and opens the original posting | Shows the current stage, then retrieved candidates, then checked job cards as they finish (progressive results). When matching is complete, the **Plan** tab opens with a **plan across jobs**; the cards stay on the **Jobs** tab. Long parts (card notes, related skills, job names under a plan item) start closed |
 
 | 1. Resume | 2. Preferences |
 |---|---|
@@ -60,7 +60,7 @@ The interaction was designed in MS2 as three steps: resume, preferences, matches
 | Empty | *No jobs match these role and experience selections.* |
 | Error | Invalid files, API errors, and failed runs show an inline alert (`role="alert"`). If the API is down, the first screen says so (below). |
 | Offline demo | A banner explains that no cloud credentials are configured: only the sample resume can be used, ranking is keyword-only, and requirements that need the LLM judge are marked as not checked. |
-| Plan across jobs | Shown above the cards when matching is complete. It lists up to five skills that are only in the resume's skills section (*Show what you already have*) and up to five skills or capabilities the resume does not show (*Learn or get experience*), each with the jobs that ask for it. Most requirements are stored as free text, so when the LLM does not find such a line supported, the skill names are read from its text with the alias table. Items with equal counts show named skills before requirement sentences. It counts only jobs within reach: the eligibility conditions do not rule the user out and required coverage is at least 50% (a met requirement counts 1, a partly met one 0.5; soft skills are not counted). A job that the API moved to *Needs review* (the posting has no required requirement that counts toward coverage, or the title states a nationality or citizenship restriction) is left out. If no job is within reach, the panel says so. |
+| Plan across jobs | Shown on the Plan tab when matching is complete. It lists up to five skills that are only in the resume's skills section (*Show what you already have*) and up to five skills or capabilities the resume does not show (*Learn or get experience*), each with the jobs that ask for it. Most requirements are stored as free text, so when the LLM does not find such a line supported, the skill names are read from its text with the alias table. Items with equal counts show named skills before requirement sentences. It counts only jobs within reach: the eligibility conditions do not rule the user out and required coverage is at least 50% (a met requirement counts 1, a partly met one 0.5; soft skills are not counted). A job that the API moved to *Needs review* (the posting has no required requirement that counts toward coverage, or the title states a nationality or citizenship restriction) is left out. If no job is within reach, the panel says so. Where an item is the whole requirement of a posting (a skill requirement or a capability line, not a skill read from the text of a longer line), the plan also says which jobs would get another action if the resume showed it: the recommender applies the matcher's action rule again with that requirement counted as supported. It is a what-if under the app's own rules, not a prediction. |
 | Job catalog | The footer shows which job catalog is in use (repository baseline or a published release) and how many jobs it has. |
 
 ![API unreachable](images/ui-5-api-unreachable.png)
@@ -254,7 +254,8 @@ Result shapes by phase:
 phase "preliminary": {phase, pool_count, candidate_count, showing, jobs: [card]}   # retrieval only, unverified
 phase "partial":     {phase, candidate_count, resume_id, recommender_version, total_matched, showing, jobs: [card], plan}
 phase "complete":    {phase, resume_id, recommender_version, total_matched, showing, jobs: [card], plan}
-plan: {within_reach, show_on_resume: [item], to_build: [item], more_show_on_resume, more_to_build}   # top 5 per list; item: {label, kind (to_build only), required_in, jobs: [{job_id, company, title, priority}]}
+plan: {within_reach, show_on_resume: [item], to_build: [item], more_show_on_resume, more_to_build}   # top 5 per list; item: {label, kind (to_build only), required_in, jobs: [{job_id, company, title, priority, action + if_closed (only when showing the item would change the job's action)}]}
+skill_model (complete and partial): {postings, recall_at_3, baseline_recall_at_3} | null   # validation scores of the "Related skills" model; null when none is served
 
 card: {job_id, rank, company, title, location, url, role_family, level,
        action: apply | reframe | build | needs_review | preliminary,

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import sys
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -26,7 +27,7 @@ from normalize import Normalizer  # noqa: E402
 from recommend import ACTION_ORDER  # noqa: E402  (same action order as the matcher)
 from rules import NO_TEXT_SEARCH, SkillIndex  # noqa: E402  (same skill names as the matcher's text search)
 
-RECOMMENDER_VERSION = "recommender-v0.6"
+RECOMMENDER_VERSION = "recommender-v0.7"
 MAX_NOTES = 6
 
 # Lower number = shown first.
@@ -243,8 +244,47 @@ def named_in(quote: str, idx: SkillIndex) -> dict[str, str]:
     return found
 
 
+def action_if(match: dict, jd: dict, closed: frozenset[str] = frozenset()) -> str:
+    """The matcher's action for one job (policy in src/matcher/recommend.py), with the requirements
+    in `closed` counted as supported. With nothing closed it must equal the saved action; mark_if_closed
+    checks that, because a saved match does not store which results are soft skills."""
+    quote = {q["id"]: q["source_quote"] for q in jd["requirements"]}
+    results = [dict(r, status="supported") if r["requirement_id"] in closed else r for r in match["results"]]
+    if any(r["priority"] == "eligibility" and r["status"] == "not_met" for r in results):
+        return "needs_review"
+    hard = [r for r in results if r["priority"] == "required"
+            and not (r["method"] == "llm" and is_soft(quote[r["requirement_id"]]))]
+    for status, action in (("insufficient", "build"), ("uncertain", "needs_review"), ("partial", "reframe")):
+        if any(r["status"] == status for r in hard):
+            return action
+    return "apply"
+
+
+def mark_if_closed(items: list[dict], pairs: list[tuple[dict, dict]], whole: set[tuple[str, str]]) -> None:
+    """Add "if_closed" to a gap's job entries: the job's action if the resume showed this gap, when that
+    differs from the action now. Only where the gap is the whole requirement (`whole`: a skill
+    requirement, or a capability line). A skill read from the text of a longer line is left out:
+    showing that skill may not satisfy the line."""
+    by_job = {match["job_id"]: (match, jd) for match, jd in pairs}
+    for item in items:
+        per_job: dict[str, list[dict]] = {}
+        for entry in item["jobs"]:
+            per_job.setdefault(entry["job_id"], []).append(entry)
+        for job_id, entries in per_job.items():
+            ids = frozenset(entry["requirement_id"] for entry in entries)
+            match, jd = by_job[job_id]
+            now = match["recommendation"]["action"]
+            if not all((job_id, i) in whole for i in ids) or action_if(match, jd) != now:
+                continue
+            then = action_if(match, jd, ids)
+            if then != now:
+                for entry in entries:
+                    entry["if_closed"] = then
+
+
 def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resume: dict) -> tuple[list[dict], list[dict]]:
-    """(show_on_resume, to_build) over the jobs within reach (see within_reach).
+    """(show_on_resume, to_build) over the jobs within reach (see within_reach). A job entry also says
+    what the job's action would become if the resume showed the gap, when that is known (mark_if_closed).
 
     show_on_resume: a named skill that is only in the skills section -> add a bullet (nothing to learn).
     to_build: a named skill nowhere in the resume, or a capability the LLM found no evidence for
@@ -255,6 +295,7 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
     supported, the skills are read from its text, so "Proficiency in SQL" counts as SQL in every job."""
     idx = SkillIndex(resume, normalizer)
     fixes, skills, caps, shared = {}, {}, {}, {}
+    whole = set()       # (job_id, requirement_id) where the listed gap is the whole requirement
     # Names are shown as the resume spells them, else as the first posting does ("SQL", not the table's "sql").
     spelling = {normalizer.canonical(s["raw"]): s["raw"] for s in resume["skills_listed"]}
     for match, jd in pairs:
@@ -267,6 +308,7 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
             q = req[r["requirement_id"]]
             where = {"job_id": match["job_id"], "requirement_id": r["requirement_id"], "priority": r["priority"]}
             if r["method"] == "alias":
+                whole.add((match["job_id"], r["requirement_id"]))
                 name = " or ".join(dict.fromkeys(normalizer.canonical(x["raw"]) for x in q["skills_any_of"]))
                 for x in q["skills_any_of"]:
                     spelling.setdefault(normalizer.canonical(x["raw"]), x["raw"])
@@ -292,6 +334,7 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
             if (r["status"] == "insufficient" and q["kind"] == "capability"
                     and not is_soft(q["source_quote"])):       # degrees are not something to "build"
                 caps.setdefault(q["source_quote"], []).append(where)
+                whole.add((match["job_id"], r["requirement_id"]))
                 for other in jd["requirements"]:            # skills cut from the same JD line are judged apart
                     if other["kind"] == "skill" and other["source_quote"] == q["source_quote"]:
                         shared.setdefault(q["source_quote"], set()).update(s["raw"] for s in other["skills_any_of"])
@@ -306,6 +349,10 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
     # "Knowledge of SQL and data modeling fundamentals" when SQL itself is fine: say what the gap excludes.
     build += [{"name": label(k, 12) + (f" (besides {', '.join(sorted(shared[k]))})" if k in shared else ""),
                "kind": "capability", "jobs": v} for k, v in caps.items()]
+    try:
+        mark_if_closed(show + build, pairs, whole)
+    except Exception:  # noqa: BLE001  an extra on the plan: it must never fail the report
+        traceback.print_exc()
     return show, sorted(build, key=_by_importance)
 
 

@@ -1,5 +1,6 @@
 """Offline API contract checks. No resume parsing or cloud calls run here."""
 
+import copy
 import json
 import sys
 from pathlib import Path
@@ -217,6 +218,14 @@ def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
         ("spark", "skill", 2, 2), ("airflow", "skill", 1, 1), ("dbt", "skill", 1, 1),      # equal counts: skills first
         ("Build dashboards", "capability", 1, 1), ("aws", "skill", 0, 2)]
     assert [job["job_id"] for job in result["to_build"][0]["jobs"]] == ["a", "b"]        # rank order
+    # Where the recommender says that showing the item would change a job's action, the job entry says so.
+    changed = copy.deepcopy(report)
+    changed["jobs"][0]["action"] = "build"
+    changed["to_build"][3]["jobs"][0]["if_closed"] = "apply"                             # dbt, job a
+    dbt = next(item for item in api.plan(changed, ["a", "b"], {job["job_id"]: job for job in jobs})["to_build"]
+               if item["label"] == "dbt")
+    assert dbt["jobs"] == [{"job_id": "a", "company": "Co a", "title": "Data Scientist", "priority": "required",
+                            "action": "build", "if_closed": "apply"}]
     assert (result["more_show_on_resume"], result["more_to_build"]) == (0, 2)            # go, scala cut
 
     old = {key: value for key, value in report.items() if key not in {"jobs_within_reach", "to_build"}}

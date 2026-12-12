@@ -59,3 +59,4 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 .tabs button[aria-selected=true] { border-bottom-color: #285e43; color: #285e43; font-weight: 600; }
 .job-card > details { margin-top: 14px; }
 .job-notes details ul { margin: 4px 0 0; }
+.then { color: #285e43; }
