@@ -17,6 +17,8 @@ class Mocks(pulumi.runtime.Mocks):
         outputs = dict(args.inputs)
         if args.typ == "gcp:compute/address:Address":
             outputs["address"] = "203.0.113.10"
+        if args.typ == "gcp:compute/globalAddress:GlobalAddress":
+            outputs["address"] = "198.51.100.7"
         if args.typ == "gcp:serviceaccount/account:Account":
             outputs["email"] = f"{args.inputs['accountId']}@demo-project.iam.gserviceaccount.com"
             outputs["name"] = f"projects/demo-project/serviceAccounts/{outputs['email']}"
@@ -99,3 +101,29 @@ def test_apis_needed_for_permissions_are_enabled_first():
         assert {"cloudresourcemanager.googleapis.com", "iam.googleapis.com", "container.googleapis.com",
                 "aiplatform.googleapis.com"} <= enabled
     return pulumi.Output.all(program.api.id, program.app_sa.email).apply(check)
+
+
+@pulumi.runtime.test
+def test_https_entry_has_a_certificate_for_the_ip_hostname_and_redirects_http():
+    def check(_):
+        cert = created["kubernetes:networking.gke.io/v1:ManagedCertificate::careergraph-cert"]
+        assert cert["spec"]["domains"] == ["198-51-100-7.sslip.io"]
+        redirect = created["kubernetes:networking.gke.io/v1beta1:FrontendConfig::careergraph-https-redirect"]
+        assert redirect["spec"]["redirectToHttps"]["enabled"] is True
+        ingress = created["kubernetes:networking.k8s.io/v1:Ingress::careergraph-web"]
+        notes = ingress["metadata"]["annotations"]
+        assert notes["kubernetes.io/ingress.global-static-ip-name"] == "careergraph-web-ip"
+        assert notes["networking.gke.io/managed-certificates"] == "careergraph-cert"
+        assert notes["networking.gke.io/v1beta1.FrontendConfig"] == "careergraph-https-redirect"
+        backend = ingress["spec"]["defaultBackend"]["service"]
+        web = created["kubernetes:core/v1:Service::frontend-web"]
+        assert backend == {"name": "frontend-web", "port": {"number": 80}}
+        assert web["spec"]["type"] == "ClusterIP" and web["spec"]["selector"] == {"app": "frontend"}
+        assert web["metadata"]["annotations"]["cloud.google.com/neg"] == '{"ingress": true}'
+    return pulumi.Output.all(program.web_ip.address, program.certificate.id, program.redirect.id,
+                             program.hostname).apply(check)
+
+
+@pulumi.runtime.test
+def test_the_https_url_is_exported():
+    return program.hostname.apply(lambda host: assert_equal(host, "198-51-100-7.sslip.io"))

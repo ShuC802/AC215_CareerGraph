@@ -4,7 +4,9 @@
 `pulumi destroy` removes it again.
 
 ```
-Internet ──► static IP ──► Service "frontend" (LoadBalancer, port 80)
+Internet ──► https://<global IP with dashes>.sslip.io ──► Ingress (Google HTTPS load balancer,
+                              │                          managed certificate, HTTP → HTTPS)
+                              │   (first entry point, kept for now: http://<regional IP> ──► Service "frontend")
                               │
                      frontend pods ×1+ (nginx: the page, and /api/ → api)
                               │
@@ -18,7 +20,8 @@ Internet ──► static IP ──► Service "frontend" (LoadBalancer, port 80
 | Created | Why |
 |---|---|
 | GKE **Autopilot** cluster `careergraph` | Google runs the machines; we pay per pod |
-| Static IP `careergraph-ip` | The public URL stays the same across redeploys (needed for the QR code) |
+| Global IP `careergraph-web-ip`, Ingress, Google-managed certificate | HTTPS at a stable address for the QR code. The hostname comes from the free sslip.io service (`34-1-2-3.sslip.io` resolves to `34.1.2.3`), so no domain has to be bought |
+| Regional IP `careergraph-ip` | The first, HTTP-only address. Kept until the HTTPS one is checked, then removed with `pulumi config set keepHttpEntry false` |
 | Bucket `<project>-careergraph-runs` | Any api pod can answer any poll; private; objects deleted after 7 days |
 | Service account `careergraph-app` + Workload Identity | Pods call Vertex AI and read the buckets **without a key file** |
 | Deployments `api`, `frontend` (1 pod each, scaled up for demos) | Rolling updates one pod at a time; a pod is only used after `/health` answers |
@@ -92,6 +95,30 @@ shared bucket: `gcloud storage ls gs://<PROJECT_ID>-careergraph-runs/runs/resume
 the CD workflow by hand once (Actions → CD → Run workflow): all three jobs
 should be green, including "Deploy to GKE and smoke-test the public URL".
 
+## HTTPS address
+
+`pulumi up` creates the HTTPS entry point next to the first HTTP one, so the
+site stays up while it is set up.
+
+```bash
+pulumi stack output https_url                          # e.g. https://34-1-2-3.sslip.io
+kubectl -n careergraph get ingress careergraph-web     # ADDRESS shows the global IP after 5-10 minutes
+kubectl -n careergraph describe managedcertificate careergraph-cert | grep -A3 "Status:"
+```
+
+The certificate goes from `Provisioning` to `Active` within 15–60 minutes;
+until then the HTTPS address gives a certificate error, which is expected.
+When it is `Active`:
+
+1. Open the `https_url`, run the sample resume once, and check that
+   `http://...sslip.io` redirects to `https://`.
+2. Set the GitHub repository variable `PUBLIC_URL` to the `https_url` (no
+   trailing slash) and run the CD workflow by hand: the smoke test now checks
+   the HTTPS site.
+3. Make the QR code for the `https_url`.
+4. Optional, saves about $0.6 a day: `pulumi config set keepHttpEntry false`
+   and `pulumi up` remove the first HTTP entry point.
+
 ## Manual scaling (the MS5 demo)
 
 ```bash
@@ -119,8 +146,9 @@ Check the program without Google Cloud (mocked resources; CI runs this too):
 
 ## Known limitations
 
-- **HTTP only, no HTTPS.** Uploaded resumes travel unencrypted. For the showcase,
-  use the sample resume; HTTPS needs a domain name and a managed certificate.
+- The HTTPS hostname belongs to the free sslip.io service. If that service is
+  down, the name does not resolve; the certificate and the IP keep working, and a
+  bought domain can replace it by changing `hostname` in `__main__.py`.
 - While matching runs, the page shows the shortlist and then the final cards; the
   card-by-card progress seen locally is not shown on Kubernetes.
 - A pod being replaced gets 5 minutes to finish its runs. A run still going after
