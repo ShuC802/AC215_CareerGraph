@@ -83,6 +83,10 @@ test('job card labels notes by type and shows warnings and related skills only w
   assert.match(full, /Listed location: Paris\./);
   assert.match(full, /Experience level not confirmed/);
   assert.match(full, /Postings that list python, sql often also list: spark 42%/);
+  assert.doesNotMatch(full, /Model check/);   // no scores in the result: older API, or no model served
+  const checked = text(JobCard({ model: { postings: 349, recall_at_3: 0.676, baseline_recall_at_3: 0.617 },
+    job: { ...job, related_skills: { listed: ['sql'], often_also: [{ skill: 'spark', probability: 0.4 }] } } }));
+  assert.match(checked, /Model check on the current 349 postings: its top 3 guesses find 68% .* finds 62%\./);
   for (const absent of [/Why this recommendation/, /Related skills/, /Experience level not confirmed/]) {
     assert.doesNotMatch(text(JobCard({ job })), absent);
   }

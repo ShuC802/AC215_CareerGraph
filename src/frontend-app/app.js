@@ -75,7 +75,7 @@ function PreferencesStep({ preferences, onChange, onBack, onMatch }) {
   );
 }
 
-function JobCard({ job }) {
+function JobCard({ job, model }) {
   const isPreliminary = job.action === 'preliminary';
   const counts = [['review','to check'],['reframe','to show more'],['build','missing']]
     .map(([type, word]) => [job.notes.filter(note => note.type === type).length, word])
@@ -104,7 +104,12 @@ function JobCard({ job }) {
       h('summary', null, h('strong', null, 'Related skills (experimental)')),
       h('p', { className:'note' }, `Postings that list ${job.related_skills.listed.join(', ')} often also list: `,
         h('strong', null, job.related_skills.often_also.map(item =>
-          `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · ')))
+          `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · '))),
+      // The API serves this model only while it passes its validation gate on the current postings.
+      model && h('p', { className:'note' }, `Model check on the current ${model.postings} postings: its top 3 ` +
+        `guesses find ${Math.round(model.recall_at_3 * 100)}% of a posting's hidden skills; guessing the most ` +
+        `common skills finds ${Math.round(model.baseline_recall_at_3 * 100)}%. This line is shown only while ` +
+        'the model beats that baseline.')
     ),
     h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗')
   );
@@ -183,7 +188,7 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
       planReady && h('div', { role:'tabpanel', hidden:shown !== 'plan' }, h(PlanPanel, { plan:result.plan, offline })),
       h('div', { role:showTabs ? 'tabpanel' : null, hidden:shown !== 'jobs' },
         result.jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
-          result.jobs.map(job => h(JobCard, { key:job.job_id, job })))
+          result.jobs.map(job => h(JobCard, { key:job.job_id, job, model:result.skill_model })))
     )
   );
 }

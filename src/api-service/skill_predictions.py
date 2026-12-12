@@ -18,6 +18,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src" / "skill-factor"))
 from skill_factor.data import build_dataset, compile_skill_patterns, mentioned_skills  # noqa: E402
 from skill_factor.evaluate import tune_and_fit_all  # noqa: E402
+from skill_factor.gate import gate  # noqa: E402
 from skill_factor.models import SkillPredictorBundle  # noqa: E402
 
 router = APIRouter(prefix="/experimental/skill-predictions", tags=["experimental"])
@@ -29,16 +30,34 @@ class SkillRequest(BaseModel):
 
 
 @functools.lru_cache(maxsize=2)
+def validation(jobs_path: Path | None = None, jds_path: Path | None = None) -> dict:
+    """The validation gate's report for one job catalog (skill_factor/gate.py): cross-validated on
+    that catalog's postings, passed only if the model beats the frequency baseline. Run once per
+    catalog (about 3 seconds of CPU for 232 postings). A crash counts as a fail."""
+    try:
+        return gate(REPO, jobs_path=jobs_path, jds_path=jds_path)
+    except Exception as exc:  # e.g. too few postings to make five employer-grouped folds
+        traceback.print_exc()
+        return {"passed": False, "error": str(exc)[:200]}
+
+
+@functools.lru_cache(maxsize=2)
 def predictor(jobs_path: Path | None = None, jds_path: Path | None = None) -> tuple[SkillPredictorBundle, dict] | None:
     """Fit the co-occurrence model once per job catalog, at its first request, from that catalog's
-    postings (default: the repository baseline). None when the catalog is too small to fit.
+    postings (default: the repository baseline). None when the model did not pass its validation
+    gate on these postings, or the catalog is too small to fit: then nothing is served.
 
     A release's files never change (fixed release ID, checked SHA-256), so a fit, or a failed fit,
     stays valid; the cache keeps two catalogs, so a new daily release replaces the oldest."""
     # ponytail: fitted in memory (under 1 second for 232 postings), so there is no stored
     # model file to keep in step with the data. Store a fitted model when the fit gets slow.
+    check = validation(jobs_path, jds_path)
+    if not check["passed"]:
+        return None
     try:
         dataset = build_dataset(REPO, jobs_path=jobs_path, jds_path=jds_path)
+        if dataset.source_sha256 != check["source_sha256"]:
+            raise RuntimeError("the fitted files are not the files the gate checked")
         models, _ = tune_and_fit_all(dataset)
     except Exception:  # e.g. too few postings for any skill to pass the vocabulary threshold
         traceback.print_exc()
@@ -49,10 +68,15 @@ def predictor(jobs_path: Path | None = None, jds_path: Path | None = None) -> tu
     return bundle, compile_skill_patterns(aliases)
 
 
+def files(catalog: Catalog | None) -> tuple[Path | None, Path | None]:
+    """The postings to fit and check: a catalog's files, or (None, None) for the repository baseline."""
+    return (catalog.jobs, catalog.jds) if catalog else (None, None)
+
+
 def related_skills(jd: dict, catalog: Catalog | None = None, top_k: int = 3) -> dict | None:
     """For one parsed posting: the known skills it lists, and the skills that often appear with them
     in the postings of its job catalog (no catalog: the repository baseline)."""
-    fitted = predictor(catalog.jobs, catalog.jds) if catalog else predictor()
+    fitted = predictor(*files(catalog))
     if fitted is None:
         return None
     bundle, patterns = fitted
@@ -63,23 +87,41 @@ def related_skills(jd: dict, catalog: Catalog | None = None, top_k: int = 3) -> 
     return {"listed": listed, "often_also": bundle.predict(listed, [], top_k=top_k)["top_predictions"]}
 
 
-def current_predictor() -> tuple[SkillPredictorBundle, dict]:
-    """The model for the job catalog that new requests use."""
+def current_catalog() -> Catalog:
     try:
-        catalog = load_catalog_release()
+        return load_catalog_release()
     except Exception as exc:  # e.g. no access to the configured store
         raise HTTPException(503, f"Job catalog is unavailable: {str(exc)[:200]}") from exc
-    fitted = predictor(catalog.jobs, catalog.jds)
+
+
+def current_predictor() -> tuple[SkillPredictorBundle, dict]:
+    """The model for the job catalog that new requests use."""
+    fitted = predictor(*files(current_catalog()))
     if fitted is None:
-        raise HTTPException(503, "The job catalog has too few postings to fit the model")
+        raise HTTPException(503, "The model for this job catalog did not pass its validation gate, "
+                                 "or the catalog is too small to fit. GET this address for the report.")
     return fitted
+
+
+def model_summary(catalog: Catalog | None = None) -> dict | None:
+    """For the matches page: the scores of the model behind the "Related skills" lines.
+    None when no model is served."""
+    check = validation(*files(catalog))
+    if not check["passed"] or predictor(*files(catalog)) is None:
+        return None
+    return {"postings": check["postings"], "recall_at_3": check["metrics"]["cooccurrence"]["recall_at_3"],
+            "baseline_recall_at_3": check["metrics"]["frequency"]["recall_at_3"]}
 
 
 @router.get("")
 def vocabulary() -> dict:
-    """The skills the model knows, and the hashes of the files it was fitted on."""
-    bundle, _ = current_predictor()
-    return {"experimental": True, "skills": bundle.vocabulary, "fitted_on_sha256": bundle.provenance}
+    """Whether a model is served for the current job catalog, its validation report (also when
+    it failed), the skills it knows, and the hashes of the files it was fitted on."""
+    paths = files(current_catalog())
+    fitted = predictor(*paths)
+    return {"experimental": True, "served": fitted is not None, "validation": validation(*paths),
+            "skills": fitted[0].vocabulary if fitted else [],
+            "fitted_on_sha256": fitted[0].provenance if fitted else {}}
 
 
 @router.post("")

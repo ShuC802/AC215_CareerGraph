@@ -295,9 +295,13 @@ def run_cross_validated_comparison(
     min_train_mentions: int = 6,
     mask_fraction: float = 0.5,
     n_masks_per_job: int = 3,
+    jobs_path=None,
+    jds_path=None,
 ) -> dict[str, Any]:
-    """Multi-seed employer-grouped 5-fold cross-validation across all unique postings."""
-    records, patterns, source_hashes = load_deduplicated_records(repo_root, smoke=False, seed=seeds[0])
+    """Multi-seed employer-grouped 5-fold cross-validation across all unique postings.
+    jobs_path and jds_path default to the repository baseline; a job release passes its own files."""
+    records, patterns, source_hashes = load_deduplicated_records(repo_root, smoke=False, seed=seeds[0],
+                                                                 jobs_path=jobs_path, jds_path=jds_path)
     candidate_skills = sorted(patterns.keys())
     grids = candidate_grids(smoke=False)
 

@@ -159,6 +159,7 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 | Every later change | Merge a pull request into `main`. `.github/workflows/cd.yml` runs all tests, builds and pushes the images (tagged with the commit SHA), rolls them out, and tests the public URL. A failed rollout is undone |
 | Pull requests | `.github/workflows/ci.yml`: lint, unit tests for every container with a coverage gate, HTTP integration tests against the running API, browser tests. Details: [TESTING.md](TESTING.md) |
 | Scale by hand | `kubectl -n careergraph scale deployment/api --replicas=3` ([demo steps](deploy/README.md#manual-scaling-the-ms5-demo)) |
+| ML workflow (skill model) | The model behind the "Related skills" line is retrained and checked automatically: in CI on every code or data change, and in the API on every new job release. It is served only when it beats a frequency baseline with 95% confidence on Recall@3 and log loss. Steps, thresholds and report: [skill model README](src/skill-factor/README.md#ml-workflow-retrain-evaluate-gate-deploy) |
 | Remove everything | `pulumi destroy` in `deploy/` |
 
 ## Known issues
@@ -189,6 +190,7 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 | Deployment to Kubernetes (GKE + Pulumi), scaling | [deploy/README.md](deploy/README.md) |
 | Job data the app reads (release format) | [RELEASE_CONTRACT.md](src/api-service/RELEASE_CONTRACT.md) |
 | Daily job pipeline | [cloud/README.md](cloud/README.md), [PARSING.md](src/job-pipeline/PARSING.md) |
+| Skill model: method, evaluation, validation gate (metrics and thresholds) | [src/skill-factor/README.md](src/skill-factor/README.md) |
 | Line classifier: training and serving (MS3) | [training](cloud/line_classifier_train/README.md), [serving](cloud/line_classifier_serve/README.md) |
 | **MS4 submission index** (every requirement → file and evidence) | [deliverables/MS4](deliverables/MS4/README.md) |
 | Earlier milestones | [MS3 deliverables](deliverables/README.md), [MS3 README](deliverables/MS3-README.md), [MS2 deliverables](deliverables/MS2-deliverables/README.md) |
@@ -202,6 +204,6 @@ uv run --no-sync --project src/api-service python -m pytest -q src/api-service/t
 ```
 
 Every pull request runs lint, unit tests for every container with a 75% coverage
-minimum, HTTP integration tests against the running API, and browser tests in
-GitHub Actions. Every merge to `main` runs the same checks, then builds the
+minimum, the skill model's validation gate, HTTP integration tests against the
+running API, and browser tests in GitHub Actions. Every merge to `main` runs the same checks, then builds the
 images and deploys them. Commands and details: [TESTING.md](TESTING.md).

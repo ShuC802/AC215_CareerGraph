@@ -160,22 +160,24 @@ def test_related_skills_are_fitted_on_the_release(client, store):
     assert client.get("/experimental/skill-predictions").json()["fitted_on_sha256"] == bundle.provenance
 
 
-def test_too_small_release_has_no_related_skills_and_is_fitted_once(client, monkeypatch):
-    fits = []
-    fit = skill_predictions.build_dataset
-    monkeypatch.setattr(skill_predictions, "build_dataset",
-                        lambda *args, **kwargs: fits.append(kwargs["jds_path"]) or fit(*args, **kwargs))
+def test_too_small_release_has_no_related_skills_and_is_checked_once(client):
+    checks = skill_predictions.validation.cache_info().misses
     created = client.post("/runs", data={"sample_resume": "true", "role_families": ["DS"],
                                          "levels": ["new_grad"]})
     assert wait_for(client, created.json()["run_id"])["status"] == "complete"
     for _ in range(2):   # each poll builds the cards again
-        cards = client.get(f"/runs/{created.json()['run_id']}/result").json()["jobs"]
-        assert cards and all(card["related_skills"] is None for card in cards)   # no baseline numbers
+        result = client.get(f"/runs/{created.json()['run_id']}/result").json()
+        assert result["jobs"] and all(card["related_skills"] is None for card in result["jobs"])   # no baseline numbers
+        assert result["skill_model"] is None
     catalog = catalog_module.load_catalog_release()
     assert api.related(PYTHON_JD, catalog) is None
-    assert client.get("/experimental/skill-predictions").status_code == 503
-    # 12 postings: no skill reaches the vocabulary threshold, and the failed fit is remembered.
-    assert fits == [catalog.jds]
+    # 12 postings: the validation gate cannot run, which counts as a fail, so no model is served.
+    report = client.get("/experimental/skill-predictions").json()
+    assert report["served"] is False and report["skills"] == []
+    assert report["validation"]["passed"] is False and "error" in report["validation"]
+    assert client.post("/experimental/skill-predictions", json={"skills": ["python"]}).status_code == 503
+    # The failed check is remembered: one check for every card and poll above.
+    assert skill_predictions.validation.cache_info().misses == checks + 1
 
 
 def test_make_release_refuses_overwrite_and_bad_ids(store):

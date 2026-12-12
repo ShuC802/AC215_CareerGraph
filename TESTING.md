@@ -50,12 +50,12 @@ recommendation quality, which still needs the online model.
 | LLM client over real HTTP | `shared/tests/test_llm_client_http.py`: a local server that speaks the OpenAI chat format, through the real `openai` library. Request fields and auth header, cache (no second request), settings change the cache key, 429 and 500 retried, 400 not retried, empty answers asked again, cut-off or non-JSON answers fail clearly and are not cached |
 | Command-line tools and data contracts | `src/recommender/tests/test_command_line.py` (report.py as the API runs it: ranked report, `.jsonl` input, missing requirements and contradictory results refused; all 13 fixture resumes get a valid report), `shared/tests/test_schema_validate.py` (examples pass; a quote not in the posting, files about different jobs, and a bad field are refused), `src/resume-extractor/tests/test_run_batch_checks.py` (the extraction scorer: an injected skill, lost lines, wrong counts and wrong employment types are reported) |
 | Shared infrastructure | `shared/tests/test_job_store.py` (snapshot import, hash checks, saved parses), `test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
-| API | `src/api-service/tests/test_app.py` (endpoints, validation, progressive results; the plan across jobs counts only trusted jobs within reach; the non-US location warning is checked against every location in the baseline jobs), `test_offline_flow.py` (full sample run end to end, saved-run reuse, upload refusal, mode switch), `test_skill_predictions.py` (related-skills routes and the card line) |
+| API | `src/api-service/tests/test_app.py` (endpoints, validation, progressive results; the plan across jobs counts only trusted jobs within reach; the non-US location warning is checked against every location in the baseline jobs), `test_offline_flow.py` (full sample run end to end, saved-run reuse, upload refusal, mode switch), `test_skill_predictions.py` (related-skills routes and the card line; a model that fails its validation gate, or whose check crashes, is not served, and the route still returns the report) |
 | Boilerplate filter | `src/api-service/tests/test_boilerplate.py`: 16 real boilerplate quotes are removed, 8 real requirements that share words with them are kept; `test_offline_flow.py` checks no boilerplate reaches the matcher |
-| Job catalog releases | `src/api-service/tests/test_release_flow.py`: the app reads jobs from a published release (`CAREERGRAPH_DATA_STORE`), pins it per request, rejects tampered files; related skills are fitted on the release, and a release too small to fit gives no related skills and the fit is tried only once; see `src/api-service/RELEASE_CONTRACT.md` |
+| Job catalog releases | `src/api-service/tests/test_release_flow.py`: the app reads jobs from a published release (`CAREERGRAPH_DATA_STORE`), pins it per request, rejects tampered files; related skills are fitted on the release, and a release too small to check gives no related skills and the check is tried only once; see `src/api-service/RELEASE_CONTRACT.md` |
 | Frontend components | `src/frontend-app/app.test.mjs` (14 tests): job card (action, coverage, notes and related skills closed until opened), plan panel (counts, empty state, offline sentence), matches page (stage name, error, Jobs and Plan tabs, when the plan is shown, saved result), preferences (role and level required), resume step (PDF/DOCX up to 10 MB, upload disabled offline). The polling in `App` is covered only by the browser tests |
 | Browser | `tests/e2e/test_user_flow.py`: continue is blocked until a resume is chosen; offline banner shown; role and level are required; the sample resume produces job cards with a valid action badge and job link; the plan across jobs (or its empty state) appears when matching is complete; going back keeps preferences |
-| Pipelines | `src/job-pipeline/tests/` (including Workday source retrieval and lifecycle/quality-gate regression), `cloud/line_classifier_train/test_steps.py`, `src/skill-factor/tests/`, plus compiling both Vertex AI pipeline definitions |
+| Pipelines | `src/job-pipeline/tests/` (including Workday source retrieval and lifecycle/quality-gate regression), `cloud/line_classifier_train/test_steps.py`, `src/skill-factor/tests/` (models, splits, evaluation; the validation gate passes only a model that beats the baseline on both metrics, and its command exits with code 1 on a fail), plus compiling both Vertex AI pipeline definitions |
 | Classifier serving | `cloud/line_classifier_serve/test_server.py` (real local HTTP server with a fake model; request validation and prediction response; no model weights or cloud calls) |
 | Classifier client | `src/job-pipeline/tests/test_classifier.py` (real fake HTTP endpoints, bounded retries, complete source validation, model-aware cache, optional backup, concurrent cache writes); [client guide](src/job-pipeline/CLASSIFIER.md) |
 | Prepared parsing (C) | `test_prepared_parsing.py` and `test_parsing_llm.py` in pipeline tests: authoritative queue, frozen versions, resume/reuse, carry-forward, mixed failures, actual worker termination/crash, level policy and real OpenAI-compatible fake HTTP; adapters are test-only, with production D intentionally absent. [Guide](src/job-pipeline/PARSING.md) |
@@ -199,7 +199,7 @@ Two workflows in `.github/workflows/`:
 | [`ci.yml`](.github/workflows/ci.yml) | every pull request, every push to a branch other than `main`, manually | checks only; no credentials, no model calls, nothing published |
 | [`cd.yml`](.github/workflows/cd.yml) | every push (merge) to `main`, manually | runs `ci.yml` on the merged code, then builds, pushes and deploys |
 
-**`ci.yml`** has three parallel jobs:
+**`ci.yml`** has four parallel jobs:
 
 1. **Lint**: ruff, then `npm ci` and ESLint.
 2. **Unit tests per container**: starts pgvector, installs locked dependencies,
@@ -211,7 +211,13 @@ Two workflows in `.github/workflows/`:
    coverage table to the run summary, uploads `coverage.xml` and `htmlcov/` as
    the `coverage-report` artifact, **fails below 75%**, and compiles the Vertex
    AI pipeline definitions.
-3. **Docker build + API integration + browser tests**: builds all images,
+3. **ML workflow: retrain and validate the skill model**: fits and
+   cross-validates the "Related skills" model on the repository postings and
+   applies its thresholds (`python -m skill_factor gate`). The report is in the
+   run summary and the `skill-model-report` artifact. A fail stops the
+   deployment, because `cd.yml` needs this workflow to pass. Thresholds:
+   [skill model README](src/skill-factor/README.md#ml-workflow-retrain-evaluate-gate-deploy).
+4. **Docker build + API integration + browser tests**: builds all images,
    starts the app with `CAREERGRAPH_OFFLINE=1`, runs the HTTP integration tests
    (`tests/integration/`) against the exposed API at `http://127.0.0.1:8000` and
    through the frontend proxy, then the Playwright tests against

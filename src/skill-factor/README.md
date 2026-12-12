@@ -3,7 +3,8 @@
 Given the skills a job posting lists, this library ranks the other skills that
 most often appear with them. It is a library with tests. The app shows its
 output on each job card and serves it on one experimental API route (see
-"In the app" below). No cloud workflow uses it.
+"In the app" below). The model is retrained and checked automatically, and it is
+shown only while it passes its validation gate (see "ML workflow" below).
 
 ## Method
 
@@ -41,6 +42,52 @@ training and the test part. Results are from 3 seeds of 5-fold cross-validation.
 Paired difference, co-occurrence minus frequency, with a 95% interval from
 resampling employers: log loss `-0.0295` (`[-0.0364, -0.0229]`); Recall@3
 `+0.0592` (`[+0.0410, +0.0782]`).
+
+## ML workflow: retrain, evaluate, gate, deploy
+
+The model has no stored file. It is fitted from a set of job postings in under
+a second, so "retraining" is a new fit, and "deployment" is the API serving the
+new fit. One function, `gate()` in `skill_factor/gate.py`, runs four steps on
+one set of postings:
+
+| Step | What it does |
+|---|---|
+| Preprocess | Finds the skills in each posting with the alias patterns, removes exact duplicate postings |
+| Train | Fits both methods inside employer-grouped cross-validation (3 seeds x 5 folds) |
+| Evaluate | Hides half the skills of each held-out posting and scores the predictions: Recall@3 and masked log loss |
+| Gate | Compares the co-occurrence model with the frequency baseline, using the thresholds below |
+
+**Thresholds** (all must hold; constants at the top of `gate.py`):
+
+| Check | Threshold | Repository postings today |
+|---|---|---|
+| `postings`: unique postings | at least 100 | 232 |
+| `recall_at_3_gain`: Recall@3, co-occurrence minus frequency | the whole 95% interval is above 0 | `+0.0592` (`+0.0410` to `+0.0782`) |
+| `masked_log_loss_change`: log loss, co-occurrence minus frequency | the whole 95% interval is below 0 | `-0.0295` (`-0.0364` to `-0.0229`) |
+
+The intervals come from resampling employers. In words: the model is served
+only when it is better than counting how common each skill is, on both metrics,
+with 95% confidence. There is no fixed Recall@3 floor, because that number
+depends on how many skills the alias table knows (a longer alias table makes
+the task harder for both methods), while the gain over the baseline does not.
+
+**What starts it, and what a fail does:**
+
+| Trigger | Where it runs | On a fail |
+|---|---|---|
+| A change to the code or the repository data (every push and pull request) | CI job "ML workflow: retrain and validate the skill model" (`.github/workflows/ci.yml`), on the repository postings | The job fails. `cd.yml` needs CI to pass, so nothing is built or deployed |
+| New data: a new job release | The API, at the first request after it loads the release (`validation()` in `src/api-service/skill_predictions.py`), on that release's postings; about 3 seconds, once per release | No "Related skills" line on any card, and the prediction route returns HTTP `503`. The rest of the app is not affected |
+
+The report (every check, the scores, the hashes of the data files) is in the CI
+run summary and the `skill-model-report` artifact, and for the running app at
+`GET /experimental/skill-predictions` (`served`, `validation`), also when the
+model failed. A crash during the check counts as a fail.
+
+```bash
+PYTHONPATH=src/skill-factor uv run --no-sync --project src/skill-factor python -m skill_factor gate
+```
+
+The command prints the report and exits with code 1 on a fail.
 
 ## Run
 
@@ -86,19 +133,23 @@ curl -sS -X POST http://127.0.0.1:8080/api/experimental/skill-predictions \
   same alias patterns that found skills in the postings.
 - `ignored` lists request entries that are not among the model's skills.
   A request with no known skill returns HTTP `422`.
-- `GET` on the same address lists the model's skills and the hashes of the
-  three data files the model was fitted on.
+- `GET` on the same address says whether a model is served (`served`), gives
+  the validation report (`validation`), and lists the model's skills and the
+  hashes of the three data files the model was fitted on.
 
 The skill list depends on the catalog: a skill is kept only when at least 7
 of the training postings mention it and at least 7 do not. The numbers in this
 README, including the 26 skills and the example answer above, are for the
-repository baseline. The model fitted on a published release was not evaluated.
+repository baseline. The model fitted on a published release is evaluated by
+the gate when the API loads that release; its scores are in the `GET` answer
+and in the "Related skills" section of each job card.
 
-The model is fitted in memory at the first request (under one second), from
+The model is checked and then fitted in memory at the first request, from
 the postings of the job catalog the cards come from: the repository baseline,
 or the published release when `CAREERGRAPH_DATA_STORE` is set. No model file is
-stored. A release too small to fit gives no "Related skills" line, and the
-routes return HTTP `503`, as they do when the release store cannot be read.
+stored. A release whose model fails the gate, or that is too small to check,
+gives no "Related skills" line, and the `POST` route returns HTTP `503`. Both
+routes return `503` when the release store cannot be read.
 
 ## Files
 
@@ -107,6 +158,7 @@ routes return HTTP `503`, as they do when the release store cannot be read.
 | `skill_factor/models.py` | The two methods, and a bundle that maps skill names to ranked predictions |
 | `skill_factor/data.py` | Skill extraction, duplicate removal, employer-grouped splits, hidden-entry test cases |
 | `skill_factor/evaluate.py` | Scoring, tuning, cross-validation, the paired comparison |
+| `skill_factor/gate.py` | The validation gate: thresholds, decision, report |
 
 ## Limits
 
@@ -116,6 +168,10 @@ routes return HTTP `503`, as they do when the release store cannot be read.
 - Two logistic factor models were also tested. Neither gave a clear gain over
   counting, so they are not included.
 - The folder name `skill-factor` is left over from that earlier work.
+- The gate compares the model with a simple baseline on the same postings. It
+  does not show that the "Related skills" line helps a job seeker.
+- The API checks each release in the pod that loads it, so two pods each run
+  the check once. A release is small, so the check is not a separate cloud job.
 - A Vertex AI job and a pipeline exist for this library in an earlier working
   version. They are not part of this branch.
 - The route adds NumPy and SciPy to the API image (about 235 MB).

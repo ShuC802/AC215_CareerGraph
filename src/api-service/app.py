@@ -26,7 +26,7 @@ from boilerplate import VERSION as BOILERPLATE_VERSION, strip_boilerplate  # noq
 from careergraph_jobs.storage import ObjectStore  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
 from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
-from skill_predictions import related_skills, router as skill_predictions_router  # noqa: E402
+from skill_predictions import model_summary, related_skills, router as skill_predictions_router  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
@@ -141,6 +141,16 @@ def related(jd: dict, catalog: Catalog | None = None) -> dict | None:
         return None
 
 
+def skill_model(catalog: Catalog | None = None) -> dict | None:
+    """The validation scores of the model behind the "Related skills" lines; None when none is served.
+    Like those lines, it must never break the matches page."""
+    try:
+        return model_summary(catalog)
+    except Exception:
+        traceback.print_exc()
+        return None
+
+
 PLAN_SIZE = 5
 
 
@@ -205,7 +215,8 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
-            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id)}
+            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id),
+            "skill_model": skill_model(catalog)}
 
 
 def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:

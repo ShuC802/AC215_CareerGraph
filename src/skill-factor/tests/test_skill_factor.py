@@ -1,7 +1,8 @@
-"""Tests for the skill co-occurrence library: the models, the splits, and the evaluation."""
+"""Tests for the skill co-occurrence library: the models, the splits, the evaluation, and the validation gate."""
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -17,7 +18,9 @@ from skill_factor.data import (  # noqa: E402
     UNKNOWN_ENTRY,
     build_dataset,
 )
+from skill_factor import __main__ as cli  # noqa: E402
 from skill_factor.evaluate import compare_models, tune_and_fit_all  # noqa: E402
+from skill_factor.gate import MIN_POSTINGS, decide  # noqa: E402
 from skill_factor.models import (  # noqa: E402
     CooccurrenceModel,
     FrequencyBaseline,
@@ -127,3 +130,51 @@ def test_tuning_and_comparison_run_on_the_small_dataset():
         assert 0.0 <= m["recall_at_3"] <= 1.0
     low, high = comparison["cooccurrence_vs_frequency"]["masked_log_loss_cooc_minus_freq"]["ci95"]
     assert low <= high
+
+
+# ---------------------------------------------------------------- validation gate
+
+def cross_validation(recall_ci, loss_ci, postings=232):
+    """A cross-validation result with the given paired intervals (co-occurrence minus frequency)."""
+    scores = {"recall_at_3": 0.6, "masked_log_loss": 0.25}
+    return {"summary": {"frequency": scores, "cooccurrence": scores},
+            "cooccurrence_vs_frequency": {
+                "recall_at_3_cooc_minus_freq": {"delta_b_minus_a": sum(recall_ci) / 2, "ci95": list(recall_ci)},
+                "masked_log_loss_cooc_minus_freq": {"delta_b_minus_a": sum(loss_ci) / 2, "ci95": list(loss_ci)}},
+            "protocol": {"deduplicated_jobs": postings, "employers": 117, "total_outer_evaluations": 15,
+                         "source_sha256": {}}}
+
+
+def test_gate_passes_only_a_model_that_beats_the_baseline_on_both_metrics():
+    def failed(report):
+        return [check["check"] for check in report["checks"] if not check["passed"]]
+
+    better = decide(cross_validation(recall_ci=(0.04, 0.08), loss_ci=(-0.04, -0.02)))
+    assert better["passed"] and failed(better) == []
+    # An interval that contains zero is not "better with 95% confidence".
+    same_recall = decide(cross_validation(recall_ci=(-0.01, 0.08), loss_ci=(-0.04, -0.02)))
+    assert not same_recall["passed"] and failed(same_recall) == ["recall_at_3_gain"]
+    worse_loss = decide(cross_validation(recall_ci=(0.04, 0.08), loss_ci=(-0.01, 0.02)))
+    assert not worse_loss["passed"] and failed(worse_loss) == ["masked_log_loss_change"]
+    too_few = decide(cross_validation(recall_ci=(0.04, 0.08), loss_ci=(-0.04, -0.02), postings=MIN_POSTINGS - 1))
+    assert not too_few["passed"] and failed(too_few) == ["postings"]
+    assert decide(cross_validation((0.04, 0.08), (-0.04, -0.02), postings=MIN_POSTINGS))["passed"]
+
+
+def test_gate_passes_on_the_repository_postings_and_the_command_reports_it(tmp_path, monkeypatch, capsys):
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert cli.main(["gate", "--report", str(tmp_path / "report.json")]) == 0
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert report["passed"] and report["postings"] == 232 and report["folds"] == 15
+    assert set(report["source_sha256"]) == {"data/jobs/job.json", "data/processed/jd_requirements.jsonl",
+                                            "data/aliases.json"}
+    assert "Skill model gate: PASS" in capsys.readouterr().out
+    assert "| recall_at_3_gain |" in summary.read_text(encoding="utf-8")
+
+
+def test_gate_command_exits_with_1_when_the_model_fails(monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(cli, "gate", lambda repo: decide(cross_validation((-0.01, 0.08), (-0.04, -0.02))))
+    assert cli.main(["gate"]) == 1
+    assert "Skill model gate: FAIL" in capsys.readouterr().out
