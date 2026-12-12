@@ -11,7 +11,7 @@ Internet ──► static IP ──► Service "frontend" (LoadBalancer, port 80
                      Service "api" (internal only, port 8000)
                               │
                      api pods ×2 ──► Vertex AI (LLM, embeddings)
-                         │      ──► gs://ms3_data_ingestion/careergraph   job releases (read only)
+                         │      ──► gs://ms3-run-513900-careergraph/careergraph-v6   job releases (read only)
                          └──────► gs://<project>-careergraph-runs/runs    run status + results, shared by all api pods
 ```
 

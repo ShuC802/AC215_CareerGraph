@@ -63,7 +63,7 @@ citizenship restriction in its title, is also Needs review. Exact rules:
 Uses **your own** Google Cloud project: billing, the Vertex AI API, and the
 `gpt-oss-120b` model in Model Garden enabled. Never use a teammate's project.
 Reading the daily job data also needs read access to
-`gs://ms3_data_ingestion/careergraph` (ask the team).
+`gs://ms3-run-513900-careergraph/careergraph-v6` (ask the team).
 
 **Once** (PowerShell; replace `YOUR_PROJECT_ID`, which `gcloud projects list` shows;
 this writes a new `.env`):
@@ -73,7 +73,7 @@ gcloud auth application-default login
 gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 @"
 GCP_PROJECT_ID=YOUR_PROJECT_ID
-CAREERGRAPH_DATA_STORE=gs://ms3_data_ingestion/careergraph
+CAREERGRAPH_DATA_STORE=gs://ms3-run-513900-careergraph/careergraph-v6
 GOOGLE_APPLICATION_CREDENTIALS_FILE=$env:APPDATA\gcloud\application_default_credentials.json
 "@ | Set-Content .env
 ```
@@ -85,7 +85,7 @@ gcloud auth application-default login
 gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 cat > .env <<EOF
 GCP_PROJECT_ID=YOUR_PROJECT_ID
-CAREERGRAPH_DATA_STORE=gs://ms3_data_ingestion/careergraph
+CAREERGRAPH_DATA_STORE=gs://ms3-run-513900-careergraph/careergraph-v6
 GOOGLE_APPLICATION_CREDENTIALS_FILE=$HOME/.config/gcloud/application_default_credentials.json
 EOF
 ```
