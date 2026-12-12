@@ -24,15 +24,15 @@ def vertex_openai_url() -> str:
 
 
 @dsl.container_component
-def collect_component(store: str, run_id: str, workers: int):
+def collect_component(store: str, run_id: str, workers: int, providers: str):
     return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "collect", "--run-id", run_id, "--workers", workers])
+        args=["--store", store, "collect", "--run-id", run_id, "--workers", workers, "--providers", providers])
 
 
 @dsl.container_component
-def state_component(store: str, run_id: str):
+def state_component(store: str, run_id: str, accept_degraded: str):
     return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "state", "--run-id", run_id])
+        args=["--store", store, "state", "--run-id", run_id, "--accept-degraded", accept_degraded])
 
 
 @dsl.container_component
@@ -62,13 +62,14 @@ def publish_parsed_component(store: str, run_id: str, project: str):
               description="Collect today's jobs, update the ledger, parse, then publish the app release")
 def daily_pipeline(store: str, run_id: str, model: str, project: str, classifier_url: str,
                    max_failure_rate: float = 0.05, max_carry_rate: float = 0.2,
-                   job_timeout: float = 300.0, concurrency: int = 4,
+                   job_timeout: float = 300.0, concurrency: int = 8,
                    classifier_backup_url: str = "", max_attempts: int = 3,
                    classifier_timeout: float = 30.0, llm_timeout: float = 60.0,
-                   parser: str = "v6", collect_workers: int = 6):
-    collected = collect_component(store=store, run_id=run_id, workers=collect_workers)
+                   parser: str = "v6", collect_workers: int = 6, accept_degraded: str = "",
+                   providers: str = ""):
+    collected = collect_component(store=store, run_id=run_id, workers=collect_workers, providers=providers)
     collected.set_cpu_limit("2").set_memory_limit("2Gi")
-    queued = state_component(store=store, run_id=run_id).after(collected)
+    queued = state_component(store=store, run_id=run_id, accept_degraded=accept_degraded).after(collected)
     parsed = parse_prepared_component(store=store, run_id=run_id, model=model,
         classifier_url=classifier_url,
         max_failure_rate=max_failure_rate, max_carry_rate=max_carry_rate,

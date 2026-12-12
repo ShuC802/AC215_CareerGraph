@@ -59,3 +59,31 @@ def test_retry_after_submit_uses_existing_vertex_job(tmp_path, monkeypatch):
     assert len(created) == 3  # New object, retry object, fetched existing object.
     assert launch(store, **kwargs) == first  # Marker fast path.
     assert len(submitted) == 1
+
+
+def test_second_attempt_is_a_new_vertex_job_that_can_accept_a_red_run(tmp_path, monkeypatch):
+    from google.cloud import aiplatform
+
+    jobs = []
+
+    class FakePipelineJob:
+        def __init__(self, **kwargs):
+            jobs.append(kwargs)
+            self.resource_name = "projects/p/locations/us-central1/pipelineJobs/" + kwargs["job_id"]
+
+        def submit(self, *, service_account):
+            pass
+
+    monkeypatch.setattr(aiplatform, "init", lambda **kwargs: None)
+    monkeypatch.setattr(aiplatform, "PipelineJob", FakePipelineJob)
+    store = ObjectStore(str(tmp_path))
+    kwargs = dict(project="p", region="us-central1", model="m", run_id="run_2026-12-12",
+                  classifier_url="https://c.example", template_path="gs://b/spec.yaml",
+                  pipeline_root="gs://b/root", service_account="sa@p.iam.gserviceaccount.com")
+    first = launch(store, **kwargs)
+    second = launch(store, **kwargs, attempt=2, accept_degraded=True)
+    assert first["pipeline_job"] != second["pipeline_job"] and second["pipeline_job"].endswith("-a2")
+    assert jobs[0]["parameter_values"]["accept_degraded"] == ""
+    assert jobs[1]["parameter_values"]["accept_degraded"] == "true"
+    assert jobs[1]["parameter_values"]["run_id"] == "run_2026-12-12"     # same data, collect is reused
+    assert store.exists("runs/run_2026-12-12/pipeline_job-a2.json")

@@ -144,14 +144,15 @@ def queue_row(row: dict, snapshot_id: str) -> dict:
     return {**job, "lifecycle_status": row["status"], "change": row["change"]}
 
 
-def state(store: ObjectStore, run_id: str) -> dict:
+def state(store: ObjectStore, run_id: str, accept: bool = False) -> dict:
+    """``accept``: promote this run even if it is red (after a person reviewed it)."""
     summary_key = f"runs/{run_id}/summary.json"
     if store.exists(summary_key):
         summary = store.read_json(summary_key)       # retry: decide again only whether to promote
         pointer = store.read_json(POINTER) if store.exists(POINTER) else {}
         if pointer.get("run_id") == run_id:
             return summary
-        if summary["quality"]["status"] == "degraded" and not accepted(run_id):
+        if summary["quality"]["status"] == "degraded" and not (accept or accepted(run_id)):
             raise StateDegraded(_degraded_message(run_id, summary))
         return _promote(store, run_id, summary)
     today = run_date(run_id)
@@ -208,7 +209,7 @@ def state(store: ObjectStore, run_id: str) -> dict:
         "run_id": run_id, "level": summary["quality"]["level"],
         "line": f"{summary['quality']['level'].upper()} {run_id}: state only; {reasons(summary['quality'])}"},
         create_only=False)   # publish replaces this with the full line
-    if summary["quality"]["status"] == "degraded" and not accepted(run_id):
+    if summary["quality"]["status"] == "degraded" and not (accept or accepted(run_id)):
         raise StateDegraded(_degraded_message(run_id, summary))
     return _promote(store, run_id, summary)
 

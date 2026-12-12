@@ -1,6 +1,6 @@
 # Daily job pipeline
 
-Cloud Scheduler starts the `careergraph-job-launcher` Cloud Run job once a day. The launcher
+Cloud Scheduler starts the `careergraph-daily-launcher` Cloud Run job once a day (deploy: `cloud/README.md`). The launcher
 submits one Vertex pipeline run, `careergraph-daily`, with run ID `run_YYYY-MM-DD`:
 
 | Step | Command | Reads | Writes |
@@ -38,7 +38,8 @@ running again, parse resumes, and publish reuses an existing release.
   | RED | not published, app keeps yesterday's release | Greenhouse/Ashby/Lever/SmartRecruiters OK < 95%; their failures grow by > max(20, 25%); > max(25, 25% of live) jobs close at once; live jobs fall below half; parse failures > 5%; embedding failures > 5%; release below half of the live one |
 
   A red state step keeps `state/current.json` on the last good run and fails, so the Vertex run
-  turns red. After review, set `CAREERGRAPH_ACCEPT_DEGRADED=<run_id>` and retry to accept it.
+  turns red. After review, accept it with `bash scripts/setup.sh accept <run_id>` (attempt 2 of the
+  same run; collect is reused), or by hand with `CAREERGRAPH_ACCEPT_DEGRADED=<run_id>`.
   Per-company failure streaks are in `state/<run_id>/health.json`.
 * **Publishing** (`release.py`): jobs that require more than 2 years are excluded; embeddings
   are made only for new text; a release with fewer than half of the live release's jobs is

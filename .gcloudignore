@@ -1,0 +1,18 @@
+# What `gcloud builds submit .` uploads. Unlike .gitignore, this keeps
+# cloud/line_classifier_serve/model/ (the v5 checkpoints setup.sh stages for the build).
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.ruff_cache/
+.coverage*
+deliverables/
+docs/
+*credentials*.json
+*service-account*.json

@@ -1,9 +1,7 @@
-# gcloud builds submit --config cloud/line_classifier_serve/cloudbuild.yaml \
-#   --substitutions _IMAGE=<region>-docker.pkg.dev/<project>/<repo>/line-classifier-v5:<tag>,_MODELS=gs://<bucket>/careergraph/ml/line-classifier/v5 .
+# Build the v5 classifier image. Run from the repository root after the three checkpoints are in
+# cloud/line_classifier_serve/model/ (scripts/setup.sh copies them there from MODELS_URI):
+#   gcloud builds submit --config cloud/line_classifier_serve/cloudbuild.yaml --substitutions _IMAGE=... .
 steps:
-  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
-    entrypoint: bash
-    args: ["-c", "mkdir -p cloud/line_classifier_serve/model && gsutil cp ${_MODELS}/model3label_v5_s*.pt cloud/line_classifier_serve/model/"]
   - name: gcr.io/cloud-builders/docker
     args: [build, --file, cloud/line_classifier_serve/Dockerfile, --tag, "${_IMAGE}", .]
 images:

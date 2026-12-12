@@ -27,8 +27,9 @@ def main() -> None:
     collect_cli.add_argument("--workers", type=int, default=6)
     collect_cli.add_argument("--limit", type=int, help="Only the first N companies (testing)")
     collect_cli.add_argument("--providers", help="Comma-separated ATS to poll (default: all but workday)")
-    commands.add_parser("state", help="Compare with the ledger and write the parse queue").add_argument(
-        "--run-id", required=True)
+    state_cli = commands.add_parser("state", help="Compare with the ledger and write the parse queue")
+    state_cli.add_argument("--run-id", required=True)
+    state_cli.add_argument("--accept-degraded", default="", help="'true' to promote a reviewed red run")
     launch_cli = commands.add_parser("launch")
     launch_cli.add_argument("--project", required=True)
     launch_cli.add_argument("--region", default="us-central1")
@@ -37,6 +38,10 @@ def main() -> None:
     launch_cli.add_argument("--pipeline-root", required=True)
     launch_cli.add_argument("--service-account", required=True)
     launch_cli.add_argument("--run-id")
+    launch_cli.add_argument("--attempt", type=int, default=1, help="2, 3 ...: submit the same run again")
+    launch_cli.add_argument("--accept-degraded", action="store_true", help="Accept a reviewed red run")
+    launch_cli.add_argument("--providers", default=os.getenv("CAREERGRAPH_PROVIDERS", ""),
+                            help="ATS to poll, comma-separated (default: all but workday)")
     parsing = commands.add_parser("parse")
     parsing.add_argument("--run-id", required=True)
     parsing.add_argument("--model", required=True)
@@ -52,7 +57,7 @@ def main() -> None:
         command.add_argument("--backup-url", default=os.getenv("CAREERGRAPH_CLASSIFIER_BACKUP_URL") or None)
     parsing.add_argument("--parse-run-id", help="Resume this frozen parsing run, even if endpoint metadata is unavailable")
     parsing.add_argument("--job-timeout", type=float, default=300)
-    parsing.add_argument("--concurrency", type=int, default=2)
+    parsing.add_argument("--concurrency", type=int, default=8)
     parsing.add_argument("--max-attempts", type=int, default=3)
     parsing.add_argument("--classifier-timeout", type=float, default=30)
     parsing.add_argument("--llm-timeout", type=float, default=60)
@@ -65,12 +70,13 @@ def main() -> None:
     if args.command == "collect":
         result = collect(store, args.run_id, workers=args.workers, limit=args.limit, providers=args.providers)
     elif args.command == "state":
-        result = state(store, args.run_id)
+        result = state(store, args.run_id, accept=args.accept_degraded.strip().lower() in {"true", "1", args.run_id})
     elif args.command == "launch":
         result = launch(store, project=args.project, region=args.region, model=args.model,
                         template_path=args.template, pipeline_root=args.pipeline_root,
                         service_account=args.service_account, run_id=args.run_id,
-                        classifier_url=args.classifier_url, classifier_backup_url=args.backup_url)
+                        classifier_url=args.classifier_url, classifier_backup_url=args.backup_url,
+                        attempt=args.attempt, accept_degraded=args.accept_degraded, providers=args.providers)
     elif args.command == "parse":
         config = ParseConfig(model=args.model,
             classifier_url=args.classifier_url, backup_url=args.backup_url or None,
