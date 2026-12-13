@@ -265,7 +265,8 @@ def main() -> int:
     ap.add_argument("--as-of", type=date.fromisoformat, default=date.today(), help="date used for 'Present' and enrollment")
     ap.add_argument("--judgments", type=Path, help="saved LLM judgments (offline replay)")
     ap.add_argument("--offline", action="store_true", help="do not call the LLM; LLM-routed requirements -> uncertain")
-    ap.add_argument("--workers", type=int, default=2, help="jobs judged in parallel (Vertex throttles above ~2-4)")
+    ap.add_argument("--workers", type=int, default=2, help="jobs judged in parallel; the API passes CAREERGRAPH_MATCH_WORKERS (default 6). "
+                         "Too many gives HTTP 429 from Vertex, which llm_client retries with waits")
     args = ap.parse_args()
 
     resume = ResumeProfile.model_validate_json(args.resume.read_text(encoding="utf-8")).model_dump()

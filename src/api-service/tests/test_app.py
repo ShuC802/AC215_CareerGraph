@@ -98,6 +98,7 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
                            {"resume_id": run_id, "evidence": [{"source_text": "Python"}]})
         elif stage == "matching":
             assert ("--context" in args) == rag
+            assert args[args.index("--workers") + 1] == "6"                      # was a fixed 2
             if rag:
                 context_path = Path(args[args.index("--context") + 1])
                 assert json.loads(context_path.read_text(encoding="utf-8")) == retrieval["context"]
@@ -282,3 +283,31 @@ def test_a_posting_with_only_duties_is_assessed_with_a_warning(monkeypatch):
     nothing = [{"id": "R1", "priority": "preferred", "section": "Nice to have"}]
     card = api.view(_catalog(monkeypatch, ["Co"], nothing))["jobs"][0]
     assert card["action"] == "needs_review" and card["required_coverage"] is None
+
+
+def test_match_workers_come_from_the_environment(monkeypatch):
+    monkeypatch.delenv("CAREERGRAPH_MATCH_WORKERS", raising=False)
+    assert api.match_workers() == 6
+    monkeypatch.setenv("CAREERGRAPH_MATCH_WORKERS", "9")
+    assert api.match_workers() == 9
+    monkeypatch.setenv("CAREERGRAPH_MATCH_WORKERS", "0")
+    assert api.match_workers() == 1          # never zero workers
+
+
+def test_postings_with_stated_requirements_come_before_duty_only_ones(monkeypatch):
+    """Seen live: a posting with no requirements, scored 92% on its duties, was the first card."""
+    jobs = [{"job_id": job_id, "snapshot_id": "s1", "company": company, "title": "Data Scientist",
+             "location": None, "source": {"url": "https://example.com"}, "role_family": "DS", "level": "new_grad"}
+            for job_id, company in [("duty", "Koah"), ("req", "Triumph")]]
+    jds = {"duty": {"job_id": "duty", "requirements": [{"id": "R1", "priority": "preferred", "section": "What you'll do"}]},
+           "req": {"job_id": "req", "requirements": [{"id": "R1", "priority": "required", "section": None}]}}
+    monkeypatch.setattr(api, "catalog_rows", lambda catalog=None: (jobs, jds))
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: None)
+    report = {"resume_id": "r1", "jobs_within_reach": [], "jobs": [
+        {"job_id": "duty", "rank": 1, "action": "apply", "eligibility": "met", "required_coverage": 0.92,
+         "notes": [], "more_notes": 0},
+        {"job_id": "req", "rank": 2, "action": "apply", "eligibility": "met", "required_coverage": 0.71,
+         "notes": [], "more_notes": 0}]}
+    cards = api.view(report)["jobs"]
+    assert [card["company"] for card in cards] == ["Triumph", "Koah"]
+    assert cards[1]["action"] == "apply"                      # same advice, lower place
