@@ -149,7 +149,10 @@ waits for five good answers in a row from the public URL before its smoke test.
 
 Edit `__main__.py`, then `pulumi preview` (shows what would change) and `pulumi up`.
 New app versions do **not** go through Pulumi: CD changes the image tag with
-`kubectl set image`, and Pulumi is told to leave the image alone.
+`kubectl set image`. `pulumi up` asks the cluster (with `kubectl`, so run
+`get-credentials` first in a new Cloud Shell) which images are running and keeps
+them, so a configuration change never rolls the app back. `imageTag` is only
+used for the very first deployment.
 
 Check the program without Google Cloud (mocked resources; CI runs this too):
 `uv run --no-project --with-requirements deploy/requirements.txt --with pytest python -m pytest -q deploy/test_program.py`.

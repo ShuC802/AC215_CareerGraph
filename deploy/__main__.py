@@ -7,8 +7,12 @@
                 api Deployment + internal Service, frontend Deployment + public LoadBalancer Service
 
 Settings come from `pulumi config` (see README.md in this folder). After the first `pulumi up`,
-the CD workflow (.github/workflows/cd.yml) changes only the image tags; Pulumi ignores those.
+the CD workflow (.github/workflows/cd.yml) changes only the image tags (kubectl set image).
+`pulumi up` reads the images that are running and keeps them, so it never rolls back a release.
 """
+
+import os
+import subprocess
 
 import pulumi
 import pulumi_gcp as gcp
@@ -18,7 +22,7 @@ config = pulumi.Config()
 gcp_config = pulumi.Config("gcp")
 project = gcp_config.require("project")
 region = gcp_config.get("region") or "us-central1"
-image_tag = config.require("imageTag")                      # commit SHA of images CD already pushed
+image_tag = config.get("imageTag")       # first deployment only: commit SHA of images CD already pushed
 registry = config.get("registry") or f"{region}-docker.pkg.dev/{project}/careergraph"
 data_store = config.get("dataStore") or "gs://ms3-run-513900-careergraph/careergraph-v6"   # job releases, written daily by the job pipeline (read only)
 llm_model = config.get("llmModel") or "openai/gpt-oss-120b-maas"
@@ -29,6 +33,36 @@ frontend_replicas = config.get_int("frontendReplicas") or 1
 keep_http_ip = config.get_bool("keepHttpEntry")
 keep_http_ip = True if keep_http_ip is None else keep_http_ip
 namespace_name = "careergraph"
+
+
+def running_image(deployment: str) -> str | None:
+    """The image a Deployment runs now (set by CD), read with kubectl; None if there is none yet.
+
+    Using it keeps every `pulumi up` on the release CD deployed last. Pulumi's own record only
+    knows the image of the first deployment, so without this an update would roll the app back."""
+    if os.environ.get("CAREERGRAPH_PULUMI_TEST"):
+        return None
+    try:
+        found = subprocess.run(["kubectl", "-n", namespace_name, "get", "deployment", deployment, "-o",
+                                "jsonpath={.spec.template.spec.containers[0].image}"],
+                               capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    image = found.stdout.strip()
+    return image if found.returncode == 0 and image else None
+
+
+def image_for(deployment: str) -> str:
+    image = running_image(deployment)
+    if image:
+        pulumi.log.info(f"{deployment}: keeping the running image {image}")
+        return image
+    if not image_tag:
+        raise ValueError(f"No running {deployment} Deployment found with kubectl. Either run "
+                         "`gcloud container clusters get-credentials ...` first, or (first deployment) "
+                         "`pulumi config set imageTag <commit SHA>`.")
+    pulumi.log.warn(f"{deployment}: no running Deployment found; using imageTag {image_tag}")
+    return f"{registry}/{deployment}:{image_tag}"
 ksa_name = "careergraph-api"
 
 # ---------------------------------------------------------------- Google Cloud
@@ -124,9 +158,10 @@ ksa = k8s.core.v1.ServiceAccount(
     opts=in_namespace,
 )
 
-# CD changes only the image (kubectl set image); a later `pulumi up` must not roll it back.
-keep_cd_image = pulumi.ResourceOptions(provider=provider, depends_on=[namespace, ksa],
-                                       ignore_changes=["spec.template.spec.containers[0].image"])
+deployment_opts = pulumi.ResourceOptions(provider=provider, depends_on=[namespace, ksa])
+# CD's `kubectl set image` owns the image field afterwards; patchForce lets Pulumi set it again.
+# The value is the running image (image_for), so taking the field back changes nothing.
+take_image_field = {"pulumi.com/patchForce": "true"}
 
 locked_down = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True,
                "capabilities": {"drop": ["ALL"]}}
@@ -134,7 +169,7 @@ locked_down = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True
 api_labels = {"app": "api"}
 api = k8s.apps.v1.Deployment(
     "api",
-    metadata={"name": "api", "namespace": namespace_name},
+    metadata={"name": "api", "namespace": namespace_name, "annotations": take_image_field},
     spec={
         "replicas": api_replicas,
         "selector": {"matchLabels": api_labels},
@@ -149,7 +184,7 @@ api = k8s.apps.v1.Deployment(
                 "securityContext": {"runAsNonRoot": True, "runAsUser": 10001, "fsGroup": 10001},
                 "containers": [{
                     "name": "api",
-                    "image": f"{registry}/api:{image_tag}",
+                    "image": image_for("api"),
                     "ports": [{"containerPort": 8000}],
                     "env": [
                         {"name": "GCP_PROJECT_ID", "value": project},
@@ -182,7 +217,7 @@ api = k8s.apps.v1.Deployment(
             },
         },
     },
-    opts=keep_cd_image,
+    opts=deployment_opts,
 )
 
 # Internal only. The name "api" matters: nginx in the frontend proxies /api/ to http://api:8000/.
@@ -196,7 +231,7 @@ k8s.core.v1.Service(
 frontend_labels = {"app": "frontend"}
 frontend = k8s.apps.v1.Deployment(
     "frontend",
-    metadata={"name": "frontend", "namespace": namespace_name},
+    metadata={"name": "frontend", "namespace": namespace_name, "annotations": take_image_field},
     spec={
         "replicas": frontend_replicas,
         "minReadySeconds": 15,
@@ -207,7 +242,7 @@ frontend = k8s.apps.v1.Deployment(
             "spec": {
                 "containers": [{
                     "name": "frontend",
-                    "image": f"{registry}/frontend:{image_tag}",
+                    "image": image_for("frontend"),
                     "ports": [{"containerPort": 80}],
                     "resources": {"requests": {"cpu": "250m", "memory": "512Mi"},
                                   "limits": {"cpu": "250m", "memory": "512Mi"}},
@@ -221,7 +256,7 @@ frontend = k8s.apps.v1.Deployment(
             },
         },
     },
-    opts=keep_cd_image,
+    opts=deployment_opts,
 )
 
 # HTTPS entry point (main): https://<hostname>/ for the page and /api/... (proxied by nginx).
