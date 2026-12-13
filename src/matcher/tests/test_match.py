@@ -570,6 +570,13 @@ def test_is_soft():
     assert not is_soft("Ability to enable stakeholders and partners by building self-service tooling")
     assert not is_soft("Experience creating leadership-level reporting, such as QBRs, MBRs")
     assert not is_soft("Prior experience at a growth-stage internet or software company")
+    # Seen live as gaps on cards; they are motivation or team lines, not skills to show.
+    assert is_soft("Excited to apply advanced analytics to real-world challenges in fraud prevention")
+    assert is_soft("Help level-up all of engineering, encouraging data driven decisions")
+    assert is_soft("Experience mentoring junior data scientists")
+    assert is_soft("You thrive in a startup environment")
+    assert not is_soft("Experience with excitation systems in power electronics")   # a technical word
+    assert not is_soft("Strong technical skills in Python, SQL, and pandas")
 
 
 def test_evidence_ids_capped_and_deduplicated():

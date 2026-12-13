@@ -87,7 +87,10 @@ SOFT = re.compile(
     r"\b(communicat\w*|collaborat\w*|cross[- ]functional\w*|interpersonal|team ?player|teamwork|"
     r"passion\w*|interest(ed)? in|mindset|curious|curiosity|attention to detail|detail[- ]oriented|"
     r"self[- ]starter|ownership|work independently|critical thinking|business acumen|growth mindset|"
-    r"comfort working|comfortable working|ambiguity|fast[- ]paced|motivated|enthusias\w*)\b", re.I)
+    r"comfort working|comfortable working|ambiguity|fast[- ]paced|motivated|enthusias\w*|"
+    # motivation and team lines, seen judged as gaps: "Excited to apply analytics to fraud prevention",
+    # "Help level-up all of engineering"
+    r"excit(ed|ement)|eager\w*|thrive\w*|mentor\w*|level[- ]up)\b", re.I)
 
 
 def is_soft(quote: str) -> bool:
