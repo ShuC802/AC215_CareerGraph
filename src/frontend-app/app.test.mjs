@@ -91,13 +91,17 @@ test('job card labels notes by type and shows warnings and related skills only w
   assert.match(full, /Listed location: Paris\./);
   assert.match(full, /Experience level not confirmed/);
   assert.match(full, /Postings that list python, sql often also list: spark 42%/);
-  assert.doesNotMatch(full, /Model check/);   // no scores in the result: older API, or no model served
-  const checked = text(JobCard({ model: { postings: 349, recall_at_3: 0.676, baseline_recall_at_3: 0.617 },
-    job: { ...job, related_skills: { listed: ['sql'], often_also: [{ skill: 'spark', probability: 0.4 }] } } }));
-  assert.match(checked, /Model check on the 349 unique postings of this job set: on average, its top 3 guesses find 68% .* finds 62%\./);
   for (const absent of [/Why this recommendation/, /Related skills/, /Experience level not confirmed/]) {
     assert.doesNotMatch(text(JobCard({ job })), absent);
   }
+});
+
+test('related skills show suggestions without model validation statistics', () => {
+  const result = { phase: 'complete', skill_model: { postings: 232, recall_at_3: 0.37, baseline_recall_at_3: 0.34 },
+    jobs: [{ ...job, related_skills: { listed: ['sql'], often_also: [{ skill: 'spark', probability: 0.4 }] } }] };
+  const list = text(JobList({ result }));
+  assert.match(list, /Postings that list sql often also list: spark 40%/);
+  assert.doesNotMatch(list, /Model check|unique postings|top 3 guesses|baseline|37%|34%/);
 });
 
 test('job card keeps its notes and related skills closed until the user opens them', () => {

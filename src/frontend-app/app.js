@@ -75,7 +75,7 @@ function PreferencesStep({ preferences, onChange, onBack, onMatch }) {
   );
 }
 
-function JobCard({ job, model, levelNoteAbove }) {
+function JobCard({ job, levelNoteAbove }) {
   const isPreliminary = job.action === 'preliminary';
   const listed = job.related_skills?.listed;
   const counts = [['review','to check'],['reframe','to show more'],['build','missing']]
@@ -108,12 +108,7 @@ function JobCard({ job, model, levelNoteAbove }) {
       h('p', { className:'note' }, `Postings that list ${listed.slice(0, 3).join(', ')}`,
         listed.length > 3 && ` and ${listed.length - 3} more skills`, ' often also list: ',
         h('strong', null, job.related_skills.often_also.slice(0, 3).map(item =>
-          `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · '))),
-      // The API serves this model only while it passes its validation gate on the current postings.
-      model && h('p', { className:'note' }, `Model check on the ${model.postings} unique postings of this job set: ` +
-        `on average, its top 3 guesses find ${Math.round(model.recall_at_3 * 100)}% of the skills hidden from a ` +
-        `posting; guessing the most common skills finds ${Math.round(model.baseline_recall_at_3 * 100)}%. ` +
-        'This line is shown only when the model beats that baseline.')
+          `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · ')))
     ),
     h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗')
   );
@@ -134,7 +129,7 @@ function JobList({ result, levelNoteAbove }) {
     levelNoteAbove && h('p', { className:'note level-note' }, 'Experience level is not confirmed from any of ' +
       'these postings. They are listed as entry level by default. Check the original posting before applying.'),
     jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
-      filtered.map(job => h(JobCard, { key:job.job_id, job, model:result.skill_model, levelNoteAbove })));
+      filtered.map(job => h(JobCard, { key:job.job_id, job, levelNoteAbove })));
 }
 
 const REACH = 'A job is within reach when eligibility checks do not rule you out and your weighted match ' +
