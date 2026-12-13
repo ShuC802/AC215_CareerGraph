@@ -127,3 +127,17 @@ def test_https_entry_has_a_certificate_for_the_ip_hostname_and_redirects_http():
 @pulumi.runtime.test
 def test_the_https_url_is_exported():
     return program.hostname.apply(lambda host: assert_equal(host, "198-51-100-7.sslip.io"))
+
+
+@pulumi.runtime.test
+def test_rollouts_leave_no_gap_behind_the_load_balancer():
+    """The first HTTPS deploy got 502s: old pods stopped before the load balancer dropped them."""
+    def check(specs):
+        api_spec, web_spec = specs
+        web = web_spec["template"]["spec"]["containers"][0]
+        assert web["lifecycle"]["pre_stop"]["exec_"]["command"] == ["sleep", "20"]
+        assert web_spec["min_ready_seconds"] >= 10
+        assert web_spec["strategy"]["rolling_update"]["max_unavailable"] == 0
+        api = api_spec["template"]["spec"]["containers"][0]
+        assert api["lifecycle"]["pre_stop"]["exec_"]["command"] == ["sleep", "10"]
+    return pulumi.Output.all(program.api.spec, program.frontend.spec).apply(check)

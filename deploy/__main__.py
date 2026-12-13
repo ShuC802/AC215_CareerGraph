@@ -171,6 +171,8 @@ api = k8s.apps.v1.Deployment(
                                        "periodSeconds": 10, "timeoutSeconds": 5, "failureThreshold": 3},
                     "livenessProbe": {"httpGet": {"path": "/health", "port": 8000}, "initialDelaySeconds": 30,
                                       "periodSeconds": 20, "timeoutSeconds": 5, "failureThreshold": 3},
+                    # A stopping pod keeps answering for 10 s while nginx's route to it is removed.
+                    "lifecycle": {"preStop": {"exec": {"command": ["sleep", "10"]}}},
                     "securityContext": locked_down,
                     "volumeMounts": [{"name": "runtime", "mountPath": "/app/runtime"},
                                      {"name": "tmp", "mountPath": "/tmp"}],
@@ -197,6 +199,7 @@ frontend = k8s.apps.v1.Deployment(
     metadata={"name": "frontend", "namespace": namespace_name},
     spec={
         "replicas": frontend_replicas,
+        "minReadySeconds": 15,
         "selector": {"matchLabels": frontend_labels},
         "strategy": {"rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1}},
         "template": {
@@ -209,6 +212,9 @@ frontend = k8s.apps.v1.Deployment(
                     "resources": {"requests": {"cpu": "250m", "memory": "512Mi"},
                                   "limits": {"cpu": "250m", "memory": "512Mi"}},
                     "readinessProbe": {"httpGet": {"path": "/", "port": 80}, "periodSeconds": 10},
+                    # The Google load balancer drops a pod from its list some seconds after
+                    # Kubernetes marks it as stopping; keep serving until then.
+                    "lifecycle": {"preStop": {"exec": {"command": ["sleep", "20"]}}},
                     "livenessProbe": {"httpGet": {"path": "/", "port": 80},
                                       "initialDelaySeconds": 10, "periodSeconds": 20},
                 }],

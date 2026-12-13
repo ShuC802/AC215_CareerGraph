@@ -147,6 +147,24 @@ jobs:
           version: "0.11.7"
           python-version: "3.12"
           enable-cache: false
+      - name: Wait until the public URL serves the new pods steadily
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          # kubectl reports pods ready before the Google load balancer's own health check
+          # has moved traffic to them; meanwhile it can answer 502. Need 5 good answers in a row.
+          good=0
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error --max-time 10 "$PUBLIC_URL/api/health" | grep -q '"ok":true'; then
+              good=$((good + 1))
+              [ "$good" -ge 5 ] && { echo "public URL steady after $attempt checks"; exit 0; }
+            else
+              good=0
+            fi
+            sleep 5
+          done
+          echo "::error::$PUBLIC_URL/api/health did not answer steadily within 5 minutes"
+          exit 1
       - name: Smoke-test the public URL (read-only, starts no run)
         env:
           CAREERGRAPH_API_URL: ${{ vars.PUBLIC_URL }}/api
