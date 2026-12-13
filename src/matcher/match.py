@@ -9,7 +9,8 @@
 Routing (each requirement goes to exactly one judge):
     eligibility + degree/years paths        -> code (rules.match_degree_years)
     eligibility, unresolved                 -> code (rules.match_unresolved_eligibility)
-    skill with skills_any_of                -> code + alias table (rules.match_skill)
+    skill with skills_any_of                -> code + alias table (rules.match_skill); a skill the
+                                               resume never names goes on to the LLM judge ("judge only")
     qualification paths, not eligibility    -> code, mapped to supported / insufficient / uncertain
     everything else (capabilities, unresolved clauses) -> LLM judge (judge.py), checked by code
 """
@@ -28,12 +29,12 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path[:0] = [str(REPO / "schemas"), str(REPO / "shared")]
 
-from judge import CONTEXT_JUDGE_VERSION, JUDGE_VERSION, is_soft, judge  # noqa: E402
+from judge import CONTEXT_JUDGE_VERSION, JUDGE_VERSION, NO_JUDGMENT, is_soft, judge  # noqa: E402
 from models import JDRequirements, Job, MatchResult, Preferences, ResumeProfile  # noqa: E402
 from normalize import Normalizer  # noqa: E402
 import llm_client  # noqa: E402,F401  (loads the repo .env, if any)
 from recommend import recommend, score, summarize  # noqa: E402
-from rules import (Result, SkillIndex, classify_experience, duration_years, match_degree_years,  # noqa: E402
+from rules import (INFO_REASON, Result, SkillIndex, classify_experience, duration_years, match_degree_years,  # noqa: E402
                    match_skill, match_unresolved_eligibility)
 from source_context import validate_source_context  # noqa: E402
 
@@ -54,8 +55,13 @@ def route(req: dict) -> str:
 
 
 def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, judge_call, model: str,
-              source_context: list[dict] | None = None):
-    """Return (match_result dict, notes list). judge_call(messages, model) -> payload dict."""
+              source_context: list[dict] | None = None, name_fallback: bool | None = None):
+    """Return (match_result dict, notes list). judge_call(messages, model) -> payload dict.
+
+    name_fallback: send a skill the resume never names to the LLM judge. Default: on, except with the
+    offline judge, which cannot judge anything (the offline demo keeps the alias table's "missing")."""
+    if name_fallback is None:
+        name_fallback = judge_call is not offline_judge
     if source_context is not None and (not 1 <= len(source_context) <= 2 or any(
         c["job_id"] != jd["job_id"] or c["snapshot_id"] != jd["snapshot_id"] for c in source_context
     )):
@@ -91,7 +97,7 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
         return [], None
 
     results: dict[str, Result] = {}
-    to_llm = []
+    to_llm, only = [], {}
     for req in jd["requirements"]:
         how = route(req)
         if how == "degree_years":
@@ -99,7 +105,15 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
         elif how == "eligibility_text":
             results[req["id"]] = match_unresolved_eligibility(req, resume, as_of)
         elif how == "skill":
-            results[req["id"]] = match_skill(req, idx, years_with, depth_evidence)
+            r = match_skill(req, idx, years_with, depth_evidence)
+            if name_fallback and r.status == "insufficient":
+                # No bullet names it (it may be in the Skills section). That is no proof of a gap
+                # ("AI tools" vs RAG and prompt engineering, "deep learning" vs a YOLOv8 pipeline):
+                # the LLM judges the skill against the bullets instead.
+                to_llm.append(req)
+                only[req["id"]] = [s["raw"] for s in req["skills_any_of"]]
+            else:
+                results[req["id"]] = r
         elif how == "degree_years_soft":
             r = match_degree_years(req, resume, as_of)
             r.status = QUAL_TO_SKILL_STATUS[r.status]
@@ -114,18 +128,28 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
     for req in jd["requirements"]:
         if route(req) == "skill":
             skills_by_quote.setdefault(req["source_quote"], []).extend(s["raw"] for s in req["skills_any_of"])
-    checked_elsewhere = {r["id"]: skills_by_quote[r["source_quote"]] for r in to_llm if r["source_quote"] in skills_by_quote}
+    checked_elsewhere = {r["id"]: skills_by_quote[r["source_quote"]] for r in to_llm
+                         if r["source_quote"] in skills_by_quote and r["id"] not in only}
 
     notes = []
     if to_llm:
         judged, notes = judge(to_llm, resume, judge_call, model, checked_elsewhere=checked_elsewhere,
-                              source_context=source_context)
+                              source_context=source_context, only=only)
         for req in to_llm:
             j = judged[req["id"]]
             ids = j["evidence_ids"]
             ev_type = "none" if not ids else ("bullet" if any("." in i for i in ids) else "record")
             reason, status, soft = j["reason"], j["status"], is_soft(req["source_quote"])
-            if soft and status == "insufficient":
+            if req["id"] in only:
+                # A named skill is either shown in a bullet or it is a gap: never "uncertain".
+                listed = [n for n in only[req["id"]] if normalizer.canonical(n) in idx.listed]
+                if status == "uncertain" and reason != NO_JUDGMENT:      # a failed call is no gap
+                    status, ids = "insufficient", []
+                if status == "insufficient":
+                    ev_type = "listed_only" if listed else "none"
+                    if listed and "skills" not in reason.lower():
+                        reason = f"{' or '.join(listed)} is only in the skills section. " + reason
+            elif soft and status == "insufficient":
                 status, reason = "uncertain", "Soft skill, hard to show on a resume. " + reason
             results[req["id"]] = Result(req["id"], req["priority"], "llm", status, ids, ev_type, reason, soft=soft)
 
@@ -138,7 +162,7 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
                            + (f"+{CONTEXT_JUDGE_VERSION}" if source_context else ""),
         "results": [r.as_dict() for r in ordered],
         "summary": summarize(ordered, jd["requirements"]),
-        "recommendation": recommend(ordered, jd["requirements"]),
+        "recommendation": recommend(ordered, jd["requirements"], role=jd.get("role")),
     }
     return match, notes
 
@@ -159,7 +183,7 @@ def validate_match(match: dict, jd: dict, resume: dict) -> list[str]:
     for x in m.results:
         if prio.get(x.requirement_id) != x.priority:
             problems.append(f"{x.requirement_id}: priority {x.priority} != requirement {prio.get(x.requirement_id)}")
-        if x.status in ("supported", "met") and not x.evidence_ids:
+        if x.status in ("supported", "met") and not x.evidence_ids and x.reason != INFO_REASON:
             problems.append(f"{x.requirement_id}: {x.status} without evidence")
         if x.status in ("insufficient", "not_met") and x.evidence_ids:
             problems.append(f"{x.requirement_id}: {x.status} but cites evidence")

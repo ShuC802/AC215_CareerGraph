@@ -247,3 +247,38 @@ def test_location_warning_flags_every_non_us_baseline_location():
         "Singapore-Yishun", "Sofia, Bulgaria - Hybrid", "Spain - Madrid", "Stockholm", "São Paulo", "Toronto",
         "Toronto, Canada", "Trento", "United Kingdom", "United Kingdom - London", "Uppsala, Sweden"}
     assert not warns("Albuquerque, New Mexico")
+
+
+def _catalog(monkeypatch, companies, requirements=None):
+    jobs = [{"job_id": f"j{i}", "snapshot_id": "s1", "company": company, "title": "Data Scientist",
+             "location": None, "source": {"url": "https://example.com"}, "role_family": "DS", "level": "new_grad"}
+            for i, company in enumerate(companies)]
+    jds = {job["job_id"]: {"job_id": job["job_id"],
+                           "requirements": requirements or [{"id": "R1", "priority": "required", "section": None}]}
+           for job in jobs}
+    monkeypatch.setattr(api, "catalog_rows", lambda catalog=None: (jobs, jds))
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: None)
+    return {"resume_id": "r1", "jobs_within_reach": [],
+            "jobs": [{"job_id": job["job_id"], "rank": rank, "action": "apply", "eligibility": "met",
+                      "required_coverage": 0.8, "notes": [], "more_notes": 0} for rank, job in enumerate(jobs, 1)]}
+
+
+def test_top_cards_show_one_posting_per_company(monkeypatch):
+    companies = ["CapTech", "Captech ", "Stripe", "CAPTECH", "Lyft", "Stripe", "Braze", "Hive", "Ramp", "Plaid",
+                 "Notion", "Figma", "Rippling"]
+    out = api.view(_catalog(monkeypatch, companies))
+    assert [card["company"] for card in out["jobs"]] == ["CapTech", "Stripe", "Lyft", "Braze", "Hive", "Ramp",
+                                                         "Plaid", "Notion"]
+    assert out["showing"] == 8 and out["total_matched"] == len(companies)
+    retrieval = {"job_ids": [f"j{i}" for i in range(len(companies))], "pool_count": 40}
+    assert [card["company"] for card in api.preliminary(retrieval)["jobs"]][:3] == ["CapTech", "Stripe", "Lyft"]
+
+
+def test_a_posting_with_only_duties_is_assessed_with_a_warning(monkeypatch):
+    duties = [{"id": "R1", "priority": "preferred", "section": "What you'll do"}]
+    card = api.view(_catalog(monkeypatch, ["Co"], duties))["jobs"][0]
+    assert card["action"] == "apply" and card["required_coverage"] == 0.8
+    assert "no explicit requirements" in card["quality_warning"]
+    nothing = [{"id": "R1", "priority": "preferred", "section": "Nice to have"}]
+    card = api.view(_catalog(monkeypatch, ["Co"], nothing))["jobs"][0]
+    assert card["action"] == "needs_review" and card["required_coverage"] is None

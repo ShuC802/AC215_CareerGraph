@@ -123,10 +123,11 @@ def test_short_alias_not_searched_in_text():
     assert out.status == "insufficient"
 
 
-def test_skill_listed_only_is_partial():
+def test_skill_listed_only_is_a_gap():
+    """The Skills section is a keyword list, not proof of use (docs/MATCHING_POLICY.md)."""
     r = resume(listed=["SQL"])
     out = match_skill(req(skills=["SQL"]), SkillIndex(r, NORM), years_none)
-    assert (out.status, out.evidence_type, out.evidence_ids) == ("partial", "listed_only", [])
+    assert (out.status, out.evidence_type, out.evidence_ids) == ("insufficient", "listed_only", [])
 
 
 def test_skill_missing_is_insufficient():
@@ -188,11 +189,29 @@ def test_degree_years_met():
     assert out.status == "met" and out.evidence_ids == ["ED1", "E1"]
 
 
-def test_internships_do_not_count():
+def test_internships_count_for_an_entry_level_ask_only():
+    """Up to 2 years: internships, research and projects count (new grads apply). Above 2: full-time only."""
     r = resume(education=[ed("ED1", "master", "2020", "2022")],
                experience=[exp("E1", "internship", "Jan 2021", "Dec 2024")])
-    out = match_degree_years(elig(), r, AS_OF)
-    assert out.status == "not_met" and out.evidence_ids == []
+    out = match_degree_years(elig(), r, AS_OF)                                  # "MS + 2 years or BS + 3 years"
+    assert out.status == "met" and "entry-level ask" in out.reason and "E1" in out.evidence_ids
+    three = elig([{"degree": "bachelor", "min_years": 3.0}], quote="BS + 3 years")
+    out = match_degree_years(three, r, AS_OF)
+    assert out.status == "not_met" and "internships do not count" in out.reason and out.evidence_ids == []
+    bare = resume(education=[ed("ED1", "master", "2020", "2022")])                # nothing below full-time either
+    assert match_degree_years(elig(), bare, AS_OF).status == "not_met"
+
+
+def test_any_degree_reads_well():
+    out = match_degree_years(elig([{"degree": "any", "min_years": 5.0}], quote="5+ years"), resume(), AS_OF)
+    assert "a any" not in out.reason and "Needs a degree plus 5 years" in out.reason
+
+
+def test_enrolled_degree_line_is_met_but_asks_to_confirm_enrollment():
+    q = elig([{"degree": "bachelor", "min_years": None}, {"degree": "master", "min_years": None}],
+             quote="Enrolled in a quantitative Bachelor's or Master's degree program")
+    out = match_degree_years(q, resume(education=[ed("ED1", "master", "2020", "2022")]), AS_OF)
+    assert out.status == "unknown" and out.reason.startswith("Meets: a bachelor's degree. Please confirm the enrollment")
 
 
 def test_untyped_role_makes_it_unknown():
@@ -260,9 +279,11 @@ def test_wrong_level_not_met():
     assert match_unresolved_eligibility(enrol("Currently pursuing a Master's degree"), r, AS_OF).status == "not_met"
 
 
-def test_graduated_not_met():
+def test_graduated_is_asked_to_confirm():
+    """Enrollment and graduation timing are shown to the user, never ruled on (team decision, Dec 2026)."""
     r = resume(education=[ed("ED1", "bachelor", "2016", "2020")])
-    assert match_unresolved_eligibility(enrol("Currently pursuing a Bachelor's degree"), r, AS_OF).status == "not_met"
+    out = match_unresolved_eligibility(enrol("Currently pursuing a Bachelor's degree"), r, AS_OF)
+    assert out.status == "unknown" and "please confirm" in out.reason
 
 
 def test_non_enrollment_eligibility_is_unknown():
@@ -286,7 +307,7 @@ BS = {**ed("ED2", "bachelor", "2020", "2024"), "field": "Statistics and Computer
     ("Ability to work with a high degree of autonomy", "unknown", '"Ability'),         # not a degree
     ("This internship will be based out of our San Francisco office", "unknown", '"This internship'),
     ("Enrolled in a quantitative Bachelor's or Master's degree program with the expectation of graduating in "
-     "December 2027 or spring/summer 2028", "not_met", 'The posting requires "graduating in December 2027'),
+     "December 2027 or spring/summer 2028", "unknown", 'Check the graduation window: The posting requires "graduating'),
     ("Masters degree in Statistics, Applied Math, or equivalent experience.", "unknown", '"Masters'),  # M.S. may not be done
     ("You must be eager to learn and master the business aspects", "unknown", '"You must'),         # a verb, not a degree
     ("Bachelor's or Master's degree in Computer Science, obtained within the last 12 months", "unknown", '"Bachelor'),
@@ -351,8 +372,9 @@ def test_never_ruled_out_on_an_ambiguous_line(quote, education):
     "Currently enrolled in a Bachelor's program; must have completed 60 credits",
     "You are a penultimate/final year student. Able to commit to a full-time 6 month internship",
 ])
-def test_graduates_are_not_eligible_for_enrolled_only_roles(quote):
-    assert match_unresolved_eligibility(enrol(quote), resume(education=[BS_DONE]), AS_OF).status == "not_met"
+def test_graduates_are_asked_to_confirm_enrolled_only_roles(quote):
+    out = match_unresolved_eligibility(enrol(quote), resume(education=[BS_DONE]), AS_OF)
+    assert out.status == "unknown" and "please confirm" in out.reason, out.reason
 
 
 def test_wish_list_heading_never_rules_out():
@@ -382,7 +404,7 @@ def test_final_year_lines_are_never_met_by_code():
     sophomore = resume(education=[{**BS_NOW, "end_date": "May 2029"}])
     assert match_unresolved_eligibility(enrol("Final year undergraduate students"), sophomore, AS_OF).status == "unknown"
     q = enrol("You must be in the final year of your degree")
-    assert match_unresolved_eligibility(q, resume(education=[BS_DONE]), AS_OF).status == "not_met"
+    assert match_unresolved_eligibility(q, resume(education=[BS_DONE]), AS_OF).status == "unknown"
 
 
 @pytest.mark.parametrize("quote", ["Bachelor's degree, graduating Dec. 2027 or later",
@@ -392,7 +414,7 @@ def test_no_met_when_a_condition_is_left_over(quote):
     assert match_unresolved_eligibility(enrol(quote), resume(education=[BS_DONE]), AS_OF).status == "unknown"
 
 
-@pytest.mark.parametrize("end,want", [("May 2028", "met"), ("May 2027", "not_met"), ("2027", "unknown"),
+@pytest.mark.parametrize("end,want", [("May 2028", "met"), ("May 2027", "unknown"), ("2027", "unknown"),
                                       ("Present", "unknown")])
 def test_graduation_window_compares_months(end, want):
     r = resume(education=[{**MS, "end_date": end}])
@@ -505,16 +527,34 @@ def reqs_for(results):
     return [req(r.requirement_id, r.priority, quote=f"quote {r.requirement_id}") for r in results]
 
 
+def listed(rid, priority="required"):
+    return Result(rid, priority, "alias", "insufficient", [], "listed_only", "r")
+
+
+SUP3 = [res("R1", "required", "supported"), res("R2", "required", "supported"), res("R3", "required", "supported")]
+
+
 @pytest.mark.parametrize("results,action", [
-    ([res("R1", "eligibility", "not_met"), res("R2", "required", "supported")], "needs_review"),
+    ([res("R1", "eligibility", "not_met"), res("R2", "required", "supported")], "needs_review"),   # knockout
     ([res("R1", "eligibility", "unknown"), res("R2", "required", "supported")], "apply"),       # 3A
-    ([res("R1", "required", "insufficient"), res("R2", "required", "uncertain")], "build"),
-    ([res("R1", "required", "uncertain"), res("R2", "required", "partial")], "needs_review"),
-    ([res("R1", "required", "partial"), res("R2", "required", "supported")], "reframe"),
-    ([res("R1", "required", "supported"), res("R2", "preferred", "insufficient")], "apply"),
+    (SUP3 + [res("R4", "preferred", "insufficient")], "apply"),                    # 3 / 3.3 = 0.91
+    ([res("R1", "required", "supported"), res("R2", "preferred", "insufficient")], "reframe"),  # 1 / 1.3 = 0.77
+    ([res("R1", "required", "insufficient"), res("R2", "required", "supported")], "build"),     # 0.5 < 0.55
+    (SUP3 + [listed("R4")], "reframe"),                     # one Skills-only gap: score 0.81 decides
+    (SUP3 + [listed("R4"), res("R5", "required", "insufficient")], "build"),   # two gaps force build
+    ([res("R1", "required", "partial"), res("R2", "required", "supported")], "reframe"),        # 0.75
+    ([res("R1", "required", "uncertain"), res("R2", "required", "partial"),
+      res("R3", "required", "supported")], "reframe"),                     # uncertain is not scored
+    ([res("R1", "required", "partial"), res("R2", "required", "partial"),
+      res("R3", "required", "supported")], "reframe"),                     # 2 / 3 = 0.67
+    ([res("R1", "required", "partial"), res("R2", "required", "partial"),
+      res("R3", "required", "partial")], "build"),                         # 0.5 < 0.55
+    ([res("R1", "required", "supported", ev=["P1.1"]), res("R2", "required", "supported", ev=["P1.2"])],
+     "apply"),                                                              # projects only: 0.8
     ([res("R1", "required", "supported"), res("R2", "required", "insufficient", soft=True)], "apply"),  # soft
     ([res("R1", "required", "supported"), res("R2", "required", "uncertain", soft=True)], "apply"),
     ([res("R1", "required", "supported"), res("R2", "required", "partial", soft=True)], "apply"),
+    ([res("R1", "required", "uncertain")], "needs_review"),                # nothing can be scored
 ])
 def test_recommendation_policy(results, action):
     assert recommend(results, reqs_for(results))["action"] == action
@@ -599,3 +639,200 @@ def test_validate_catches_bad_results():
     m["results"][3]["priority"] = "preferred"                         # wrong priority
     problems = " ".join(M.validate_match(m, JOBS[jname], PROFILES[rname]))
     assert "E7.7" in problems and "cites evidence" in problems and "priority" in problems
+
+
+# ---------------------------------------------------------------- Dec 2026: names, entry-level years
+
+
+def _jd(*requirements):
+    return {"job_id": "j", "snapshot_id": "snap_2026-12-11", "parser_version": "t",
+            "requirements": [{"section": None, "parsed_by": "llm", **r} for r in requirements]}
+
+
+RAG_RESUME = resume(education=[ed("ED1", "master", "2024", "2026")],
+                    experience=[exp("E1", "internship", "Jun 2026", "Aug 2026", title="Data Science Intern")],
+                    evidence=[bullet("E1.1", "E1", "Built RAG features with prompt engineering on an LLM API, using SQL",
+                                     skills=["RAG", "SQL"])],
+                    listed=["Python"])
+
+
+def test_a_skill_the_resume_never_names_is_judged_by_the_llm():
+    """"AI tools" is not written anywhere, but RAG and prompt engineering are: the LLM decides, not the name."""
+    sent = []
+
+    def fake_llm(messages, model):
+        sent.append(messages[1]["content"])
+        return {"judgments": [{"requirement_id": "R2", "status": "partial", "evidence_ids": ["E1.1"],
+                               "reason": "Builds on an LLM API; no AI assistant use shown."}]}
+
+    jd = _jd(req("R1", skills=["SQL"], quote="Experience with SQL"),
+             req("R2", skills=["AI tools"], quote="Proficiency with AI tools to accelerate analysis"))
+    m, _ = M.match_one(RAG_RESUME, jd, normalizer=NORM, as_of=AS_OF, judge_call=fake_llm, model="m")
+    by_id = {r["requirement_id"]: r for r in m["results"]}
+    assert by_id["R1"]["method"] == "alias" and by_id["R1"]["status"] == "supported"     # found by name: code
+    assert by_id["R2"]["method"] == "llm" and by_id["R2"]["status"] == "partial"
+    assert "R2: Proficiency with AI tools to accelerate analysis [judge only: AI tools]" in sent[0]
+    assert "R1:" not in sent[0]
+    assert m["recommendation"]["action"] == "reframe"                                    # was "build"
+    assert M.validate_match(m, jd, {**RAG_RESUME, "extractor_version": "t"}) == []
+
+
+def test_offline_runs_keep_the_name_lookup():
+    jd = _jd(req("R1", skills=["AI tools"], quote="Proficiency with AI tools"))
+    m, _ = M.match_one(RAG_RESUME, jd, normalizer=NORM, as_of=AS_OF, judge_call=M.offline_judge, model="m")
+    assert m["results"][0]["method"] == "alias" and m["results"][0]["status"] == "insufficient"
+
+
+def test_a_line_split_into_skills_is_not_told_twice():
+    """A skill sent to the LLM is not also listed as "checked separately" on its own line."""
+    sent = []
+
+    def fake_llm(messages, model):
+        sent.append(messages[1]["content"])
+        ids = [line.split(":")[0] for line in messages[1]["content"].split("Resume evidence:")[0].splitlines()
+               if line.startswith("R")]
+        return {"judgments": [{"requirement_id": i, "status": "insufficient", "evidence_ids": [], "reason": "No."}
+                              for i in ids]}
+
+    quote = "Build dashboards and data pipelines with SQL"
+    jd = _jd(req("R1", skills=["dashboards"], quote=quote), req("R2", skills=["SQL"], quote=quote),
+             req("R3", kind="capability", quote=quote))
+    M.match_one(RAG_RESUME, jd, normalizer=NORM, as_of=AS_OF, judge_call=fake_llm, model="m")
+    lines = {line.split(":")[0]: line for line in sent[0].splitlines() if line.startswith("R")}
+    assert lines["R1"].endswith("[judge only: dashboards]") and "checked separately" not in lines["R1"]
+    assert "[checked separately: dashboards, SQL]" in lines["R3"]
+    assert "R2" not in lines
+
+
+def test_one_or_two_years_of_a_skill_are_met_by_internship_use():
+    r = resume(experience=[exp("E1", "internship", "Jun 2026", "Aug 2026")],
+               evidence=[bullet("E1.1", "E1", "Wrote SQL reports for 300 accounts", skills=["SQL"])])
+    out = match_skill(req(skills=["SQL"], quote="1+ years of experience with SQL"), SkillIndex(r, NORM),
+                      lambda b: 0.0, lambda b: ([], None))
+    assert out.status == "supported" and "entry-level ask" in out.reason
+    out = match_skill(req(skills=["SQL"], quote="3+ years of experience with SQL"), SkillIndex(r, NORM),
+                      lambda b: 0.0, lambda b: ([], None))
+    assert out.status == "partial"                                                       # above 2: full-time years
+
+
+def test_an_unparsed_entry_level_years_line_is_met():
+    r = resume(experience=[exp("E1", "internship", "Jun 2026", "Aug 2026")])
+    out = match_unresolved_eligibility(enrol("1+ year of experience in data analysis"), r, AS_OF)
+    assert out.status == "met" and out.evidence_ids == ["E1"] and "entry-level ask" in out.reason
+    assert match_unresolved_eligibility(enrol("3+ years of experience in data analysis"), r, AS_OF).status == "unknown"
+
+
+# ---------------------------------------------------------------- duty lines ("What you'll do")
+
+
+def _with_sections(results, sections):
+    return [{**req(r.requirement_id, r.priority, quote=f"quote {r.requirement_id}"), "section": sections[i]}
+            for i, r in enumerate(results)]
+
+
+def test_duties_are_not_nice_to_haves():
+    results = [res("R1", "required", "supported"), res("R2", "preferred", "insufficient"),
+               res("R3", "preferred", "insufficient")]
+    reqs = _with_sections(results, ["Requirements", "What you'll do", "Nice to have"])
+    out = recommend(results, reqs)
+    assert out["match_score"] == round(1 / 1.3, 3)                           # the duty is not scored
+    assert [n["cites"] for n in out["notes"]] == [["R3"]]                    # the real nice-to-have only
+    s = M.summarize(results, reqs)
+    assert (s["preferred_supported"], s["preferred_assessed"]) == (0, 1)
+
+
+@pytest.mark.parametrize("duty_status,action", [("supported", "apply"), ("partial", "reframe"),
+                                                ("insufficient", "build"), ("uncertain", "reframe")])
+def test_a_posting_without_requirements_is_judged_on_its_duties(duty_status, action):
+    """Before: nothing required -> "apply" for everyone. Now the duties stand in for requirements."""
+    results = [res("R1", "preferred", "supported"), res("R2", "preferred", duty_status),
+               res("R3", "preferred", "insufficient")]
+    reqs = _with_sections(results, ["Responsibilities", "Responsibilities", "Preferred qualifications"])
+    out = recommend(results, reqs)
+    assert out["action"] == action
+    assert out["notes"][0]["text"].startswith("This posting lists no explicit requirements")
+    assert out["notes"][0]["cites"] == ["R1", "R2"]
+
+
+def test_score_weights_work_project_listed_and_sentences():
+    """The worked example in docs/MATCHING_POLICY.md."""
+    results = [res("R1", "required", "supported"),                         # work bullet: 1.0
+               res("R2", "required", "supported", ev=["P1.1"]),            # project: 0.8
+               res("R3", "required", "partial"), listed("R4"),             # one sentence: (0.5 + 0.25) / 2
+               res("R5", "preferred", "supported", ev=["P1.2"])]           # 0.8 x weight 0.3
+    reqs = reqs_for(results)
+    reqs[3]["source_quote"] = reqs[2]["source_quote"]
+    want = (1.0 + 0.8 + 0.375 + 0.3 * 0.8) / (3 + 0.3)
+    from recommend import match_score
+    assert match_score(results, reqs) == round(want, 3)
+    assert recommend(results, reqs)["match_score"] == round(want, 3)
+
+
+# ---------------------------------------------------------------- v2: Skills-only skills go to the LLM too
+
+
+DL_RESUME = resume(experience=[exp("E2", "internship", "Jun 2026", "Aug 2026")],
+                   evidence=[bullet("E2.1", "E2", "Built a YOLOv8 image classification pipeline for daily inference",
+                                    skills=["YOLOv8"])],
+                   listed=["Deep Learning", "Git"])
+
+
+def _llm(answers):
+    sent = []
+
+    def call(messages, model):
+        sent.append(messages[1]["content"])
+        return {"judgments": [{"requirement_id": rid, "status": st, "evidence_ids": ids, "reason": why}
+                              for rid, (st, ids, why) in answers.items()]}
+    return call, sent
+
+
+def test_a_skill_only_in_the_skills_section_is_checked_against_the_bullets():
+    call, sent = _llm({"R1": ("supported", ["E2.1"], "YOLOv8 is a deep learning model."),
+                       "R2": ("uncertain", [], "Git is listed in Skills only.")})
+    jd = _jd(req("R1", skills=["Deep Learning"], quote="Trained a deep learning model"),
+             req("R2", skills=["Git"], quote="Familiarity with Git"))
+    m, _ = M.match_one(DL_RESUME, jd, normalizer=NORM, as_of=AS_OF, judge_call=call, model="m")
+    by_id = {r["requirement_id"]: r for r in m["results"]}
+    assert "[judge only: Deep Learning]" in sent[0] and "[judge only: Git]" in sent[0]
+    assert (by_id["R1"]["method"], by_id["R1"]["status"]) == ("llm", "supported")       # done, not named
+    assert (by_id["R2"]["status"], by_id["R2"]["evidence_type"]) == ("insufficient", "listed_only")  # never uncertain
+    assert M.validate_match(m, jd, {**DL_RESUME, "extractor_version": "t"}) == []
+
+
+def test_a_failed_judge_call_is_not_turned_into_a_gap():
+    def broken(messages, model):
+        raise RuntimeError("quota")
+    jd = _jd(req("R1", skills=["Git"], quote="Familiarity with Git"))
+    m, _ = M.match_one(DL_RESUME, jd, normalizer=NORM, as_of=AS_OF, judge_call=broken, model="m")
+    assert m["results"][0]["status"] == "uncertain"
+
+
+def test_nice_to_haves_carry_at_most_30_percent():
+    """2 required lines met, 9 preferred lines missing: still judged mostly on what the job requires."""
+    results = [res("R1", "required", "supported"), res("R2", "required", "supported")] + \
+        [res(f"R{n}", "preferred", "insufficient") for n in range(3, 12)]
+    from recommend import match_score
+    assert match_score(results, reqs_for(results)) == 0.7             # 9 x 0.3 = 2.7 of 4.7 would give 0.43
+    few = [res("R1", "required", "supported"), res("R2", "preferred", "insufficient")]
+    assert match_score(few, reqs_for(few)) == round(1 / 1.3, 3)       # under the cap: weights as they are
+
+
+@pytest.mark.parametrize("quote", ["The below benefits are for full-time US employees.",
+                                   "We offer unlimited PTO and recognize 7 years of employment with a sabbatical",
+                                   "The salary range information provided applies only to candidates in California"])
+def test_benefit_lines_are_information_not_conditions(quote):
+    out = match_unresolved_eligibility(enrol(quote), resume(education=[BS_DONE]), AS_OF)
+    assert out.status == "met" and out.evidence_ids == [] and "not a condition" in out.reason
+
+
+def test_a_sponsorship_line_is_still_a_condition():
+    out = match_unresolved_eligibility(enrol("Visa sponsorship is not available; benefits start day one"),
+                                       resume(education=[BS_DONE]), AS_OF)
+    assert out.status == "unknown"
+
+
+def test_github_in_the_skills_section_counts_as_listing_git():
+    r = resume(listed=["GitHub"])
+    out = match_skill(req(skills=["Git"], quote="Familiarity with Git"), SkillIndex(r, NORM), years_none)
+    assert (out.status, out.evidence_type) == ("insufficient", "listed_only")

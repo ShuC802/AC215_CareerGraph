@@ -23,8 +23,9 @@ sys.path[:0] = [str(REPO / "schemas"), str(REPO / "shared"), str(REPO / "src" / 
 from judge import NO_JUDGMENT, is_soft  # noqa: E402  (same soft-skill rule as the matcher)
 from models import JDRequirements, MatchResult, RecommendationReport, ResumeProfile  # noqa: E402
 from normalize import Normalizer  # noqa: E402
-from recommend import ACTION_ORDER  # noqa: E402  (same action order as the matcher)
+from recommend import ACTION_ORDER, match_score  # noqa: E402  (same action order and score as the matcher)
 from rules import NO_TEXT_SEARCH, SkillIndex  # noqa: E402  (same skill names as the matcher's text search)
+from jd_sections import duty_ids, has_required  # noqa: E402
 
 RECOMMENDER_VERSION = "recommender-v0.6"
 MAX_NOTES = 6
@@ -80,6 +81,7 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
     text_of.update({e["id"]: e["source_text"] for e in resume["experience"]})
     text_of.update({e["id"]: e["source_text"] for e in resume["education"]})
     notes = []
+    duties, has_req = duty_ids(jd), has_required(jd)
 
     def add(key, kind, text, cites):
         notes.append({"_key": PRIORITY[key], "type": kind, "text": text, "cites": list(dict.fromkeys(cites))})
@@ -87,6 +89,11 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
     def quoted(ids):
         shown = [i for i in ids if i in text_of][:1]
         return "; ".join(f'{i} "{short(text_of[i], 60)}"' for i in shown) or "your resume"
+
+    def unnamed(r):
+        """A named skill the LLM judged because no bullet uses its name (match.py name fallback)."""
+        return r["method"] == "llm" and req[r["requirement_id"]]["kind"] == "skill" \
+            and bool(req[r["requirement_id"]]["skills_any_of"])
 
     def skill_name(r):
         """For an OR group, the alternative the resume actually shows."""
@@ -109,6 +116,8 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
             if r["status"] in gates:
                 gates[r["status"]].append(r)
             continue
+        if r["requirement_id"] in duties and has_req:
+            continue                                    # a duty is what the job does, not something it asks for
         groups.setdefault(q["source_quote"], []).append(r)
 
     # One eligibility note per card. A blocker makes the conditions still to confirm moot.
@@ -123,7 +132,8 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
 
     for quote, rs in groups.items():
         rs = sorted(rs, key=lambda r: r["method"] != "alias")          # skills first, then the rest of the line
-        prio = "required" if any(r["priority"] == "required" for r in rs) else "preferred"
+        prio = ("required" if any(r["priority"] == "required" or r["requirement_id"] in duties for r in rs)
+                else "preferred")                       # no required lines: duties stand in for them
         parts, kinds, cites = [], set(), []
         soft = all(r["method"] == "llm" and is_soft(quote) for r in rs)
         for r in rs:
@@ -132,9 +142,10 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
                 name = skill_name(r)
                 if st == "supported":
                     parts.append(f"{name} ✓ ({', '.join(ids[:2])})")
-                elif st == "partial" and r["evidence_type"] == "listed_only":
-                    kinds.add("reframe")
-                    parts.append(f"{name} is only in your skills list → add a bullet that uses it")
+                elif st == "insufficient" and r["evidence_type"] == "listed_only":
+                    kinds.add("build")
+                    parts.append(f"{name} is only in your skills list, no bullet shows it → get hands-on "
+                                 f"experience with it, or add the bullet if you did use it")
                 elif st == "partial":
                     kinds.add("reframe")
                     parts.append(f"{name} is used in {quoted(ids)} → the job asks for depth: "
@@ -146,6 +157,22 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
             else:
                 if r["reason"] == NO_JUDGMENT:                      # counted once below, never quoted
                     unchecked.append(r)
+                    continue
+                if unnamed(r) and st in ("supported", "partial"):
+                    # The work is there under another name: say so in the posting's words.
+                    kinds.add("reframe")
+                    word = " or ".join(x["raw"] for x in req[rid]["skills_any_of"])
+                    parts.append(f"you show this in {quoted(ids)} ({r['reason'].rstrip('.')}) → "
+                                 f"use the word \"{word}\" in that bullet")
+                    cites += [rid] + ids
+                    continue
+                if unnamed(r) and st == "insufficient":
+                    kinds.add("build")
+                    word = " or ".join(x["raw"] for x in req[rid]["skills_any_of"])
+                    where = "is only in your skills list, no bullet shows it" \
+                        if r["evidence_type"] == "listed_only" else "is not shown anywhere"
+                    parts.append(f"{word} {where}")
+                    cites.append(rid)
                     continue
                 if st == "supported":
                     continue
@@ -171,6 +198,7 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
         kind = "build" if "build" in kinds else "reframe" if "reframe" in kinds else "review"
         add(f"{prio}_{kind}", kind, f"{name} — " + "; ".join(x.rstrip(". ") for x in parts) + ".", cites)
 
+    # A posting judged on its duties says so on the app card (quality_warning), not as a note.
     if unchecked:
         n, prio = len(unchecked), "required" if any(r["priority"] == "required" for r in unchecked) else "preferred"
         add(f"{prio}_review", "review", f"{n} requirement{'s' if n > 1 else ''} could not be checked automatically; "
@@ -184,11 +212,30 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
     return list(unique.values())
 
 
+def soft_ids(match: dict, jd: dict) -> set[str]:
+    quote = {q["id"]: q["source_quote"] for q in jd["requirements"]}
+    return {r["requirement_id"] for r in match["results"] if r["method"] == "llm" and is_soft(quote[r["requirement_id"]])}
+
+
+def job_score(match: dict, jd: dict) -> float | None:
+    """The match score (docs/MATCHING_POLICY.md); recomputed so matches saved before v2 rank the same way."""
+    return match_score(match["results"], jd["requirements"], soft_ids(match, jd), role=jd.get("role"))
+
+
+def decisive_ids(jd: dict) -> set[str]:
+    """The lines a recommendation stands on: the required ones, or the duties when nothing is required
+    (the same rule as matcher recommend.basis)."""
+    req = {q["id"] for q in jd["requirements"] if q["priority"] == "required"}
+    return req or duty_ids(jd)
+
+
 def required_coverage(match: dict, jd: dict) -> float | None:
     """Share of required, non-soft requirements met: supported = 1, partial = 0.5.
-    Soft skills are left out because they never block a recommendation."""
+    Soft skills are left out because they never block a recommendation.
+    A posting with no required line is measured on its duty lines."""
     quote = {q["id"]: q["source_quote"] for q in jd["requirements"]}
-    req = [r for r in match["results"] if r["priority"] == "required"
+    ids = decisive_ids(jd)
+    req = [r for r in match["results"] if r["requirement_id"] in ids
            and not (r["method"] == "llm" and is_soft(quote[r["requirement_id"]]))]
     if not req:
         return None
@@ -214,14 +261,14 @@ def _by_importance(item: dict) -> tuple:
     return (-req, -len({j["job_id"] for j in jobs}), item.get("name") or item.get("skill"))
 
 
-MIN_REACH = 0.5     # a job counts for the cross-job lists only if at least half its required work is covered
+MIN_REACH = 0.5     # a job counts for the cross-job lists only if its match score is at least 0.5
 
 
 def within_reach(match: dict, jd: dict) -> bool:
-    """Jobs worth closing gaps for: not ruled out, and required coverage >= MIN_REACH.
+    """Jobs worth closing gaps for: not ruled out, and match score >= MIN_REACH.
     A Data Engineer posting a DS student covers 30% of should not fill her "to build" list."""
-    coverage = required_coverage(match, jd)
-    return match["summary"]["eligibility"] != "not_met" and coverage is not None and coverage >= MIN_REACH
+    score = job_score(match, jd)
+    return match["summary"]["eligibility"] != "not_met" and score is not None and score >= MIN_REACH
 
 
 # Fields of work, not tools: "machine learning: missing" is no advice for a line about ML interviews.
@@ -246,8 +293,10 @@ def named_in(quote: str, idx: SkillIndex) -> dict[str, str]:
 def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resume: dict) -> tuple[list[dict], list[dict]]:
     """(show_on_resume, to_build) over the jobs within reach (see within_reach).
 
-    show_on_resume: a named skill that is only in the skills section -> add a bullet (nothing to learn).
-    to_build: a named skill nowhere in the resume, or a capability the LLM found no evidence for
+    show_on_resume: a named skill no bullet names, but the LLM found the same work under another name
+                    -> use the posting's word in that bullet (nothing to learn).
+    to_build: a named skill no bullet shows (nowhere, or only in the Skills section), or a capability
+              the LLM found no evidence for
               (soft skills and degree requirements excluded). Capabilities merge across jobs only
               when the JD text is identical.
 
@@ -261,33 +310,32 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
         if not within_reach(match, jd):
             continue
         req = {q["id"]: q for q in jd["requirements"]}
+        skip = duty_ids(jd) if has_required(jd) else set()   # duties count only when nothing is required
         for r in match["results"]:
-            if r["priority"] == "eligibility":
+            if r["priority"] == "eligibility" or r["requirement_id"] in skip:
                 continue
             q = req[r["requirement_id"]]
             where = {"job_id": match["job_id"], "requirement_id": r["requirement_id"], "priority": r["priority"]}
-            if r["method"] == "alias":
+            named_row = q["kind"] == "skill" and bool(q["skills_any_of"])
+            if r["method"] == "alias" or (named_row and r["method"] == "llm"):
                 name = " or ".join(dict.fromkeys(normalizer.canonical(x["raw"]) for x in q["skills_any_of"]))
                 for x in q["skills_any_of"]:
                     spelling.setdefault(normalizer.canonical(x["raw"]), x["raw"])
-                if r["status"] == "partial" and r["evidence_type"] == "listed_only":
-                    fixes.setdefault(name, []).append(where)
+                if r["method"] == "llm" and r["status"] in ("supported", "partial") and r["reason"] != NO_JUDGMENT:
+                    fixes.setdefault(name, []).append(where)        # done under another name: use the word
                 elif r["status"] == "insufficient":
-                    skills.setdefault(name, []).append(where)
+                    skills.setdefault(name, []).append(where)       # nowhere, or only in the Skills section
                 continue
             if r["method"] == "llm" and r["status"] != "supported" and not is_soft(q["source_quote"]):
                 # ponytail: text search over the alias table, so a skill named only as an example
                 # ("e.g. Pandas") counts as asked for. A parser that fills skills_any_of replaces this.
                 named = named_in(q["source_quote"], idx)
-                unshown = [s for s in named if not idx.bullets_with(s)]
-                listed_only = [s for s in unshown if s in idx.listed]
-                missing = [s for s in unshown if s not in idx.listed] if r["status"] == "insufficient" else []
-                for name in listed_only:
-                    fixes.setdefault(name, []).append(where)
+                # Only in the Skills section is a gap too (docs/MATCHING_POLICY.md).
+                missing = [s for s in named if not idx.bullets_with(s)] if r["status"] == "insufficient" else []
                 for name in missing:
                     skills.setdefault(name, []).append(where)
                     spelling.setdefault(name, named[name])
-                if listed_only or missing:
+                if missing:
                     continue                                    # the skill stands for the line: never list both
             if (r["status"] == "insufficient" and q["kind"] == "capability"
                     and not is_soft(q["source_quote"])):       # degrees are not something to "build"
@@ -322,27 +370,25 @@ def build_report(resume: dict, pairs: list[tuple[dict, dict]], *, max_notes: int
         return {}, problems
 
     jobs = []
-    # Not eligible -> last. Then action (apply first), eligibility met before unknown, then the share of
-    # required (non-soft) requirements covered, then the share of preferred ones supported.
+    # Not eligible -> last. Then action (apply first), then match score (highest first), then eligibility.
     elig_order = {"met": 0, "unknown": 1, "not_met": 2}
 
     def rank_key(p):
         m, jd = p
         s = m["summary"]
-        coverage = required_coverage(m, jd)
-        action = "needs_review" if coverage is None else m["recommendation"]["action"]
-        return (s["eligibility"] == "not_met", ACTION_ORDER[action],
-                elig_order[s["eligibility"]], -(coverage or 0),
-                -s["preferred_supported"] / max(1, s["preferred_assessed"]))
+        score = job_score(m, jd)
+        action = "needs_review" if score is None else m["recommendation"]["action"]
+        return (s["eligibility"] == "not_met", ACTION_ORDER[action], -(score or 0), elig_order[s["eligibility"]])
     ranked = sorted(pairs, key=rank_key)
     for rank, (match, jd) in enumerate(ranked, 1):
         notes = job_notes(match, jd, resume, normalizer)
         coverage = required_coverage(match, jd)
         jobs.append({
             "job_id": match["job_id"], "rank": rank,
-            "action": "needs_review" if coverage is None else match["recommendation"]["action"],
+            "action": "needs_review" if job_score(match, jd) is None else match["recommendation"]["action"],
             "eligibility": match["summary"]["eligibility"],
             "required_coverage": coverage,
+            "match_score": job_score(match, jd),
             "notes": [{k: v for k, v in n.items() if k != "_key"} for n in notes[:max_notes]],
             "more_notes": max(0, len(notes) - max_notes),
         })
@@ -360,7 +406,7 @@ def validate_report(report: dict, pairs: list[tuple[dict, dict]], resume: dict) 
         RecommendationReport.model_validate(report)
     except Exception as e:  # noqa: BLE001
         return [f"schema: {e}"]
-    fits = {"build": {"insufficient"}, "reframe": {"partial"},
+    fits = {"build": {"insufficient"}, "reframe": {"partial", "supported"},   # supported: a keyword fix
             "review": {"not_met", "unknown", "uncertain"}}
     by_job = {m["job_id"]: {r["requirement_id"]: r["status"] for r in m["results"]} for m, _ in pairs}
     resume_ids = ResumeProfile.model_validate(resume).all_ids()
@@ -378,16 +424,16 @@ def validate_report(report: dict, pairs: list[tuple[dict, dict]], resume: dict) 
             problems += [f"[{job['job_id']}] unknown id {c}" for c in n["cites"] if c not in status and c not in resume_ids]
     # Cross-job lists: each entry must point at a real result of the right kind, in a job not ruled out.
     results = {m["job_id"]: {r["requirement_id"]: r for r in m["results"]} for m, _ in pairs}
-    quotes = {jd["job_id"]: {q["id"]: q["source_quote"] for q in jd["requirements"]} for _, jd in pairs}
-    idx = SkillIndex(resume, Normalizer())
 
-    def listed_only(r, item, j):
-        """The alias judge said so, or the LLM did not find the line supported and its text names the skill."""
-        return (r["status"] == "partial" and r["evidence_type"] == "listed_only") or (
-            r["method"] == "llm" and r["status"] != "supported"
-            and idx.norm.canonical(item["skill"]) in named_in(quotes[j["job_id"]][j["requirement_id"]], idx))
+    reqs = {jd["job_id"]: {q["id"]: q for q in jd["requirements"]} for _, jd in pairs}
 
-    for section, ok in (("show_on_resume", listed_only),
+    def under_another_name(r, item, j):
+        """The LLM found the work for a named skill no bullet names."""
+        q = reqs[j["job_id"]][j["requirement_id"]]
+        return (r["method"] == "llm" and r["status"] in ("supported", "partial")
+                and q["kind"] == "skill" and bool(q["skills_any_of"]))
+
+    for section, ok in (("show_on_resume", under_another_name),
                         ("to_build", lambda r, item, j: r["status"] == "insufficient")):
         for item in report[section]:
             for j in item["jobs"]:

@@ -25,6 +25,8 @@ from catalog import Catalog, load_catalog_release  # noqa: E402
 from careergraph_jobs.storage import ObjectStore  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
 from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
+from jd_sections import duty_ids  # noqa: E402  (on the path via recommender)
+from role_concepts import role_of  # noqa: E402
 from skill_predictions import related_skills, router as skill_predictions_router  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
@@ -170,6 +172,26 @@ def plan(report: dict, reach: list[str], by_id: dict) -> dict:
             "more_show_on_resume": max(0, len(show) - PLAN_SIZE), "more_to_build": max(0, len(build) - PLAN_SIZE)}
 
 
+CARDS = 8
+
+
+def company_key(name: str | None) -> str:
+    return re.sub(r"[\W_]+", " ", (name or "").lower()).strip()
+
+
+def one_per_company(cards: list[dict], n: int = CARDS) -> list[dict]:
+    """The first n cards, at most one per company: eight Accenture roles are one lead, not eight."""
+    seen, out = set(), []
+    for card in cards:
+        key = company_key(card["company"])
+        if key not in seen:
+            seen.add(key)
+            out.append(card)
+        if len(out) == n:
+            break
+    return out
+
+
 def view(report: dict, catalog: Catalog | None = None) -> dict:
     """Join internal report IDs with job metadata and guard uncertain recommendations."""
     jobs, jds = catalog_rows(catalog)
@@ -180,9 +202,12 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
         job = by_id[advice["job_id"]]
         jd = jds[advice["job_id"]]
         has_required = any(req["priority"] == "required" for req in jd["requirements"])
-        assessable = has_required and advice["required_coverage"] is not None
+        on_duties = not has_required and bool(duty_ids(jd))    # judged on "What you'll do" instead
+        assessable = (has_required or on_duties) and advice["required_coverage"] is not None
         warnings = posting_warnings(job)
         restricted = bool(NATIONALITY_RESTRICTION.search(job["title"]))
+        if on_duties:
+            warnings.append("This posting lists no explicit requirements; coverage is measured on its responsibilities.")
         if not assessable:
             warnings.append("No assessable required requirements were extracted; coverage and readiness cannot be assessed.")
         elif not restricted:
@@ -196,11 +221,12 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "action": "needs_review" if not assessable or restricted else advice["action"],
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
+                      "match_score": advice.get("match_score") if assessable else None,
                       "notes": advice["notes"], "more_notes": advice["more_notes"],
                       "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
-    cards = cards[:8]
+    cards = one_per_company(cards)
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
@@ -222,8 +248,9 @@ def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:
                       "level": job["level"], "level_basis": bases.get(job_id), "action": "preliminary",
                       "eligibility": None, "required_coverage": None,
                       "notes": [], "more_notes": 0, "quality_warning": " ".join(warnings) or None})
+    shown = one_per_company(cards)
     return {"phase": "preliminary", "pool_count": retrieval["pool_count"],
-            "candidate_count": len(cards), "showing": min(8, len(cards)), "jobs": cards[:8]}
+            "candidate_count": len(cards), "showing": len(shown), "jobs": shown}
 
 
 def retrieval_mode() -> str:
@@ -314,11 +341,15 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
             write_json(folder / "result.json", view(empty, catalog))
             state(folder, "complete", "complete", pool_count=0, candidate_count=0)
             return
+        job_rows = {j["job_id"]: j for j in json.loads(catalog.jobs.read_text(encoding="utf-8"))}
         selected_jds = []
         for line in catalog.jds.read_text(encoding="utf-8").split("\n"):
             if line.strip():
                 jd = json.loads(line)
                 if jd["job_id"] in chosen:
+                    job = job_rows.get(jd["job_id"], {})
+                    # What the posting is scored as (core skills differ by role): docs/MATCHING_POLICY.md
+                    jd["role"] = role_of(job.get("role_family"), job.get("title", ""), jd["requirements"])
                     selected_jds.append(jd)
         shortlist_path = folder / "shortlist.jsonl"
         shortlist_path.write_text("\n".join(json.dumps(j, ensure_ascii=False) for j in selected_jds) + "\n",
