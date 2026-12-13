@@ -129,7 +129,8 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
     for r in match["results"]:
         q = req[r["requirement_id"]]
         if r["priority"] == "eligibility":
-            if r["status"] in gates:
+            # A question is a heading the parser kept ("Not based in Denver?"), not a condition to confirm.
+            if r["status"] in gates and not q["source_quote"].rstrip().endswith("?"):
                 gates[r["status"]].append(r)
             continue
         if r["requirement_id"] in duties and has_req:

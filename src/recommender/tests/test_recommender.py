@@ -106,6 +106,17 @@ def test_open_conditions_merge_into_one_quoted_note_and_judge_failures_are_not_q
                                           "1 requirement could not be checked automatically; read it in the posting."]
 
 
+def test_a_question_is_not_a_condition_to_confirm():
+    # Seen live: 'Please confirm — "Candidates must live in the United States"; "Not based in Denver?"'.
+    jd = {"requirements": [{"id": rid, "priority": "eligibility", "source_quote": q} for rid, q in [
+        ("R1", "Candidates must live in the United States"), ("R2", "Not based in Denver?")]]}
+    gate = {"priority": "eligibility", "method": "rule", "status": "unknown", "evidence_ids": []}
+    match = {"results": [{**gate, "requirement_id": "R1", "reason": '"Candidates must live in the United States"'},
+                         {**gate, "requirement_id": "R2", "reason": '"Not based in Denver?"'}]}
+    notes = R.job_notes(match, jd, {"evidence": [], "experience": [], "education": []})
+    assert [n["text"] for n in notes] == ['Please confirm — "Candidates must live in the United States".']
+
+
 def test_llm_partial_and_soft_skill_notes():
     def judge(messages, model):
         return {"judgments": [{"requirement_id": rid, "status": st, "evidence_ids": ev, "reason": "why"}
