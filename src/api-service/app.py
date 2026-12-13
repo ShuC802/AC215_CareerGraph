@@ -315,6 +315,12 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     for card in cards:
         job_id = card["job_id"]
         card["plan"] = plan(report, [job_id] if job_id in reach else [], by_id, duties, focused=True)
+        # A report note abbreviates the posting. Keep the exact cited requirement for its disclosure.
+        requirements = {r["id"]: r["source_quote"] for r in jds[job_id]["requirements"] if r.get("source_quote")}
+        for i, note in enumerate(card["notes"]):
+            quotes = list(dict.fromkeys(requirements[c] for c in note.get("cites", []) if c in requirements))
+            if quotes and note.get("text"):
+                card["notes"][i] = {**note, "quotes": quotes}
         card["listed_skills"] = list(dict.fromkeys(
             skill["raw"] for req in jds[job_id]["requirements"] if req.get("kind") == "skill"
             for skill in req.get("skills_any_of") or []))

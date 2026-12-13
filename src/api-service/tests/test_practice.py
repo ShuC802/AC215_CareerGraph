@@ -79,19 +79,39 @@ def test_scoped_practice_uses_only_the_selected_posting(monkeypatch, model, mode
 
 
 @pytest.mark.parametrize("mode, topic", [("learn", "SQL"), ("interview", "Data Analyst")])
-def test_offline_round_ends_after_three_answers(monkeypatch, model, mode, topic):
+def test_offline_conversation_continues_until_the_user_finishes(monkeypatch, model, mode, topic):
     monkeypatch.setenv("CAREERGRAPH_OFFLINE", "1")
+    start = {"mode": mode, "topic": topic}
     history = []
-    for i in range(4):
-        response = client.post(URL, json={"mode": mode, "topic": topic, "history": history})
+    for _ in range(13):
+        response = client.post(URL, json={**start, "history": history[-10:]})
         assert response.status_code == 200
         body = response.json()
-        assert body["offline"] is True
-        if i < 3:
-            assert body["question"]
-            history.append({"question": body["question"], "answer": "I would check the data."})
-        else:
-            assert body["question"] == "" and body["feedback"] and body["exercise"]
+        assert body["offline"] and body["question"] and "exercise" not in body
+        if history:
+            assert body["question"] != history[-1]["question"]
+        if mode == "interview":
+            assert body["feedback"] == ""
+        history.append({"question": body["question"], "feedback": body["feedback"], "answer": "I would check the data."})
+    summary = client.post(URL, json={**start, "history": history[-10:], "finish": True}).json()
+    assert summary["question"] == "" and summary["feedback"] and summary["exercise"]
+    model.assert_not_called()
+
+
+def test_git_preset_teaches_the_command_then_checks_its_effect(monkeypatch, model):
+    monkeypatch.setenv("CAREERGRAPH_OFFLINE", "1")
+    monkeypatch.setattr(api, "get_result", lambda run_id: {"phase": "complete", "practice_skills": ["Git"]})
+    start = {**START, "topic": "Git"}
+    opening = client.post(URL, json=start).json()
+    turn = {"question": opening["question"], "feedback": opening["feedback"], "answer": "idk"}
+    hint = client.post(URL, json={**start, "history": [{**turn, "answer": "Give me a hint."}]}).json()
+    assert "switch" in hint["feedback"] and "git switch -c clean-data" not in hint["feedback"]
+    after_hint = [{**turn, "answer": "Give me a hint."},
+                  {"question": hint["question"], "feedback": hint["feedback"], "answer": "Show me an example."}]
+    for history in ([turn], [{**turn, "answer": "Show me an example."}], after_hint):
+        reply = client.post(URL, json={**start, "history": history}).json()
+        assert "git switch -c clean-data" in reply["feedback"]
+        assert reply["question"] == "Which branch gets your next commit?"
     model.assert_not_called()
 
 
@@ -99,19 +119,48 @@ def test_follow_up_uses_the_answer_but_not_the_resume(model):
     create = model.return_value.__enter__.return_value.chat.completions.create
     reply = '{"question":"What if a customer has no orders?","feedback":"Grouping avoids duplicates."}'
     create.return_value.choices = [Mock(message=Mock(content=reply), finish_reason="stop")]
-    response = client.post(URL, json={**START, "history": [TURN]})
+    turn = {**TURN, "feedback": "Some customers buy twice."}
+    response = client.post(URL, json={**START, "history": [turn]})
     assert response.status_code == 200
     assert response.json() == {"offline": False, "question": "What if a customer has no orders?",
                                "feedback": "Grouping avoids duplicates."}
     prompt = str(create.call_args.kwargs["messages"])
     assert "SQL" in prompt and TURN["answer"] in prompt and "PRIVATE RESUME LINE" not in prompt
+    assert create.call_args.kwargs["messages"][-2]["content"] == turn["feedback"] + "\n" + turn["question"]
+
+
+def test_guided_lesson_can_teach_after_ten_messages(model):
+    create = model.return_value.__enter__.return_value.chat.completions.create
+    reply = '{"question":"How many groups would these rows form?", "feedback":"Equal IDs form one group."}'
+    create.return_value.choices = [Mock(message=Mock(content=reply), finish_reason="stop")]
+    response = client.post(URL, json={**START, "history": [TURN] * 9 + [{**TURN, "answer": "idk"}]})
+    assert response.status_code == 200
+    assert response.json()["question"] and response.json()["feedback"]
+    messages = create.call_args.kwargs["messages"]
+    assert messages[-1]["content"] == "idk"
+    assert "show the actual solution" in messages[0]["content"]
+
+
+def test_interview_saves_feedback_for_user_requested_debrief(model):
+    create = model.return_value.__enter__.return_value.chat.completions.create
+    reply = '{"question":"Why did you choose that approach?", "feedback":"This should not appear during the interview."}'
+    create.return_value.choices = [Mock(message=Mock(content=reply), finish_reason="stop")]
+    interview = {"mode": "interview", "topic": "Data Analyst", "job_id": "job-a", "history": [TURN] * 3}
+    response = client.post(URL, json=interview)
+    assert response.json() == {"question": "Why did you choose that approach?", "feedback": "", "offline": False}
+    assert "Stay in character" in create.call_args.kwargs["messages"][0]["content"]
+    debrief = '{"feedback":"You identified the grouping key. Explain how you would check for null IDs."}'
+    create.return_value.choices = [Mock(message=Mock(content=debrief), finish_reason="stop")]
+    summary = client.post(URL, json={**interview, "finish": True}).json()
+    assert summary["question"] == "" and "null IDs" in summary["feedback"]
+    assert "End the interview" in create.call_args.kwargs["messages"][0]["content"]
 
 
 def test_coach_finishes_with_an_exercise(model):
     create = model.return_value.__enter__.return_value.chat.completions.create
     reply = '{"feedback":"The grouping key matters.", "exercise":"Check for duplicate customer IDs."}'
     create.return_value.choices = [Mock(message=Mock(content=reply), finish_reason="stop")]
-    response = client.post(URL, json={**START, "history": [TURN] * 3})
+    response = client.post(URL, json={**START, "history": [TURN], "finish": True})
     assert response.status_code == 200
     assert response.json()["question"] == ""
     assert response.json()["exercise"] == "Check for duplicate customer IDs."
@@ -132,7 +181,8 @@ def test_provider_errors_are_private(model):
 
 
 @pytest.mark.parametrize("change", [
-    {"topic": "not in these results"}, {"mode": "other"}, {"history": [TURN] * 4},
+    {"topic": "not in these results"}, {"mode": "other"}, {"history": [TURN] * 11}, {"finish": True},
+    {"history": [{**TURN, "feedback": "x" * 1001}]}, {"finish": "yes", "history": [TURN]},
     {"mode": "interview"}, {"topic": "Data Analyst"}, {"job_id": "missing"}, {"job_id": ""},
     {"job_id": "job-b", "topic": "Python"}, {"job_id": "job-a", "mode": "interview", "topic": "Data Engineer"},
     {"mode": "interview", "topic": "Data Analyst", "job_id": "missing"},

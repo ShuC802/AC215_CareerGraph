@@ -372,6 +372,18 @@ def test_older_saved_plan_preserves_each_jobs_priority(client, monkeypatch):
     assert result["plan"] == plan
 
 
+def test_card_quotes_use_only_cited_requirements_without_changing_report(monkeypatch):
+    requirements = [{"id": key, "priority": "required", "source_quote": quote}
+                    for key, quote in [("R1", "Explain findings to clients."), ("R2", "SQL"),
+                                       ("R3", "Explain findings to clients.")]]
+    report = _catalog(monkeypatch, ["Example"], requirements)
+    note = {"type": "reframe", "text": "Explain findings…", "cites": ["R3", "E1.2", "R1"]}
+    report["jobs"][0]["notes"] = [note]
+    card = api.view(report)["jobs"][0]
+    assert card["notes"][0]["quotes"] == ["Explain findings to clients."]
+    assert "quotes" not in note
+
+
 def test_top_cards_show_one_posting_per_company(monkeypatch):
     companies = ["CapTech", "Captech ", "Stripe", "CAPTECH", "Lyft", "Stripe", "Braze", "Hive", "Ramp", "Plaid",
                  "Notion", "Figma", "Rippling"]

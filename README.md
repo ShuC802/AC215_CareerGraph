@@ -58,11 +58,13 @@ Stop with `docker compose down`.
 4. Open **Plan** for common priorities and resume edits by job. Select a
    job card or **View plan** to focus Plan, Learn & practice and Your resume
    on that posting. **All jobs** returns to the overview.
-5. Open **Learn & practice**. For **Guided practice**, choose a skill. For
-   **Mock interview**, choose a role and employer. Answer three questions
-   and try the suggested exercise. Offline mode uses fixed questions.
+5. Open **Learn & practice**. Choose a skill for **Guided practice**.
+   Ask a question, request a hint or try an example. Select **Wrap up**
+   when you want a recap. For **Mock interview**, choose a role and employer.
+   Select **End interview** for feedback. Offline mode uses fixed prompts.
 6. Open **Your resume** to review what to reframe and which requirements
-   each bullet supports. The overview counts every checked job once per bullet.
+   each bullet supports. Expand **Details** to check the posting and resume
+   text behind a suggestion. The overview counts each job once per bullet.
 
 | Action | Meaning |
 |---|---|

@@ -66,9 +66,8 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #285e
 .job-focus button { flex: none; font-size: 13px; padding: 8px 12px; color: #285e43; }
 .job-plan .job-notes > .text-button { padding: 0 0 10px; font-size: 13px; }
 .reframes { margin-bottom: 24px; }
-.reframes details { border-top: 1px solid #e4e8e2; }
-.reframes summary { padding: 10px 0; font-weight: 600; line-height: 1.5; }
-.reframes blockquote { margin: 8px 0; padding: 8px 12px; background: #f4f7f4; border-left: 2px solid #adc7b7; }
+.reframes > details { border-top: 1px solid #e4e8e2; }
+.reframes > details > summary { padding: 10px 0; font-weight: 600; line-height: 1.5; }
 .reframes ul { margin: 0; }
 .reframes li { font-size: 14px; line-height: 1.55; }
 .reframes li p { margin: 0; }
@@ -108,21 +107,45 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 .task input:checked + span { text-decoration: line-through; color: #59685d; }
 .task button { flex: none; font-size: 13px; padding: 4px 0; font-weight: 600; }
 .checklist details, .checklist .then { margin: 5px 0 0 26px; }
+.job-notes .card-advice { padding: 0; list-style: none; }
+.job-notes .advice, .reframes .advice { position: relative; padding: 13px 0; margin: 0; font-size: 14px; }
+.advice.expandable .task { padding-right: 78px; }
+.advice details.support { margin: 0; }
+.support > summary { position: absolute; top: 11px; right: 0; padding: 2px 0 6px 6px; }
+.evidence { margin-top: 12px; padding: 14px 16px; border-radius: 6px; background: #f6f8f5;
+  font-size: 13px; line-height: 1.55; color: #455549; }
+.evidence strong { display: block; color: #202b26; }
+.evidence > * + strong { margin-top: 12px; }
+.evidence blockquote { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid #adc7b7; }
+.evidence p { margin: 0; }
 .practice { padding: 28px; }
 .practice .topic { display: block; font-size: 14px; font-weight: 600; margin-top: 20px; }
 .practice select, .practice textarea { display: block; width: 100%; min-width: 0; border: 1px solid #bbcabe; background: #fff;
   font: 15px/1.55 Arial, sans-serif; color: inherit; border-radius: 6px; margin-top: 8px; padding: 12px; }
-.practice textarea { resize: vertical; min-height: 94px; }
+.practice textarea { resize: vertical; min-height: 64px; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
 .modes button { text-align: left; padding: 16px; display: flex; flex-direction: column; }
 .modes small { display: block; margin-top: 6px; }
 .modes button[aria-pressed=true] { background: #f0f7f1; border-color: #285e43; box-shadow: inset 0 0 0 1px #285e43; color: #285e43; }
-.session-step { color: #285e43; font-size: 13px; font-weight: 600; }
-.feedback { color: #285e43; background: #edf4ee; padding: 14px; border-radius: 6px; font-size: 15px; line-height: 1.6; }
-.question { font-size: 18px; line-height: 1.5; margin: 14px 0; }
-.exercise { font-size: 15px; line-height: 1.6; margin: 6px 0; }
-.past-answer { margin-top: 14px; font-size: 14px; line-height: 1.5; }
-.past-answer p { white-space: pre-wrap; margin: 6px 0; }
+.chat-title, .chat-actions { display: flex; align-items: center; gap: 10px; }
+.chat-title { justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid #e4e8e2; }
+.chat-title .text-button { flex: none; font-size: 13px; }
+.conversation { max-height: clamp(250px, 43vh, 540px); overflow-y: auto; padding: 18px 6px 12px 0;
+  display: flex; flex-direction: column; gap: 18px; font-size: 15px; line-height: 1.55; }
+.conversation > div { flex: none; max-width: 90%; }
+.conversation strong { display: block; font-size: 12px; color: #285e43; }
+.conversation p { margin: 4px 0 0; white-space: pre-wrap; }
+.conversation code { background: #e7ece7; font-size: .95em; border-radius: 4px; padding: 2px 4px; }
+.conversation .question { margin-top: 8px; }
+.user-message { align-self: flex-end; padding: 10px 16px; border-radius: 14px 14px 2px 14px; background: #edf4ee; }
+.conversation .recap { padding: 16px; background: #f4f7f4; border-radius: 8px; max-width: 100%; }
+.recap h3:first-child { margin-top: 0; }
+.composer { border: 1px solid #bbcabe; border-radius: 10px; padding: 4px 10px 10px; margin-top: 8px; }
+.composer:focus-within { border-color: #367855; box-shadow: 0 0 0 1px #367855; }
+.composer textarea { margin: 0; border: 0; outline: none; padding: 8px 3px; }
+.chat-actions { margin-top: 6px; gap: 6px; flex-wrap: wrap; }
+.chat-actions button { font-size: 13px; padding: 8px 14px; }
+.chat-actions .primary { margin-left: auto; padding-inline: 20px; }
 .practice .actions { margin-top: 18px; flex-wrap: wrap; }
 .practice .banner { margin: 16px 0; }
 @media (max-width: 600px) {
@@ -133,6 +156,9 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
   .modes { grid-template-columns: 1fr; gap: 8px; }
   .modes button, .practice { padding: 14px; }
   .practice select, .practice textarea { font-size: 16px; }
+  .chat-actions button { padding: 8px; }
+  .chat-actions .primary { padding-inline: 12px; }
+  .conversation > div { max-width: 96%; }
   .task { flex-wrap: wrap; gap: 0; }
   .task button { margin-left: 26px; }
   .filters { gap: 6px; }

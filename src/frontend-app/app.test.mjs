@@ -19,6 +19,8 @@ vm.runInContext(read('vendor/react.production.min.js'), context);
 // as a function. This checks what a component shows for given props. The polling in App is covered
 // only by the browser tests (tests/e2e); use a DOM test library if component state needs unit tests.
 context.React.useState = initial => [initial, value => state.push(value)];
+context.React.useRef = initial => ({ current: initial });
+context.React.useEffect = () => {};
 vm.runInContext(read('app.js'), context);
 const { JobCard, JobList, JobPlan, MatchesPage, PlanPanel, PreferencesStep, ResumePanel, ResumeStep } = context;
 
@@ -187,7 +189,7 @@ test('plan panel explains an empty plan, and why in offline mode', () => {
 test('job plan links real gaps to their notes and emphasizes the next action', () => {
   const card = { ...job, eligibility:'met', practice_skills:['SQL'], notes:[{ type:'build', text:'Demonstrate joins.', cites:['R4'] }],
     plan:{ to_build:[{ label:'SQL', kind:'skill', requirement_ids:['R4'] }] } };
-  const view = action => JobPlan({ job:{ ...card, action }, onResume() {}, onInterview() {},
+  const view = action => JobPlan({ job:{ ...card, action }, checks:{ values:{} }, onResume() {}, onInterview() {},
     onPractice:skill => state.push(skill) });
   const next = action => text(find(view(action), el => el.props.className === 'plan-link'));
   assert.equal(next('apply'), 'Mock interview →');
@@ -205,6 +207,36 @@ test('a named reframe beyond the card preview also appears on the focused resume
     assert.match(text(panel), /Name “SQL” in a bullet/);
     assert.doesNotMatch(text(panel), /nice to have/);
   }
+});
+
+test('plan and resume keep the action visible and put full evidence under Details', () => {
+  const quote = 'Ability to write clearly to explain analytical findings to stakeholders, team members, and partners';
+  const note = { type:'reframe', quotes:[quote], cites:['R13','E1.1'],
+    text:'Ability to write clearly… (nice to have) — partly shown in E1.1 "Built dashboards…": Explain who used the report.' };
+  const selected = { ...job, notes:[note] };
+  for (const panel of [JobPlan({ job:selected, lines:resume.lines }), ResumePanel({ resume, selected })]) {
+    const item = find(panel, el => el.props.className === 'advice expandable');
+    const title = text(find(item, el => el.props.className === 'task'));
+    assert.equal(title, 'Show how you explain analytical findings to stakeholders in writing.');
+    const details = find(item, el => el.type === 'details');
+    assert.equal(details.props.open, undefined);
+    assert.ok(text(details).includes(quote));
+    assert.ok(text(details).includes(resume.lines[0].text));
+    assert.match(text(details), /Explain who used the report/);
+    assert.doesNotMatch(text(details), /E1\.1|Built dashboards…/);
+  }
+});
+
+test('long requirements become short checks and actions, including older notes', () => {
+  const title = (type, text, skills) => context.taskTitle({ type, text, skills });
+  assert.equal(title('review', 'Please confirm — "Currently pursuing a degree in computer science, economics or finance"'),
+    'Check your degree and field of study.');
+  assert.equal(title('review', 'Soft skill, show it in your cover letter or interview: Interest in payments'),
+    'Explain your interest in payments.');
+  assert.equal(title('build', 'Comfort with developer tools and data visualization — not shown: no examples',
+    ['Git', 'visualization']), 'Practice Git and data visualization.');
+  assert.match(title('build', 'Bonus points: Experience in marketplace design, transportation, ridesharing and algorithms'),
+    /marketplace design/);
 });
 
 test('53 jobs still need only one meter for each resume bullet', () => {
