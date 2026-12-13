@@ -45,10 +45,12 @@ recommendation quality, which still needs the online model.
 | JD parsing | `src/jd-parser/tests/` (clause routing, classifier-first selection, narrow rescue, heading/OR context, grounded classified parser and output validation) |
 | Retrieval | `src/api-service/tests/test_offline_retrieval.py` (role filter, ranking, empty pool, empty resume), `test_rag_handoff.py` (pgvector, runs when a database is available) |
 | Matching and recommendations | `src/matcher/tests/` (147 cases incl. profile fixtures), `src/recommender/tests/` |
-| Kubernetes deployment | `deploy/test_program.py`: the Pulumi program run with mocked Google Cloud (api pods use the commit image and the shared run store, only the frontend is public, pods get access through Workload Identity, run bucket is private with 7-day deletion). Run by hand: it needs the Pulumi packages, which are not in CI |
-| Shared infrastructure | `shared/tests/test_job_store.py` (snapshot import, hash checks, saved parses), `test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
+| Kubernetes deployment | `deploy/test_program.py` (runs in CI): the Pulumi program with mocked Google Cloud. Api pods use the commit image and the shared run store; only the frontend is public; pods get access through Workload Identity, never a key; the run bucket is private with 7-day deletion; the APIs needed for permissions are enabled first |
+| Several API pods (Kubernetes) | `test_offline_flow.py`: a run finished on one pod is answered by another (local files deleted, shared store kept); a run that crashes shows "failed" on every pod instead of hanging. `test_worker.py`: the Cloud Tasks worker refuses unknown runs, finishes a queued run once, and reports a crash with HTTP 500 so the task is retried |
+| LLM client over real HTTP | `shared/tests/test_llm_client_http.py`: a local server that speaks the OpenAI chat format, through the real `openai` library. Request fields and auth header, cache (no second request), settings change the cache key, 429 and 500 retried, 400 not retried, empty answers asked again, cut-off or non-JSON answers fail clearly and are not cached |
+| Command-line tools and data contracts | `src/recommender/tests/test_command_line.py` (report.py as the API runs it: ranked report, `.jsonl` input, missing requirements and contradictory results refused; all 13 fixture resumes get a valid report), `shared/tests/test_schema_validate.py` (examples pass; a quote not in the posting, files about different jobs, and a bad field are refused), `src/resume-extractor/tests/test_run_batch_checks.py` (the extraction scorer: an injected skill, lost lines, wrong counts and wrong employment types are reported) |
+| Shared infrastructure | `shared/tests/test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
 | API | `src/api-service/tests/test_app.py` (endpoints, validation, progressive results; the plan across jobs counts only trusted jobs within reach; the non-US location warning is checked against every location in the baseline jobs), `test_offline_flow.py` (full sample run end to end, saved-run reuse, upload refusal, mode switch), `test_skill_predictions.py` (related-skills routes and the card line) |
-| Boilerplate filter | `src/api-service/tests/test_boilerplate.py`: 16 real boilerplate quotes are removed, 8 real requirements that share words with them are kept; `test_offline_flow.py` checks no boilerplate reaches the matcher |
 | Job catalog releases | `src/api-service/tests/test_release_flow.py`: the app reads jobs from a published release (`CAREERGRAPH_DATA_STORE`), pins it per request, rejects tampered files; related skills are fitted on the release, and a release too small to fit gives no related skills and the fit is tried only once; see `src/api-service/RELEASE_CONTRACT.md` |
 | Frontend components | `src/frontend-app/app.test.mjs` (12 tests): job card (action, coverage, notes, related skills), plan panel (counts, empty state, offline sentence), matches page (stage name, error, when the plan is shown, saved result), preferences (role and level required), resume step (PDF/DOCX up to 10 MB, upload disabled offline). The polling in `App` is covered only by the browser tests |
 | Browser | `tests/e2e/test_user_flow.py`: continue is blocked until a resume is chosen; offline banner shown; role and level are required; the sample resume produces job cards with a valid action badge and job link; the plan across jobs (or its empty state) appears when matching is complete; going back keeps preferences |
@@ -78,26 +80,32 @@ Coverage is measured over the backend packages listed in `.coveragerc`
 (API service, retrieval, matcher, recommender, resume extractor, JD parser,
 `shared/`, `schemas/`). Test files and offline evaluation scripts are excluded.
 The suites run in separate processes and append to one report. CI fails if total
-coverage drops below **70%**.
+coverage drops below **75%**.
 
 The CI summary and uploaded `coverage-report` artifact contain the coverage for
-the current commit (about 75% on the MS4 code). The total must remain at least
-**70%**. Pipeline and serving suites also run, but are outside the backend
+the current commit: **80%** without the database tests (a little higher in CI,
+where they run). CI fails below **75%**, above the course's 70%, so a drop is
+caught early.
+
+New tests were added where a bug would reach users: the shared LLM client over
+real HTTP, the recommender command line that every run uses, the schema checker,
+and the multi-pod run store. Each new test file was checked against a deliberate
+bug in the code it covers (for example, removing the 500 retry, ignoring a
+contradictory match result, or skipping the job_id check), and the tests failed
+as they should. Pipeline and serving suites also run, but are outside the backend
 coverage denominator configured in `.coveragerc`.
 
 ### Modules without automated tests (and why)
 
-These files are inside the coverage scope but have 0% or low coverage. They are
-counted in the total (not excluded), so the 70% is measured honestly.
+These files are inside the coverage scope but have no or partial tests. They are
+counted in the total (not excluded), so the percentage is measured honestly.
 
 | File | Coverage | What it is | Why it has no automated test / how it is checked |
 |---|---|---|---|
 | `src/jd-parser/evaluate_jd_run.py`, `run_experiment.py` | 0% | Offline evaluation scripts that compare parser versions against hand labels | Research scripts run by hand; their output tables are in `src/job-pipeline/EVALUATION.md`. The parser code they call is tested |
-| `src/resume-extractor/run_batch.py` | 0% | Batch-extracts many resumes with the live model | Needs Vertex AI credentials and costs money; the single-resume path it loops over is tested in `test_extract.py` |
-| `src/recommender/report.py`, `run_fixtures.py` | 0% (as files) | Command-line wrappers around `recommender.py` | `report.py` is run as a subprocess by every API flow test (`test_offline_flow.py`), which coverage in a child process does not record; `recommender.py` itself is 97% |
-| `src/api-service/worker.py` | 0% | Cloud Tasks worker for a Cloud Run setup; not used by Docker Compose or Kubernetes | Kept for reference. The Kubernetes path (shared run store, any pod answers) is tested in `test_offline_flow.py::test_shared_run_store_lets_any_replica_answer` |
-| `schemas/validate.py` | 0% | Command-line schema checker for data files | Run by hand on new data; the Pydantic models it uses are 96% covered |
-| `shared/llm_client.py` | ~47% | Wrapper around the Vertex AI OpenAI-compatible endpoint | JSON parsing, cache and rate-limit backoff are tested with a fake client; real network calls need credentials |
+| `src/resume-extractor/run_batch.py` | 58% | Batch-extracts the 13 test resumes with the live model, then scores them | The scoring rules (`check()`) are fully tested; the loop that calls the model needs Vertex AI credentials and money, and is run by hand when the prompt changes |
+| `shared/llm_client.py` | 89% | Client for the Vertex AI OpenAI-compatible endpoint | Everything but getting a Google access token, which needs real credentials; the deployed site checks that path on every run |
+| `src/recommender/report.py` | 80% | Command line that the API runs for every request | The remaining lines print a summary to the terminal; the written report is tested |
 | `src/retrieval/chunk_store.py`, `retrieve.py` (vector part) | ~55–66% | pgvector storage and embedding search | Database tests run in CI (pgvector service) but are skipped locally without a database; the embedding call needs credentials |
 | `src/line-classifier/` training scripts, Colab notebook | not in scope | Model training and labeling tools | Run by hand or in Vertex AI; the training step and serving container have their own suites (`cloud/line_classifier_*`) |
 
@@ -128,7 +136,7 @@ rm -f .coverage .coverage.*
 for suite in shared/tests src/api-service/tests src/resume-extractor/tests src/jd-parser/tests src/matcher/tests src/recommender/tests; do
   uv run --no-sync --project src/api-service python -m pytest -q "$suite" --cov --cov-config=.coveragerc --cov-append --cov-report=
 done
-uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=70
+uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=75
 ```
 
 PowerShell:
@@ -138,7 +146,7 @@ Remove-Item .coverage, .coverage.* -ErrorAction SilentlyContinue
 foreach ($suite in "shared/tests","src/api-service/tests","src/resume-extractor/tests","src/jd-parser/tests","src/matcher/tests","src/recommender/tests") {
   uv run --no-sync --project src/api-service python -m pytest -q $suite --cov --cov-config=.coveragerc --cov-append --cov-report=
 }
-uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=70
+uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=75
 ```
 
 Add `coverage html --rcfile=.coveragerc` to get a browsable report in `htmlcov/`.
@@ -183,12 +191,13 @@ screenshot to `e2e-artifacts/`.
 
 ## Continuous integration and deployment (CI/CD)
 
-Two workflows in `.github/workflows/`:
+Three workflows in `.github/workflows/`:
 
 | Workflow | When | What |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | every pull request, every push to a branch other than `main`, manually | checks only; no credentials, no model calls, nothing published |
+| [`ci.yml`](.github/workflows/ci.yml) | every pull request (and each new push to it), manually from any branch | checks only; no credentials, no model calls, nothing published |
 | [`cd.yml`](.github/workflows/cd.yml) | every push (merge) to `main`, manually | runs `ci.yml` on the merged code, then builds, pushes and deploys |
+| [`retrain.yml`](.github/workflows/retrain.yml) | merges to `main` that change classifier data or code, manually | the ML workflow: retrains on Vertex AI, deploys the model only if it passes the gate (see below) |
 
 **`ci.yml`** has three parallel jobs:
 
@@ -197,10 +206,11 @@ Two workflows in `.github/workflows/`:
    and runs one step per container image (api, resume-extractor, jd-parser,
    matcher, recommender, frontend, job-pipeline, line-classifier-train,
    line-classifier-serve) plus the skill-factor model, so a red step names the
-   service that broke. Every step runs even if an earlier one fails. It then
-   writes the coverage table to the run summary, uploads `coverage.xml` and
-   `htmlcov/` as the `coverage-report` artifact, **fails below 70%**, and
-   compiles the Vertex AI pipeline definitions.
+   service that broke, plus the Pulumi deployment program with mocked Google
+   Cloud. Every step runs even if an earlier one fails. It then writes the
+   coverage table to the run summary, uploads `coverage.xml` and `htmlcov/` as
+   the `coverage-report` artifact, **fails below 75%**, and compiles the Vertex
+   AI pipeline definitions.
 3. **Docker build + API integration + browser tests**: builds all images,
    starts the app with `CAREERGRAPH_OFFLINE=1`, runs the HTTP integration tests
    (`tests/integration/`) against the exposed API at `http://127.0.0.1:8000` and
@@ -225,9 +235,14 @@ trust limited to `main` of this repository): `bash scripts/setup_cicd_gcp.sh
 <PROJECT_ID>`, then add the repository variables it prints. `main` is protected:
 changes arrive by pull request, and the `ci.yml` checks must pass before merging.
 
-The separate `.github/workflows/preprocess.yml` publishes preprocessing images
-and pipeline specs on `ms4-jasper`. Its tests retain the Workday and lifecycle
-coverage; the general CI above remains offline and does not publish resources.
+[`retrain.yml`](.github/workflows/retrain.yml) is the ML workflow: when new
+training data or classifier code is merged into `main` (or by hand), it builds
+the training image and runs the Vertex pipeline prepare → baseline → train →
+evaluate (gate) → register → deploy. Only a model that passes the gate is
+deployed, and the live classifier service is checked afterwards. Details:
+[cloud/line_classifier_train/README.md](cloud/line_classifier_train/README.md).
+Its cloud steps use a separate GitHub identity in the pipeline's project; `ci.yml`
+stays offline and publishes nothing.
 
 The lifecycle suite covers closure confirmation, failed-source text retention,
 old-run migration, complete queues for missing jobs, quality-gate pointer

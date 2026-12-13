@@ -1,11 +1,10 @@
 name: CI
 
-# Every pull request and every branch push runs CI. Pushes to main run the same
-# checks through cd.yml (workflow_call), which then builds, pushes and deploys.
+# Every pull request runs CI (once: a push to a branch with an open pull request is tested
+# through the pull request). Merges to main run the same checks through cd.yml
+# (workflow_call), which then builds, pushes and deploys. Any branch can be checked by hand.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
   workflow_dispatch:
   workflow_call:
 
@@ -39,7 +38,7 @@ jobs:
           npm run lint
 
   tests:
-    name: Unit tests per container (coverage gate 70%)
+    name: Unit tests per container (coverage gate 75%)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -119,15 +118,20 @@ jobs:
       - name: "Line-classifier training pipeline (steps, MLflow tracking, gate)"
         if: always()
         run: uv run --no-sync --project src/line-classifier python -m pytest -q cloud/line_classifier_train
+      - name: "Kubernetes deployment program (Pulumi, mocked Google Cloud)"
+        if: always()
+        run: >-
+          uv run --no-project --python 3.12 --with-requirements deploy/requirements.txt --with "pytest>=8,<9"
+          python -m pytest -q deploy/test_program.py
 
-      - name: Coverage report (fails below 70%)
+      - name: Coverage report (fails below 75%)
         if: always()
         shell: bash
         run: |
           uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --format=markdown >> "$GITHUB_STEP_SUMMARY"
           uv run --no-sync --project src/api-service coverage xml --rcfile=.coveragerc -o coverage.xml
           uv run --no-sync --project src/api-service coverage html --rcfile=.coveragerc -d htmlcov
-          uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=70
+          uv run --no-sync --project src/api-service coverage report --rcfile=.coveragerc --fail-under=75
 
       - name: Upload coverage report
         if: always()

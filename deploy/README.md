@@ -4,13 +4,15 @@
 `pulumi destroy` removes it again.
 
 ```
-Internet ──► static IP ──► Service "frontend" (LoadBalancer, port 80)
+Internet ──► https://<global IP with dashes>.sslip.io ──► Ingress (Google HTTPS load balancer,
+                              │                          managed certificate, HTTP → HTTPS)
+                              │   (first entry point, kept for now: http://<regional IP> ──► Service "frontend")
                               │
-                     frontend pods ×2 (nginx: the page, and /api/ → api)
+                     frontend pods ×1+ (nginx: the page, and /api/ → api)
                               │
                      Service "api" (internal only, port 8000)
                               │
-                     api pods ×2 ──► Vertex AI (LLM, embeddings)
+                     api pods ×1+ ──► Vertex AI (LLM, embeddings)
                          │      ──► gs://ms3-run-513900-careergraph/careergraph-v6   job releases (read only)
                          └──────► gs://<project>-careergraph-runs/runs    run status + results, shared by all api pods
 ```
@@ -18,73 +20,120 @@ Internet ──► static IP ──► Service "frontend" (LoadBalancer, port 80
 | Created | Why |
 |---|---|
 | GKE **Autopilot** cluster `careergraph` | Google runs the machines; we pay per pod |
-| Static IP `careergraph-ip` | The public URL stays the same across redeploys (needed for the QR code) |
+| Global IP `careergraph-web-ip`, Ingress, Google-managed certificate | HTTPS at a stable address for the QR code. The hostname comes from the free sslip.io service (`34-1-2-3.sslip.io` resolves to `34.1.2.3`), so no domain has to be bought |
+| Regional IP `careergraph-ip` | The first, HTTP-only address. Kept until the HTTPS one is checked, then removed with `pulumi config set keepHttpEntry false` |
 | Bucket `<project>-careergraph-runs` | Any api pod can answer any poll; private; objects deleted after 7 days |
 | Service account `careergraph-app` + Workload Identity | Pods call Vertex AI and read the buckets **without a key file** |
-| Deployments `api`, `frontend` (2 pods each) | Rolling updates one pod at a time; a pod is only used after `/health` answers |
+| Deployments `api`, `frontend` (1 pod each, scaled up for demos) | Rolling updates one pod at a time; a pod is only used after `/health` answers |
 
-Cost while running: about $4 a day (2 api pods at 1 CPU / 2 GB, 2 frontend pods,
-load balancer), plus model calls. Run `pulumi destroy` when the course is over.
+**Live deployment:** project `careergraph-511700`, cluster `careergraph` in
+`us-central1`, public URL **https://8-232-64-172.sslip.io** (HTTPS, see [HTTPS address](#https-address)). Job data is read from the
+pipeline's bucket in another project (`ms3-run-513900-careergraph`, read-only grant).
+
+**Cost.** One api pod (1 CPU, 2 GB) and one frontend pod cost about $1.6 a day,
+plus about $0.6 for the load balancer; the cluster fee is covered by Google's
+free tier (one Autopilot cluster per billing account). Each sample-resume run
+costs a few cents of model calls. Scale up only for demos, and run
+`pulumi destroy` after the course. To pause without deleting anything:
+`kubectl -n careergraph scale deployment/api deployment/frontend --replicas=0`
+(the load balancer still costs about $0.6 a day; CD smoke tests fail while paused).
 
 ## First deployment (once)
 
-Needs: Owner on the deploy project, the gcloud CLI, the Pulumi CLI
-(`winget install pulumi` on Windows), Python 3.12.
+Everything runs in [Cloud Shell](https://shell.cloud.google.com) (top-right
+terminal icon in the Google Cloud console), which already has `gcloud`,
+`kubectl` and `gke-gcloud-auth-plugin`, and is logged in as you. You need Owner
+on the deploy project and on the project that owns the job-data bucket.
 
-**1. CI/CD access** (Cloud Shell is easiest):
-`bash scripts/setup_cicd_gcp.sh <PROJECT_ID>`, then add the five repository
-variables it prints in GitHub (Settings → Secrets and variables → Actions → Variables).
+**1. CI/CD access.**
 
-**2. First images.** Merge a pull request into `main`. The CD workflow pushes
-`api:<sha>` and `frontend:<sha>` (its deploy step is skipped: no cluster yet).
-Copy the full commit SHA from the run.
+```bash
+git clone https://github.com/ShuC802/AC215_CareerGraph.git && cd AC215_CareerGraph
+bash scripts/setup_cicd_gcp.sh <PROJECT_ID>
+```
 
-**3. Create the cluster and the app** (PowerShell; bash is the same except `$env:`):
+Add the five repository variables it prints in GitHub (Settings → Secrets and
+variables → Actions → **Variables**). The script is safe to run again.
 
-```powershell
-gcloud auth login
-gcloud auth application-default login
-gcloud components install gke-gcloud-auth-plugin
-gcloud storage buckets create gs://<PROJECT_ID>-pulumi-state --location us-central1   # where Pulumi keeps its record
+**2. First images.** Merge a pull request into `main` (or run the CD workflow
+by hand). It pushes `api:<sha>` and `frontend:<sha>`; its deploy job is skipped
+because there is no cluster yet. Copy the full 40-character commit SHA.
 
-cd deploy
-pulumi login gs://<PROJECT_ID>-pulumi-state
-$env:PULUMI_CONFIG_PASSPHRASE = ""      # no secrets are stored in this stack
+**3. Create the cluster and the app** (10–15 minutes):
+
+```bash
+curl -fsSL https://get.pulumi.com | sh && export PATH=$HOME/.pulumi/bin:$PATH
+gcloud storage buckets create gs://<PROJECT_ID>-pulumi-state --location us-central1 --uniform-bucket-level-access
+cd ~/AC215_CareerGraph/deploy
+pulumi login gs://<PROJECT_ID>-pulumi-state       # Pulumi's record of what it created
+export PULUMI_CONFIG_PASSPHRASE=""                # this stack stores no secrets
 pulumi stack init prod
 pulumi config set gcp:project <PROJECT_ID>
 pulumi config set gcp:region us-central1
 pulumi config set imageTag <COMMIT_SHA_FROM_STEP_2>
-pulumi up                              # shows the plan, type "yes"; first run takes 10–15 minutes
+pulumi install
+pulumi preview                                    # read the plan
+pulumi up                                         # type "yes"
 ```
+
+In a new Cloud Shell session, run the `export` lines and `cd` again first.
 
 **4. Check it.**
 
-```powershell
-pulumi stack output public_url          # open this in a browser
-pulumi stack output get_credentials     # run the command it prints, then:
-kubectl -n careergraph get pods
-kubectl -n careergraph logs deployment/api
+```bash
+pulumi stack output public_url                    # open it; the first load may take 1-2 minutes
+gcloud container clusters get-credentials careergraph --location us-central1 --project <PROJECT_ID>
+kubectl -n careergraph get pods                   # api and frontend: Running, 1/1
 ```
 
-**5. Turn on automatic deploys.** Add these repository variables in GitHub:
-`GKE_CLUSTER=careergraph`, `GKE_LOCATION=us-central1`, `K8S_NAMESPACE=careergraph`,
-`PUBLIC_URL=<public_url from step 4>`. From now on every merge to `main` builds,
-rolls out and smoke-tests the new version (see [TESTING.md](../TESTING.md)).
+Run the sample resume once on the site, then confirm the run was stored in the
+shared bucket: `gcloud storage ls gs://<PROJECT_ID>-careergraph-runs/runs/resume-runs/`.
+
+**5. Turn on automatic deploys.** Add `GKE_CLUSTER=careergraph`,
+`GKE_LOCATION=us-central1`, `K8S_NAMESPACE=careergraph` and
+`PUBLIC_URL=http://<ip>` (no trailing slash) as repository variables, then run
+the CD workflow by hand once (Actions → CD → Run workflow): all three jobs
+should be green, including "Deploy to GKE and smoke-test the public URL".
+
+## HTTPS address
+
+`pulumi up` creates the HTTPS entry point next to the first HTTP one, so the
+site stays up while it is set up.
+
+```bash
+pulumi stack output https_url                          # e.g. https://34-1-2-3.sslip.io
+kubectl -n careergraph get ingress careergraph-web     # ADDRESS shows the global IP after 5-10 minutes
+kubectl -n careergraph describe managedcertificate careergraph-cert | grep -A3 "Status:"
+```
+
+The certificate goes from `Provisioning` to `Active` within 15–60 minutes;
+until then the HTTPS address gives a certificate error, which is expected.
+When it is `Active`:
+
+1. Open the `https_url`, run the sample resume once, and check that
+   `http://...sslip.io` redirects to `https://`.
+2. Set the GitHub repository variable `PUBLIC_URL` to the `https_url` (no
+   trailing slash) and run the CD workflow by hand: the smoke test now checks
+   the HTTPS site.
+3. Make the QR code for the `https_url`.
+4. Optional, saves about $0.6 a day: `pulumi config set keepHttpEntry false`
+   and `pulumi up` remove the first HTTP entry point.
 
 ## Manual scaling (the MS5 demo)
 
-```powershell
-kubectl -n careergraph get deployment api                 # READY 2/2
-kubectl -n careergraph scale deployment/api --replicas=4
-kubectl -n careergraph get pods -l app=api --watch        # two new pods: Pending → Running → Ready (Ctrl+C to stop)
-kubectl -n careergraph get deployment api                 # READY 4/4
-kubectl -n careergraph scale deployment/api --replicas=2  # back down after the demo
+```bash
+kubectl -n careergraph get deployment api                  # READY 1/1
+kubectl -n careergraph scale deployment/api --replicas=3
+kubectl -n careergraph get pods -l app=api -o wide --watch  # Pending -> Running; READY 0/1 -> 1/1 (Ctrl+C)
+kubectl -n careergraph get deployment api                  # READY 3/3
+# while 3 pods run: start a sample-resume run on the site; it finishes normally,
+# because every pod reads run status from the shared bucket
+kubectl -n careergraph scale deployment/api --replicas=1   # back down after the demo
 ```
 
-Runs keep working while pods are added or removed, because run status and
-results are in the shared bucket, not on one pod's disk. To make a new count
-permanent, `pulumi config set apiReplicas 4` and `pulumi up` (otherwise the next
-`pulumi up` goes back to 2).
+Autopilot adds machines for new pods by itself, so a new pod can take 1–3
+minutes to start. To keep a new count after the next `pulumi up`, also run
+`pulumi config set apiReplicas 3`.
 
 ## Changing the setup
 
@@ -92,16 +141,20 @@ Edit `__main__.py`, then `pulumi preview` (shows what would change) and `pulumi 
 New app versions do **not** go through Pulumi: CD changes the image tag with
 `kubectl set image`, and Pulumi is told to leave the image alone.
 
-Check the program without Google Cloud (mocked resources):
-`pip install -r requirements.txt pytest`, then `python -m pytest -q test_program.py`.
+Check the program without Google Cloud (mocked resources; CI runs this too):
+`uv run --no-project --with-requirements deploy/requirements.txt --with pytest python -m pytest -q deploy/test_program.py`.
 
 ## Known limitations
 
-- **HTTP only, no HTTPS.** Uploaded resumes travel unencrypted. For the showcase,
-  use the sample resume; HTTPS needs a domain name and a managed certificate.
+- The HTTPS hostname belongs to the free sslip.io service. If that service is
+  down, the name does not resolve; the certificate and the IP keep working, and a
+  bought domain can replace it by changing `hostname` in `__main__.py`.
 - While matching runs, the page shows the shortlist and then the final cards; the
   card-by-card progress seen locally is not shown on Kubernetes.
 - A pod being replaced gets 5 minutes to finish its runs. A run still going after
   that stays "running" and must be submitted again.
 - Each api pod handles 2 runs at a time (`CAREERGRAPH_RUN_WORKERS`); more
   visitors wait in that pod's queue. Scale up before the showcase.
+- A brand-new project needs the Cloud Resource Manager and IAM APIs. The
+  setup script and the Pulumi program now enable them; the first deployment
+  hit this and needed `gcloud services enable cloudresourcemanager.googleapis.com`.

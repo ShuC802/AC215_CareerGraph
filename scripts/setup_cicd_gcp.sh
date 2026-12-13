@@ -21,7 +21,8 @@ SA="$SA_NAME@$PROJECT_ID.iam.gserviceaccount.com"
 PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
 
 gcloud services enable artifactregistry.googleapis.com container.googleapis.com \
-  iamcredentials.googleapis.com sts.googleapis.com --project "$PROJECT_ID"
+  iamcredentials.googleapis.com sts.googleapis.com cloudresourcemanager.googleapis.com \
+  iam.googleapis.com --project "$PROJECT_ID"
 
 gcloud artifacts repositories describe "$REPOSITORY" --location "$REGION" --project "$PROJECT_ID" >/dev/null 2>&1 ||
   gcloud artifacts repositories create "$REPOSITORY" --repository-format docker \
@@ -31,11 +32,22 @@ gcloud iam service-accounts describe "$SA" --project "$PROJECT_ID" >/dev/null 2>
   gcloud iam service-accounts create "$SA_NAME" --project "$PROJECT_ID" \
     --display-name "CareerGraph GitHub deployer"
 
+# A new service account takes up to a minute to be visible to other Google services;
+# granting it a role before then fails with "does not exist". Retry for up to 2 minutes.
+retry() {
+  for attempt in 1 2 3 4 5 6 7 8; do
+    "$@" && return 0
+    echo "  not ready yet, retrying in 15 s ($attempt/8)"
+    sleep 15
+  done
+  return 1
+}
+
 # Push images to this one repository only.
-gcloud artifacts repositories add-iam-policy-binding "$REPOSITORY" --location "$REGION" \
+retry gcloud artifacts repositories add-iam-policy-binding "$REPOSITORY" --location "$REGION" \
   --project "$PROJECT_ID" --member "serviceAccount:$SA" --role roles/artifactregistry.writer >/dev/null
 # Update Deployments in the project's GKE clusters (no cluster create/delete).
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$SA" \
+retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$SA" \
   --role roles/container.developer --condition None >/dev/null
 
 gcloud iam workload-identity-pools describe "$POOL" --location global --project "$PROJECT_ID" >/dev/null 2>&1 ||
@@ -50,7 +62,7 @@ gcloud iam workload-identity-pools providers describe "$PROVIDER" --workload-ide
     --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
     --attribute-condition "assertion.repository == '$GITHUB_REPO' && assertion.ref == 'refs/heads/main'"
 
-gcloud iam service-accounts add-iam-policy-binding "$SA" --project "$PROJECT_ID" \
+retry gcloud iam service-accounts add-iam-policy-binding "$SA" --project "$PROJECT_ID" \
   --role roles/iam.workloadIdentityUser \
   --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/attribute.repository/$GITHUB_REPO" >/dev/null
 
