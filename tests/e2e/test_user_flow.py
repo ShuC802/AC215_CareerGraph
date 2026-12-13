@@ -87,3 +87,66 @@ def test_back_keeps_the_selected_preferences(home: Page):
     home.get_by_role("button", name="← Back to preferences").click()
     expect(home.get_by_label("Data Engineer")).to_be_checked()
     expect(home.get_by_label("Campus hire")).to_be_checked()
+
+
+def test_practice_round_offline(home: Page):
+    if home.request.get(API_URL + "/health").json().get("mode") != "offline":
+        pytest.skip("avoid sending test answers to the live model")
+    choose_sample_and_preferences(home, ["Data Scientist", "Data Analyst"], ["Internship", "New grad (0–2 years)"])
+    home.get_by_role("button", name="View matches").click()
+    tab = home.get_by_role("tab", name="Learn & practice")
+    tab.click(timeout=MATCH_TIMEOUT_MS)
+    home.get_by_role("button", name="Mock interview").click()
+    home.get_by_role("button", name="Start practice").click()
+    expect(home.locator(".question")).to_contain_text("project")
+    answer = home.get_by_role("textbox", name="Your answer")
+    expect(home.get_by_role("button", name="Next question")).to_be_disabled()
+    answer.fill("I cleaned the data.")
+    home.get_by_role("tab", name="Jobs").click()
+    tab.click()
+    expect(answer).to_have_value("I cleaned the data.")
+    # A failed request must not lose the draft or count as an answer.
+    home.route("**/practice", lambda route: route.fulfill(status=503), times=1)
+    home.get_by_role("button", name="Next question").click()
+    expect(home.get_by_role("alert")).to_be_visible()
+    expect(answer).to_have_value("I cleaned the data.")
+    home.get_by_role("button", name="Next question").click()
+    expect(home.locator(".session-step")).to_contain_text("Question 2 of 3")
+    answer.fill("I compared two methods.")
+    home.get_by_role("button", name="Next question").click()
+    expect(home.locator(".session-step")).to_contain_text("Question 3 of 3")
+    answer.fill("I checked the counts.")
+    home.get_by_role("button", name="Finish practice").click()
+    expect(home.locator(".session-step")).to_contain_text("Complete")
+    expect(home.get_by_role("heading", name="Try it yourself")).to_be_visible()
+    home.get_by_text("Review your answers", exact=True).click()
+    expect(home.locator(".past-answer")).to_have_count(3)
+    home.get_by_role("button", name="Practice again").click()
+    expect(home.get_by_role("button", name="Start practice")).to_be_visible()
+
+
+def test_filter_plan_and_practice_link(home: Page):
+    # Fixed cards let us exercise mixed priorities and a nonempty plan even with the offline matcher.
+    jobs = [{"job_id": str(i), "title": title, "action": action, "company": "Example", "notes": []}
+            for i, (title, action) in enumerate([("Analyst", "apply"), ("Engineer", "build")])]
+    item = {"label": "SQL", "required_in": 1, "jobs": [
+        {**jobs[0], "priority": "required"}, {**jobs[1], "priority": "preferred"}]}
+    plan = {"within_reach": 2, "to_build": [item], "show_on_resume": []}
+    run = {"run_id": "a" * 32, "status": "complete"}
+    home.route("**/runs", lambda route: route.fulfill(json=run))
+    home.route("**/runs/" + run["run_id"], lambda route: route.fulfill(json=run))
+    home.route("**/result", lambda route: route.fulfill(json={"phase": "complete", "showing": 2,
+                                                              "total_matched": 2, "jobs": jobs, "plan": plan}))
+    choose_sample_and_preferences(home, ["Data Scientist"], ["Internship"])
+    home.get_by_role("button", name="View matches").click()
+    home.get_by_role("button", name="Build 1").click()
+    expect(home.locator("article.job-card")).to_have_count(1)
+    expect(home.locator("article.job-card")).to_contain_text("Engineer")
+    home.get_by_role("tab", name="Jobs").press("ArrowRight")
+    home.get_by_role("checkbox", name="SQL · required in 1, nice to have in 1").check()
+    home.get_by_role("button", name="Practice SQL").click()
+    expect(home.get_by_label("Practice topic")).to_have_value("SQL")
+    home.get_by_role("tab", name="Plan").click()
+    expect(home.get_by_role("checkbox")).to_be_checked()
+    home.get_by_role("tab", name="Jobs").click()
+    expect(home.get_by_role("button", name="Build 1")).to_have_attribute("aria-pressed", "true")

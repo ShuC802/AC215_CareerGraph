@@ -10,7 +10,14 @@ A complete or partial result also carries `skill_model`: the validation scores o
 
 Each display card also carries `related_skills` (experimental): the known skills the posting lists and the three skills that most often appear with them, or `null` when the posting lists no known skill, or no model is served for its job catalog (the model failed its validation gate, or the catalog is too small to check). The model is fitted on the postings of the catalog the cards come from (the repository baseline, or the release when `CAREERGRAPH_DATA_STORE` is set). `POST /experimental/skill-predictions` gives the same ranking for any list of skills, and `GET` on that address lists the skills the model knows. See the [skill co-occurrence README](../skill-factor/README.md#in-the-app).
 
-Run locally from the repository root:
+## Practice
+
+`POST /runs/{run_id}/practice` accepts a completed run, a `topic` from its plan or job titles, a `mode` of `learn` or `interview`, and a `history` of up to three question and answer pairs. Start with an empty list. Each response includes `question`, `feedback` and `offline`. After three answers the question is empty and the response includes an `exercise`.
+
+The browser holds the conversation. The API sends the selected topic and question and answer pairs to the configured model. It does not attach the resume, cache practice replies or change the match report. Practice uses the existing model settings with a 20-second request timeout and no automatic retries. Offline mode uses fixed questions without calling the model.
+
+## Run locally
+From the repository root:
 
 ```powershell
 uv run --project src/api-service uvicorn app:app --app-dir src/api-service --host 127.0.0.1 --port 8000

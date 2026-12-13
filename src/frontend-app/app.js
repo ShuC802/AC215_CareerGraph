@@ -77,6 +77,7 @@ function PreferencesStep({ preferences, onChange, onBack, onMatch }) {
 
 function JobCard({ job, model, levelNoteAbove }) {
   const isPreliminary = job.action === 'preliminary';
+  const listed = job.related_skills?.listed;
   const counts = [['review','to check'],['reframe','to show more'],['build','missing']]
     .map(([type, word]) => [job.notes.filter(note => note.type === type).length, word])
     .filter(([count]) => count).map(([count, word]) => `${count} ${word}`).join(' · ');
@@ -89,7 +90,9 @@ function JobCard({ job, model, levelNoteAbove }) {
     isPreliminary ? h('p', { className:'job-stats' }, 'Relevant candidate · Eligibility and requirements are still being checked.') :
       h('p', { className:'job-stats' }, 'Eligibility: ', h('strong', null, (job.eligibility || 'unknown').replace('_', ' ')),
         ' · Required coverage: ', h('strong', null,
-          job.required_coverage == null ? 'Unable to assess' : Math.round(job.required_coverage * 100) + '%')),
+          job.required_coverage == null ? 'Unable to assess' : Math.round(job.required_coverage * 100) + '%'),
+        job.match_score != null && h(React.Fragment, null, ' · Weighted match: ',
+          h('strong', null, Math.round(job.match_score * 100) + '%'))),
     job.level_basis === 'unspecified' && !levelNoteAbove && h('p', { className:'note level-note' },
       'Experience level not confirmed from the posting; listed as entry level by default. Check the original posting before applying.'),
     job.quality_warning && h('p', { className:'warning' }, job.quality_warning),
@@ -102,8 +105,9 @@ function JobCard({ job, model, levelNoteAbove }) {
     ),
     job.related_skills && h('details', { className:'job-notes' },
       h('summary', null, h('strong', null, 'Related skills (experimental)')),
-      h('p', { className:'note' }, `Postings that list ${job.related_skills.listed.join(', ')} often also list: `,
-        h('strong', null, job.related_skills.often_also.map(item =>
+      h('p', { className:'note' }, `Postings that list ${listed.slice(0, 3).join(', ')}`,
+        listed.length > 3 && ` and ${listed.length - 3} more skills`, ' often also list: ',
+        h('strong', null, job.related_skills.often_also.slice(0, 3).map(item =>
           `${item.skill} ${Math.round(item.probability * 100)}%`).join(' · '))),
       // The API serves this model only while it passes its validation gate on the current postings.
       model && h('p', { className:'note' }, `Model check on the ${model.postings} unique postings of this job set: ` +
@@ -115,8 +119,26 @@ function JobCard({ job, model, levelNoteAbove }) {
   );
 }
 
-const REACH = 'A job is within reach when its eligibility conditions do not rule you out and your resume ' +
-  'covers at least half of its required qualifications.';
+function JobList({ result, levelNoteAbove }) {
+  const [filter, setFilter] = useState('all');
+  const jobs = result.jobs;
+  const filtered = filter === 'all' ? jobs : jobs.filter(job => job.action === filter);
+  return h(React.Fragment, null,
+    result.phase === 'complete' && jobs.length > 0 &&
+      h('div', { className:'filters', role:'group', 'aria-label':'Filter shown jobs by action' },
+        ['all', 'apply', 'reframe', 'build', 'needs_review'].map(key => {
+          const count = key === 'all' ? jobs.length : jobs.filter(job => job.action === key).length;
+          return h('button', { key, 'aria-pressed':filter === key, disabled:!count, onClick:() => setFilter(key) },
+            actions[key] || 'All', ' ', h('span', null, count));
+        })),
+    levelNoteAbove && h('p', { className:'note level-note' }, 'Experience level is not confirmed from any of ' +
+      'these postings. They are listed as entry level by default. Check the original posting before applying.'),
+    jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
+      filtered.map(job => h(JobCard, { key:job.job_id, job, model:result.skill_model, levelNoteAbove })));
+}
+
+const REACH = 'A job is within reach when eligibility checks do not rule you out and your weighted match ' +
+  'score is at least 50%. This score gives more weight to the most important requirements for the role.';
 
 // "1 job would move to Apply, 2 jobs to Reframe": the jobs whose action the API says would change.
 function wouldMove(jobs) {
@@ -126,46 +148,59 @@ function wouldMove(jobs) {
     `${i ? '' : ' would move'} to ${actions[action]}`).join(', ');
 }
 
-function PlanList({ title, hint, items, more, reach }) {
+function priorityNote(priority) {
+  if (priority === 'duty') return ' (responsibility)';
+  return priority === 'preferred' ? ' (nice to have)' : '';
+}
+
+function priorityCounts(item, reach) {
+  const counts = [[item.required_in, 'required'], [item.jobs.filter(job => job.priority === 'preferred').length, 'nice to have'],
+    [item.jobs.filter(job => job.priority === 'duty').length, 'responsibility']];
+  const labels = counts.filter(([n]) => n).map(([n, name]) => `${name} in ${n}`);
+  return labels.length === 1 ? `${labels[0]} of ${reach}` : labels.join(', ');
+}
+
+function PlanList({ title, hint, items, more, reach, onPractice }) {
   return h('div', { className:'job-notes' },
     h('h3', null, title),
     h('p', { className:'note' }, hint),
     items.length === 0 ? h('p', { className:'note' }, 'Nothing to add for the jobs within reach.') :
-      h('ul', null, items.map((item, i) => h('li', { key:i },
-        h('strong', null, item.label),
-        item.required_in ? ` · required in ${item.required_in} of ${reach}` :
-          ` · nice to have in ${item.jobs.length} of ${reach}`,
+      h('ul', { className:'checklist' }, items.map((item, i) => h('li', { key:i },
+        h('div', { className:'task' },
+          h('label', null, h('input', { type:'checkbox' }),
+            h('span', null, h('strong', null, item.label), ' · ', priorityCounts(item, reach))),
+          item.label.length <= 500 && h('button', { className:'text-button', onClick:() => onPractice(item.label),
+            'aria-label':`Practice ${item.label}` }, 'Practice →')),
         wouldMove(item.jobs) && h('div', { className:'then' }, `If your resume fully showed this: ${wouldMove(item.jobs)}.`),
         h('details', null,
           h('summary', null, `Which job${item.jobs.length === 1 ? '' : 's'}`),
           h('ul', { className:'job-meta' }, item.jobs.map(job => h('li', { key:job.job_id },
-            `${job.company} – ${job.title}` + (job.priority === 'preferred' ? ' (nice to have)' : '') +
+            `${job.company} – ${job.title}` + priorityNote(job.priority) +
             (job.if_closed ? ` · ${actions[job.action]} → ${actions[job.if_closed]}` : '')))))))),
     more > 0 && h('p', { className:'note' }, `${more} more not shown.`));
 }
 
-function PlanPanel({ plan, offline }) {
+function PlanPanel({ plan, offline, onPractice }) {
   const reach = `${plan.within_reach} job${plan.within_reach === 1 ? '' : 's'} within reach`;
   return h('section', { className:'job-card', 'aria-label':'Your plan across jobs' },
-    h('h2', null, 'Your plan across jobs'),
+    h('h2', null, 'Your next steps'),
     plan.within_reach === 0 ? h('p', { className:'note' },
       'No job is within reach yet, so there is no plan across jobs. ', REACH,
       offline && ' This is an offline run: the AI judge was not called, so most requirements could not be checked.') :
       h(React.Fragment, null,
-        h('p', { className:'note' }, `Based on your ${reach}.`),
+        h('p', { className:'note' }, `Based on your ${reach}. Check off each step as you go. Checks last for this session.`),
         h('details', null, h('summary', null, 'What does “within reach” mean?'),
           h('p', { className:'note' }, REACH)),
         [...plan.show_on_resume, ...plan.to_build].some(item => wouldMove(item.jobs)) &&
           h('details', null, h('summary', null, 'How is “would move” worked out?'),
             h('p', { className:'note' }, 'The rules that set the action on each job card are applied again, with ' +
-              'this one requirement counted as fully met. A short mention on your resume may not be enough for ' +
-              'that. It is given only where the plan item is a whole requirement sentence of the posting, not a ' +
-              'single named skill. It is not a prediction of a hiring decision.')),
+              'work experience that fully demonstrates this requirement. This estimate applies to whole ' +
+              'requirements only. It is not a prediction of a hiring decision.')),
         h(PlanList, { title:'Show what you already have', reach, items:plan.show_on_resume,
           more:plan.more_show_on_resume,
-          hint:'These skills are only in your skills section. Add one bullet that uses each one.' }),
+          onPractice, hint:'Your resume may describe this work in other words. Name the skill in a relevant bullet if accurate.' }),
         h(PlanList, { title:'Learn or get experience', reach, items:plan.to_build, more:plan.more_to_build,
-          hint:'Your resume does not show these yet.' })));
+          onPractice, hint:'Your resume lacks a clear example. Practice the skill or add a project that demonstrates it.' })));
 }
 
 const jobCount = count => `${count} job${count === 1 ? '' : 's'}`;
@@ -206,15 +241,93 @@ function ResumePanel({ resume, offline }) {
           line.cites.length > 0 && h('details', null,
             h('summary', null, `Which requirement${line.cites.length === 1 ? '' : 's'}`),
             h('ul', { className:'job-meta' }, line.cites.map((cite, i) => h('li', { key:i },
-              `${name[cite.job_id]}: “${cite.quote}”`, cite.priority === 'preferred' && ' (nice to have)',
+              `${name[cite.job_id]}: “${cite.quote}”`, priorityNote(cite.priority),
               // The judge decides on all the lines it cites together, so the others are named too.
               cite.lines.length > 1 && ' · cited together with: ' +
                 cite.lines.filter(id => id !== line.id).map(id => `“${text[id]}”`).join(', ')))))))))
   );
 }
 
+function practiceTopics(result) {
+  const plan = result.plan;
+  const labels = [...plan.to_build, ...plan.show_on_resume].map(item => item.label);
+  return [...new Set([...labels, ...result.jobs.map(job => job.title)])]
+    .filter(topic => topic?.trim() && topic.length <= 500);
+}
+
+function PracticePanel({ topics, topic, onTopic, runId, offline }) {
+  const [mode, setMode] = useState('learn');
+  const [history, setHistory] = useState([]);
+  const [reply, setReply] = useState(null);
+  const [answer, setAnswer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const interview = mode === 'interview';
+  const finished = reply && !reply.question;
+
+  function reset() {
+    setReply(null); setHistory([]); setAnswer(''); setError('');
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy || finished || (reply && !answer.trim())) return;
+    const turns = reply ? [...history, { question:reply.question, answer:answer.trim() }] : [];
+    setBusy(true); setError('');
+    try {
+      const response = await fetch(`${API}/runs/${runId}/practice`, {
+        method:'POST', headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({ mode, topic, history:turns }), signal:AbortSignal.timeout(30000)
+      });
+      if (!response.ok) throw new Error();
+      const next = await response.json();
+      setHistory(turns); setReply(next); setAnswer('');
+    } catch {
+      setError('Could not reach the coach. Try again or choose another topic.');
+    } finally { setBusy(false); }
+  }
+
+  return h('section', { className:'job-card practice', 'aria-label':'Learn and practice' },
+    h('h2', null, reply ? topic : 'What would you like to practice?'),
+    !reply && h(React.Fragment, null,
+      h('p', { className:'note' }, 'Choose a topic from your plan or matches. Work through three questions, one at a time.'),
+      h('label', { className:'topic' }, 'Practice topic',
+        h('select', { value:topic, disabled:busy, onChange:e => onTopic(e.target.value) },
+          topics.map(label => h('option', { key:label }, label)))),
+      h('div', { className:'modes', role:'group', 'aria-label':'Practice mode' },
+        [['learn', 'Guided practice', 'Work through one example with hints and follow-up questions.'],
+          ['interview', 'Mock interview', 'Explain a decision and defend it in a workplace scenario.']]
+          .map(([id, title, hint]) => h('button', { key:id, disabled:busy, 'aria-pressed':mode === id,
+            onClick:() => { setMode(id); setError(''); } },
+            h('strong', null, title), h('small', null, hint))))),
+    (reply?.offline ?? offline) ?
+      h('p', { className:'banner' }, 'Offline practice uses preset questions. You can review your answers yourself.') :
+      !reply && h('p', { className:'note' }, 'The AI coach receives the topic and your replies. Leave out personal details.'),
+    reply && h('div', { 'aria-live':'polite' },
+      h('p', { className:'session-step' }, interview ? 'Mock interview' : 'Guided practice',
+        finished ? ' · Complete' : ` · Question ${history.length + 1} of 3`),
+      reply.feedback && h('p', { className:'feedback' }, reply.feedback),
+      reply.exercise && h(React.Fragment, null, h('h3', null, 'Try it yourself'), h('p', { className:'exercise' }, reply.exercise)),
+      !finished && h('p', { className:'question' }, reply.question)),
+    h('form', { onSubmit:submit },
+      reply && !finished && h('label', { className:'topic' }, 'Your answer',
+        h('textarea', { value:answer, rows:4, maxLength:1200, readOnly:busy,
+          placeholder:'Explain your reasoning in a few sentences.', onChange:e => setAnswer(e.target.value) })),
+      error && h('p', { role:'alert', className:'error' }, error),
+      h('div', { className:'actions' },
+        reply && h('button', { type:'button', onClick:reset, disabled:busy }, finished ? 'Practice again' : 'Start over'),
+        !finished && h('button', { className:'primary', type:'submit', disabled:busy || (reply && !answer.trim()) },
+          busy ? 'Preparing…' : !reply ? 'Start practice · 3 questions' :
+            history.length === 2 ? 'Finish practice' : 'Next question'))),
+    history.length > 0 && h('details', null, h('summary', null, 'Review your answers'),
+      history.map((turn, i) => h('div', { key:i, className:'past-answer' },
+        h('strong', null, turn.question), h('p', null, turn.answer))))
+  );
+}
+
 function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
   const [tab, setTab] = useState('jobs');
+  const [topic, setTopic] = useState('');
   const isPreliminary = result?.phase === 'preliminary';
   const isPartial = result?.phase === 'partial';
   // No tabs when a plan can never come: no jobs, or a complete result saved without a plan.
@@ -225,8 +338,25 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
   // A fresh run keeps this page mounted, so a stale 'plan' choice falls back to the jobs.
   // A result saved before the resume tab existed has no "resume" part.
   const resumeReady = planReady && Boolean(result.resume);
-  const shown = planReady && tab === 'plan' ? 'plan' : resumeReady && tab === 'resume' ? 'resume' : 'jobs';
+  const topics = planReady ? practiceTopics(result) : [];
+  const tabs = [['jobs', 'Jobs'], ['plan', planReady ? 'Plan' : 'Plan (after all jobs are checked)']];
+  if (topics.length) tabs.push(['practice', 'Learn & practice']);
+  if (resumeReady) tabs.push(['resume', 'Your resume']);
+  const shown = planReady ? tab : 'jobs';
   const top = resumeReady && citedLines(result.resume)[0];
+  function practice(label) {
+    setTopic(label); setTab('practice');
+    document.getElementById('tab-practice').focus();
+  }
+  function moveTab(event) {
+    const buttons = [...event.currentTarget.querySelectorAll('button:enabled')];
+    const at = buttons.indexOf(event.target);
+    const target = { ArrowRight:(at + 1) % buttons.length, ArrowLeft:(at + buttons.length - 1) % buttons.length,
+      Home:0, End:buttons.length - 1 }[event.key];
+    if (target == null) return;
+    event.preventDefault();
+    buttons[target].focus(); buttons[target].click();
+  }
   return h('section', { className:'results-page' },
     h('button', { className:'text-button', onClick:onBack }, '← Back to preferences'),
     h('h1', null, 'Matches'),
@@ -235,36 +365,34 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
       h('p', null, stages[run?.stage] || 'Starting your match'),
       h('p', { className:'note' }, 'Candidates will appear after your resume is read.')),
     result && h(React.Fragment, null,
-      reused && h('p', { className:'warning' },
+      reused && shown === 'jobs' && h('p', { className:'warning' },
         'Showing a saved result for this exact resume and preferences. ',
         h('button', { className:'text-button', onClick:onFresh }, 'Run fresh matching')),
       isPreliminary ? h('div', { className:'loading', role:'status' },
         h('strong', null, 'Preliminary candidates'),
         h('p', { className:'note' }, `${result.candidate_count} candidates found · Showing ${result.showing}. Detailed matching is running in the background; these are not recommendations yet.`),
         error && h('p', { className:'error' }, 'Detailed matching stopped. These candidates remain unverified.')) :
-        h('p', { className:'note result-count' }, isPartial ?
+        shown === 'jobs' && h('p', { className:'note result-count' }, isPartial ?
           `${result.total_matched} of ${result.candidate_count} jobs checked · Showing ${result.showing}. Recommendations may change as more jobs finish.` :
           `${result.total_matched} jobs checked · Showing ${result.showing}`),
-      top && top.jobs.size > 0 && h('p', { className:'headline' }, 'Your most-cited resume line: ',
+      shown === 'jobs' && top && top.jobs.size > 0 && h('p', { className:'headline' }, 'Your most-cited resume line: ',
         h('strong', null, `“${top.text}”`),
         ` The matcher cites it in ${top.jobs.size} of ${jobCount(result.resume.jobs.length)} checked. `,
         h('button', { className:'text-button', onClick:() => setTab('resume') }, 'See every line')),
-      // ponytail: each tab is a plain button reached with the Tab key; add arrow-key movement if more tabs come.
-      showTabs && h('div', { className:'tabs', role:'tablist' },
-        h('button', { role:'tab', 'aria-selected':shown === 'jobs', onClick:() => setTab('jobs') }, 'Jobs'),
-        h('button', { role:'tab', 'aria-selected':shown === 'plan', disabled:!planReady, onClick:() => setTab('plan') },
-          planReady ? 'Plan' : 'Plan (after all jobs are checked)'),
-        resumeReady && h('button', { role:'tab', 'aria-selected':shown === 'resume', onClick:() => setTab('resume') },
-          'Your resume')),
-      // Both panels stay in the page (one hidden), so opened details survive a tab switch.
-      planReady && h('div', { role:'tabpanel', hidden:shown !== 'plan' }, h(PlanPanel, { plan:result.plan, offline })),
-      resumeReady && h('div', { role:'tabpanel', hidden:shown !== 'resume' },
-        h(ResumePanel, { resume:result.resume, offline })),
-      h('div', { role:showTabs ? 'tabpanel' : null, hidden:shown !== 'jobs' },
-        levelNoteAbove && h('p', { className:'note level-note' }, 'Experience level is not confirmed from any of ' +
-          'these postings; they are listed as entry level by default. Check the original posting before applying.'),
-        result.jobs.length === 0 ? h('p', null, 'No jobs match these role and experience selections.') :
-          result.jobs.map(job => h(JobCard, { key:job.job_id, job, model:result.skill_model, levelNoteAbove })))
+      showTabs && h('div', { className:'tabs', role:'tablist', 'aria-label':'Match results', onKeyDown:moveTab },
+        tabs.map(([id, label]) => h('button', { key:id, id:'tab-' + id, role:'tab', 'aria-selected':shown === id,
+          tabIndex:shown === id ? 0 : -1, 'aria-controls':'panel-' + id, disabled:id === 'plan' && !planReady,
+          onClick:() => setTab(id) }, label))),
+      // Keep the panels mounted so switching tabs preserves checks, filters and practice answers.
+      planReady && h('div', { id:'panel-plan', role:'tabpanel', 'aria-labelledby':'tab-plan', hidden:shown !== 'plan' },
+        h(PlanPanel, { plan:result.plan, offline, onPractice:practice })),
+      topics.length > 0 && h('div', { id:'panel-practice', role:'tabpanel', 'aria-labelledby':'tab-practice',
+        hidden:shown !== 'practice' }, h(PracticePanel, { key:topic || topics[0], topics, topic:topic || topics[0],
+          onTopic:setTopic, runId:run?.run_id, offline })),
+      resumeReady && h('div', { id:'panel-resume', role:'tabpanel', 'aria-labelledby':'tab-resume',
+        hidden:shown !== 'resume' }, h(ResumePanel, { resume:result.resume, offline })),
+      h('div', { id:'panel-jobs', role:showTabs ? 'tabpanel' : null, 'aria-labelledby':showTabs ? 'tab-jobs' : null,
+        hidden:shown !== 'jobs' }, h(JobList, { result, levelNoteAbove }))
     )
   );
 }
@@ -342,7 +470,7 @@ function App() {
         offline:mode === 'offline' }),
       page === 'preferences' && h(PreferencesStep, { preferences, onChange:setPreferences,
         onBack:() => setPage('resume'), onMatch:() => startMatching(false) }),
-      page === 'matches' && h(MatchesPage, { onBack:() => setPage('preferences'),
+      page === 'matches' && h(MatchesPage, { key:run?.run_id, onBack:() => setPage('preferences'),
         onFresh:() => startMatching(true), reused, run, result, error, offline:mode === 'offline' })
     ),
     catalog && h('footer', { className:'catalog' },

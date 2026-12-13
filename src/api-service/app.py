@@ -28,6 +28,7 @@ from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
 from jd_sections import duty_ids  # noqa: E402  (on the path via recommender)
 from role_concepts import role_of  # noqa: E402
 from skill_predictions import model_summary, related_skills, router as skill_predictions_router  # noqa: E402
+from practice import PracticeRequest, practice_turn  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
@@ -590,3 +591,8 @@ def get_result(run_id: str) -> dict:
     if (folder / "preliminary.json").exists():
         return json.loads((folder / "preliminary.json").read_text(encoding="utf-8"))
     raise HTTPException(409, "Candidates are not ready")
+
+
+@app.post("/runs/{run_id}/practice")
+def practice(run_id: str, request: PracticeRequest) -> dict:
+    return practice_turn(request, get_result(run_id), offline_mode())

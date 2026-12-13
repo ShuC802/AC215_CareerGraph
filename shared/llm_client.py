@@ -93,6 +93,15 @@ def _create_with_backoff(client, attempts: int = 6, telemetry: dict | None = Non
             time.sleep(wait)
 
 
+def chat_client(*, timeout: float):
+    """Build the configured client. Callers control retries and whether a response is cached."""
+    from openai import OpenAI
+
+    if "aiplatform.googleapis.com" in os.environ.get("OPENAI_BASE_URL", ""):
+        return OpenAI(api_key=_vertex_token(), timeout=timeout, max_retries=0)
+    return OpenAI(timeout=timeout, max_retries=0)
+
+
 def call_json(messages: list[dict], model: str, *, telemetry: dict | None = None) -> dict:
     base_url = os.environ.get("OPENAI_BASE_URL", "")
     # Settings that change the answer are part of the cache key (so effort=low and effort=medium
@@ -107,15 +116,12 @@ def call_json(messages: list[dict], model: str, *, telemetry: dict | None = None
                              prompt_tokens=None, completion_tokens=None)
         return json.loads(cached.read_text(encoding="utf-8"))
 
-    from openai import OpenAI  # imported here so offline runs don't need the package or a key
-
     print(f"calling {model} ... (usually a few seconds; later runs use the cache)", flush=True)
     if "aiplatform.googleapis.com" in base_url:
         print("  getting a Google access token (gcloud application-default credentials) ...", flush=True)
     # max_retries=0: the OpenAI library would otherwise retry silently; we retry ourselves and say so.
     timeout = float(os.environ.get("LLM_TIMEOUT", "60"))
-    client = OpenAI(api_key=_vertex_token(), timeout=timeout, max_retries=0) if "aiplatform.googleapis.com" in base_url \
-        else OpenAI(timeout=timeout, max_retries=0)
+    client = chat_client(timeout=timeout)
     extra = {"response_format": {"type": "json_object"}} if os.environ.get("LLM_JSON_MODE", "0") == "1" else {}
     if os.environ.get("LLM_REASONING_EFFORT"):
         extra["reasoning_effort"] = os.environ["LLM_REASONING_EFFORT"]

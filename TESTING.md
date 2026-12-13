@@ -52,8 +52,9 @@ recommendation quality, which still needs the online model.
 | Shared infrastructure | `shared/tests/test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
 | API | `src/api-service/tests/test_app.py` (endpoints, validation, progressive results; the plan across jobs counts only trusted jobs within reach; the non-US location warning is checked against every location in the baseline jobs), `test_offline_flow.py` (full sample run end to end, saved-run reuse, upload refusal, mode switch), `test_skill_predictions.py` (related-skills routes and the card line; a model that fails its validation gate, or whose check crashes, is not served, and the route still returns the report; two requests at once fit the model once) |
 | Job catalog releases | `src/api-service/tests/test_release_flow.py`: the app reads jobs from a published release (`CAREERGRAPH_DATA_STORE`), pins it per request, rejects tampered files; related skills are fitted on the release, and a release too small to check gives no related skills and the check is tried only once; see `src/api-service/RELEASE_CONTRACT.md` |
-| Frontend components | `src/frontend-app/app.test.mjs` (19 tests): job card (action, coverage, notes and related skills closed until opened, model scores), plan panel (counts, empty state, offline sentence, which jobs would change action), resume panel (most-cited line first, one square per checked job, requirements closed until opened, empty and offline states), matches page (stage name, error, Jobs, Plan and Your resume tabs, when the plan is shown, the most-cited line above the tabs, one shared level note, saved result), preferences (role and level required), resume step (PDF/DOCX up to 10 MB, upload disabled offline). The polling in `App` is covered only by the browser tests |
-| Browser | `tests/e2e/test_user_flow.py`: continue is blocked until a resume is chosen; offline banner shown; role and level are required; the sample resume produces job cards with a valid action badge and job link; the plan across jobs (or its empty state) appears when matching is complete; going back keeps preferences |
+| Practice | `src/api-service/tests/test_practice.py` checks topics, turn limits, prompt contents, offline behavior, model failures and the final exercise. Tests use a substitute model. |
+| Frontend components | `src/frontend-app/app.test.mjs` checks uploads, preferences, job cards, action counts, checklist priorities, practice topics, resume citations and tab visibility. |
+| Browser | `tests/e2e/test_user_flow.py` checks a sample run, job filters, keyboard navigation, Plan checkboxes, the Practice link, draft recovery after a failed request, a three-question offline interview and back navigation. |
 | Pipelines | `src/job-pipeline/tests/` (including Workday source retrieval and lifecycle/quality-gate regression), `cloud/line_classifier_train/test_steps.py`, `src/skill-factor/tests/` (models, splits, evaluation; the served case gives the model only the listed skills; the validation gate passes only a model that ranks better than the baseline and is not worse on log loss, fails on too little data or numbers that cannot be computed, and its command exits with code 1 on a fail), plus compiling both Vertex AI pipeline definitions |
 | Classifier serving | `cloud/line_classifier_serve/test_server.py` (real local HTTP server with a fake model; request validation and prediction response; no model weights or cloud calls) |
 | Classifier client | `src/job-pipeline/tests/test_classifier.py` (real fake HTTP endpoints, bounded retries, v5 line validation, model-aware cache, optional backup, concurrent cache writes, Cloud Run ID token) |
@@ -82,10 +83,8 @@ Coverage is measured over the backend packages listed in `.coveragerc`
 The suites run in separate processes and append to one report. CI fails if total
 coverage drops below **75%**.
 
-The CI summary and uploaded `coverage-report` artifact contain the coverage for
-the current commit: **80%** without the database tests (a little higher in CI,
-where they run). CI fails below **75%**, above the course's 70%, so a drop is
-caught early.
+The local MS5 run with the pgvector tests covered **89%** of backend lines.
+For each pull request, see the CI summary and the uploaded `coverage-report` artifact.
 
 New tests were added where a bug would reach users: the shared LLM client over
 real HTTP, the recommender command line that every run uses, the schema checker,

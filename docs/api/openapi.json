@@ -11,7 +11,7 @@
           "experimental"
         ],
         "summary": "Vocabulary",
-        "description": "The skills the model knows, and the hashes of the files it was fitted on.",
+        "description": "Whether a model is served for the current job catalog, its validation report (also when\nit failed), the skills it knows, and the hashes of the files it was fitted on.",
         "operationId": "vocabulary_experimental_skill_predictions_get",
         "responses": {
           "200": {
@@ -231,6 +231,57 @@
           }
         }
       }
+    },
+    "/runs/{run_id}/practice": {
+      "post": {
+        "summary": "Practice",
+        "operationId": "practice_runs__run_id__practice_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Practice Runs  Run Id  Practice Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -292,6 +343,39 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "PracticeRequest": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Topic"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "learn",
+              "interview"
+            ],
+            "title": "Mode"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "History"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic",
+          "mode"
+        ],
+        "title": "PracticeRequest"
+      },
       "SkillRequest": {
         "properties": {
           "skills": {
@@ -318,6 +402,29 @@
           "skills"
         ],
         "title": "SkillRequest"
+      },
+      "Turn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 700,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Answer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "Turn"
       },
       "ValidationError": {
         "properties": {

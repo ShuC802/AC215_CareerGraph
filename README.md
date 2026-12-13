@@ -2,8 +2,8 @@
 
 Upload a resume, choose job roles and levels, and get up to eight job cards:
 **Apply**, **Reframe**, **Build**, or **Needs review**. Each card explains its
-action. Two more tabs show a plan across the jobs, and your resume line by line
-with the jobs whose requirements each line is cited for.
+action. Check off next steps, practice a skill or interview, and see which
+resume lines support each job's requirements.
 
 Harvard AC215 · Milestone 5 · jobs are refreshed daily from real postings.
 
@@ -52,34 +52,30 @@ Stop with `docker compose down`.
 1. Choose a PDF or DOCX resume (up to 10 MB). In offline demo mode the file
    input is disabled, so click **Use a sample resume**.
 2. Click **Continue**, then select at least one role and one level.
-3. Click **View matches**. The page shows the current stage, then early cards,
-   then up to eight checked job cards on the **Jobs** tab. When matching is
-   complete, the **Plan** tab can be opened: skills to show on your resume and
-   gaps to close, across the jobs within reach. Where a plan item is a whole
-   requirement sentence of a posting, the plan also says which job's action
-   would change if your resume fully showed it (for example Build → Apply).
-   The **Your resume** tab also opens then. It lists each line of your resume
-   with the number of checked jobs where the matcher cites that line as
-   evidence that you meet a requirement, one square per job. The most-cited
-   line is named above the tabs.
-4. Long parts start closed; click to open them: the notes on a card, its
-   related skills, and the job names under each plan item.
-5. Read each card: its action, the notes that cite your resume lines, and
-   **View original job**.
+3. Click **View matches**. Early candidates appear while the matcher checks
+   each posting. The **Jobs** tab shows up to eight cards, one per company.
+   Filter by action to focus on a group. Counts refer to the displayed cards.
+4. Open **Plan** when matching finishes. The checklist distinguishes required
+   skills, preferences and job responsibilities across jobs within reach.
+   For some requirements it shows how the recommendation would change if
+   work experience fully demonstrated that requirement.
+5. Choose **Practice** on a checklist item or open **Learn & practice**.
+   Pick a plan topic or job title. Guided practice asks questions about one
+   example. A mock interview asks you to explain decisions. After three
+   answers, try the suggested exercise. Offline mode uses fixed questions.
+6. Open **Your resume** to see which requirements cite each bullet.
+   Expand the job names, card notes or related skills for details.
 
 | Action | Meaning |
 |---|---|
-| **Apply** | No eligibility condition is failed, and every required technical qualification is shown |
-| **Reframe** | A required technical qualification is only partly shown; follow the note (add a bullet that uses the skill, or add scope and results to the cited bullet) |
-| **Build** | A required technical qualification is not shown in the resume |
-| **Needs review** | An eligibility condition is not met, or a requirement could not be checked; read the original posting |
+| **Apply** | Your weighted score reaches 80% and you have at least partial evidence for every scored required sentence. |
+| **Reframe** | Your score reaches 55% and you can clarify how your experience fits the posting. |
+| **Build** | Your score falls below 55% or at least two required sentences have little or no evidence. |
+| **Needs review** | Check eligibility, a restriction in the title or a posting the app could not assess. |
 
-The first matching rule wins, in this order: an eligibility condition is not met
-(Needs review); a required technical qualification is missing (Build); one could
-not be checked (Needs review); one is partly shown (Reframe); otherwise Apply. A
-posting with no checkable required qualification, or with a nationality or
-citizenship restriction in its title, is also Needs review. Exact rules:
-[matcher README](src/matcher/README.md#recommended-action).
+The [matching policy](docs/MATCHING_POLICY.md) explains how eligibility,
+evidence and role-specific weights affect these decisions. Practice answers
+and checklist progress stay separate from the match score.
 
 ## 2. Run with live models and today's jobs
 
