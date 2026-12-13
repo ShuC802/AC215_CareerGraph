@@ -27,7 +27,7 @@ Internet ──► https://<global IP with dashes>.sslip.io ──► Ingress (G
 | Deployments `api`, `frontend` (1 pod each, scaled up for demos) | Rolling updates one pod at a time; a pod is only used after `/health` answers |
 
 **Live deployment:** project `careergraph-511700`, cluster `careergraph` in
-`us-central1`, public URL **http://136.113.97.231**. Job data is read from the
+`us-central1`, public URL **https://8-232-64-172.sslip.io** (HTTPS, see [HTTPS address](#https-address)). Job data is read from the
 pipeline's bucket in another project (`ms3_data_ingestion`, read-only grant).
 
 **Cost.** One api pod (1 CPU, 2 GB) and one frontend pod cost about $1.6 a day,

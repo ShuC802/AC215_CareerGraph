@@ -1,11 +1,10 @@
 name: CI
 
-# Every pull request and every branch push runs CI. Pushes to main run the same
-# checks through cd.yml (workflow_call), which then builds, pushes and deploys.
+# Every pull request runs CI (once: a push to a branch with an open pull request is tested
+# through the pull request). Merges to main run the same checks through cd.yml
+# (workflow_call), which then builds, pushes and deploys. Any branch can be checked by hand.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
   workflow_dispatch:
   workflow_call:
 

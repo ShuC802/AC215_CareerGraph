@@ -6,8 +6,8 @@ requirements and the resume lines that meet them.
 
 Harvard AC215 · Milestone 5 · jobs are refreshed daily from real postings.
 
-**Try it: http://136.113.97.231** (running on Google Kubernetes Engine until Dec 15, 2026;
-use **Use a sample resume**: the site is plain HTTP, see [known issues](#known-issues)).
+**Try it: https://8-232-64-172.sslip.io** (running on Google Kubernetes Engine; click **Use a sample resume**
+to see a full result without uploading anything).
 
 ![CareerGraph results page](docs/images/ui-4-results.png)
 
@@ -148,9 +148,10 @@ Which parts run in the two app containers and which run in Google Cloud:
 ## 4. Deployment (Kubernetes) and CI/CD
 
 The public site runs on a GKE Autopilot cluster created by Pulumi code in
-[`deploy/`](deploy/README.md): one static IP, a frontend Service open to the
-internet, an internal API Service, and API pods that share one Cloud Storage
-bucket for run status and results, so any pod can answer any request. Pods reach
+[`deploy/`](deploy/README.md): an Ingress with a Google-managed HTTPS
+certificate on a static IP, frontend pods behind it, an internal API Service, and
+API pods that share one Cloud Storage bucket for run status and results, so any
+pod can answer any request. Pods reach
 Vertex AI and the job data through Workload Identity; there is no key file.
 
 | What | How |
@@ -163,9 +164,13 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 
 ## Known issues
 
-- **HTTP only.** The public site has no HTTPS (that needs a domain name), so
-  uploaded resumes are not encrypted in transit. Use the sample resume on the
-  public site; upload your own only when running locally.
+- **Hostname.** The HTTPS address uses the free sslip.io service, which turns
+  the IP into a name (`8-232-64-172.sslip.io`). If that service were down, the
+  name would not resolve; a bought domain can replace it (see
+  [deploy/README.md](deploy/README.md#https-address)).
+- **Uploaded resumes** are sent over HTTPS, kept for 7 days in a private
+  bucket for the run, then deleted. There are no user accounts, so a resume is
+  not saved between visits.
 - **Job data quality.** Some extracted requirements are company boilerplate or
   fragments (for example "About Expedia Group" or a bare salary number). They
   come from the requirement parser in the daily pipeline; the boilerplate
@@ -177,8 +182,8 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 - On Kubernetes the page shows the shortlist and then the final cards, without
   the card-by-card progress seen locally. A pod that is replaced while a run
   is in progress gets 5 minutes to finish it.
-- The public site is meant for the course showcase and will be shut down after
-  Dec 15, 2026, to stop billing.
+- The public site is meant for the course and will be shut down after grading,
+  to stop billing.
 
 ## 5. Documentation
 
