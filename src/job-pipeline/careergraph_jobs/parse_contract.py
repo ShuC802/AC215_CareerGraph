@@ -12,21 +12,19 @@ from .contract import sha256
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "schemas"), str(ROOT / "src/jd-parser"), str(ROOT / "shared")]
-from candidate_selection import ALIASES  # noqa: E402
-from jd_parser import PARSER_VERSION as MS2_PARSER_VERSION, QUALIFICATION_INSTRUCTION, SYSTEM_INSTRUCTION  # noqa: E402
 from models import JDRequirements  # noqa: E402
-from union_parser import RESCUABLE_REASONS, UNION_VERSION  # noqa: E402
+import v6_pipeline  # noqa: E402
 
-# union: MS2 rules + classifier rescue of ignored lines (production default).
-# ms2: the same code path with no classifier, i.e. the MS2 baseline.
-PARSERS = ("union", "ms2")
+# v6: v5 line classifier (G/S/I) -> middle band judged by the LLM -> parser v6.3.
+PARSERS = ("v6",)
+ALIASES = ROOT / "data" / "aliases.json"
 NO_CLASSIFIER = "no-classifier"
 from llm_client import parse_json  # noqa: E402, F401 - load existing .env convention before freezing settings
 
-# Bump PIPELINE_VERSION (or the imported parser/selection/terms versions) whenever a
-# change alters parse output. Code edits that do not change output must not
-# invalidate every cached parse, so source files are deliberately not hashed.
-PIPELINE_VERSION = "prepared-jd-parsing-v3"
+# Bump PIPELINE_VERSION (or the versions in v6_pipeline.versions()) whenever a change alters
+# parse output. Code edits that do not change output must not invalidate every cached parse,
+# so source files are deliberately not hashed (prompts and the alias table are).
+PIPELINE_VERSION = "prepared-jd-parsing-v4"
 
 
 @dataclass(frozen=True)
@@ -34,8 +32,6 @@ class ParseConfig:
     model: str
     classifier_url: str = ""
     backup_url: str | None = None
-    threshold: float = 0.01
-    aliases: str = str(ALIASES)
     job_timeout: float = 300
     concurrency: int = 2
     classifier_timeout: float = 30
@@ -45,16 +41,11 @@ class ParseConfig:
     # parse of the identical JD, so it is tolerated more. Calibrate on real runs.
     max_failure_rate: float = 0.05
     max_carry_rate: float = 0.2
-    parser: str = "union"
-    rescue_reasons: tuple[str, ...] = RESCUABLE_REASONS
-
-    def __post_init__(self):
-        # Settings travel through JSON (manifests, CLI); keep the reasons hashable.
-        object.__setattr__(self, "rescue_reasons", tuple(self.rescue_reasons))
+    parser: str = "v6"
 
     @property
     def uses_classifier(self) -> bool:
-        return self.parser != "ms2"
+        return True
 
     @property
     def output_format(self) -> str:
@@ -65,11 +56,9 @@ class ParseConfig:
             raise ValueError(f"parser must be one of {PARSERS}")
         if not self.model or (self.uses_classifier and not self.classifier_url):
             raise ValueError("Parser model and classifier URL are required")
-        if not isinstance(self.rescue_reasons, tuple) or not all(isinstance(r, str) for r in self.rescue_reasons):
-            raise ValueError("rescue_reasons must be a tuple of router ignore reasons")
-        for value in [self.threshold, self.max_failure_rate, self.max_carry_rate]:
+        for value in [self.max_failure_rate, self.max_carry_rate]:
             if not math.isfinite(value) or not 0 <= value <= 1:
-                raise ValueError("Threshold and quality rates must be in [0, 1]")
+                raise ValueError("Quality rates must be in [0, 1]")
         for value in [self.job_timeout, self.classifier_timeout, self.llm_timeout]:
             if not math.isfinite(value) or value <= 0:
                 raise ValueError("Timeouts must be positive and finite")
@@ -82,15 +71,9 @@ class ParseConfig:
         """Only settings affecting parse semantics belong in the result cache key."""
         llm = {"model": self.model, "base_url": os.getenv("OPENAI_BASE_URL", ""),
                "max_tokens": int(os.getenv("LLM_MAX_TOKENS", "8192")),
-               "reasoning_effort": os.getenv("LLM_REASONING_EFFORT", ""),
                "json_mode": os.getenv("LLM_JSON_MODE", "0")}
-        identity = {"pipeline_version": PIPELINE_VERSION, "parser": self.parser,
-                    "parser_version": MS2_PARSER_VERSION,
-                    "prompt_sha256": sha256(SYSTEM_INSTRUCTION + "\0" + QUALIFICATION_INSTRUCTION), "llm": llm}
-        if self.parser == "union":
-            identity.update(union_version=UNION_VERSION, threshold=self.threshold,
-                            rescue_reasons=sorted(self.rescue_reasons))
-        return identity
+        return {"pipeline_version": PIPELINE_VERSION, "parser": self.parser, **v6_pipeline.versions(),
+                "llm": llm}
 
 
 def validate_result(job: dict, value):

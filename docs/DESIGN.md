@@ -60,7 +60,7 @@ The interaction was designed in MS2 as three steps: resume, preferences, matches
 | Empty | *No jobs match these role and experience selections.* |
 | Error | Invalid files, API errors, and failed runs show an inline alert (`role="alert"`). If the API is down, the first screen says so (below). |
 | Offline demo | A banner explains that no cloud credentials are configured: only the sample resume can be used, ranking is keyword-only, and requirements that need the LLM judge are marked as not checked. |
-| Plan across jobs | Shown on the Plan tab when matching is complete. It lists up to five skills that are only in the resume's skills section (*Show what you already have*) and up to five skills or capabilities the resume does not show (*Learn or get experience*), each with the jobs that ask for it. Most requirements are stored as free text, so when the LLM does not find such a line supported, the skill names are read from its text with the alias table. Items with equal counts show named skills before requirement sentences. It counts only jobs within reach: the eligibility conditions do not rule the user out and required coverage is at least 50% (a met requirement counts 1, a partly met one 0.5; soft skills are not counted). A job that the API moved to *Needs review* (the posting has no required requirement that counts toward coverage, or the title states a nationality or citizenship restriction) is left out. If no job is within reach, the panel says so. Where an item is a capability line (a whole requirement sentence of the posting, not a named skill), the plan also says which jobs would get another action if the resume fully showed it: the recommender applies the matcher's action rule again with that requirement counted as supported. It is a what-if under the app's own rules, not a prediction. |
+| Plan across jobs | After matching, the Plan tab lists up to five skills a bullet shows under another name and up to five skills or capabilities a bullet does not show. The plan includes trusted jobs where eligibility does not rule the applicant out and the weighted match score reaches 50%. The app distinguishes required skills, preferred skills and job duties. For a whole capability gap, it can show how the recommendation would change if work experience fully supported that requirement. This estimate uses the same rules as the matcher. |
 | Your resume, line by line | Shown on the Your resume tab when matching is complete. Each bullet of the resume has one square per checked job, filled when the matcher cites that bullet as evidence for a requirement it marked as supported; soft-skill requirements are not counted. The most-cited line comes first and is also named above the tabs. Under a line, closed until opened: the requirements, each with the other lines cited together with it. The citations are the LLM judge's reading; the code checks only that the cited ids exist. In offline mode the judge is not called, so the tab says that no line could be checked. |
 | Job catalog | The footer shows which job catalog is in use (repository baseline or a published release) and how many jobs it has. |
 
@@ -253,16 +253,17 @@ Result shapes by phase:
 
 ```text
 phase "preliminary": {phase, pool_count, candidate_count, showing, jobs: [card]}   # retrieval only, unverified
-phase "partial":     {phase, candidate_count, resume_id, recommender_version, total_matched, showing, jobs: [card], plan}
-phase "complete":    {phase, resume_id, recommender_version, total_matched, showing, jobs: [card], plan}
+phase "partial":     {phase, candidate_count, resume_id, recommender_version, total_matched, showing, jobs: [card], plan, resume, skill_model}
+phase "complete":    {phase, resume_id, recommender_version, total_matched, showing, jobs: [card], plan, resume, skill_model}
 plan: {within_reach, show_on_resume: [item], to_build: [item], more_show_on_resume, more_to_build}   # top 5 per list; item: {label, kind (to_build only), required_in, jobs: [{job_id, company, title, priority, action + if_closed (capability lines only, when fully showing the item would change the job's action)}]}
 resume (complete and partial): {lines: [{id, text}], jobs: [{job_id, company, title}], cites: [{job_id, quote, priority, lines: [id]}]} | null   # every resume bullet, every checked job in card order, every supported non-soft requirement with the bullets cited for it; null when the report has no resume lines (saved before recommender v0.8, or a resume with no bullets)
+priority (plan and resume): required | preferred | duty
 skill_model (complete and partial): {postings, recall_at_3, baseline_recall_at_3} | null   # validation scores of the "Related skills" model; null when none is served
 
 card: {job_id, rank, company, title, location, url, role_family, level,
        action: apply | reframe | build | needs_review | preliminary,
        eligibility: met | not_met | unknown | null,
-       required_coverage: 0–1 | null,
+       required_coverage: 0–1 | null, match_score: 0–1 | null,
        notes: [{type, text, cites}], more_notes, related_skills, quality_warning}
 ```
 
@@ -328,15 +329,11 @@ Known limitations:
 * Jobs without an explicit level are published as `new_grad`; the original basis
   is kept in the release's `job_levels.jsonl`, and those job cards say that the
   experience level was not confirmed.
-* Employer boilerplate kept by the parser (equal-opportunity and accommodation
-  notices, pay ranges, benefits; about 37% of postings, already in the MS2
-  parser) is removed by a phrase filter in the API before matching
-  (`src/api-service/boilerplate.py`; removals are saved per run in
-  `boilerplate_removed.json`). This is a temporary safety net. The line
-  classifier alone admits far less noise (19 noise lines versus 233 for the MS2
-  rules on the 36 reviewed test postings), but the union parser never lets it
-  veto lines the rules keep, to avoid losing requirements. Letting the classifier
-  veto very low-scoring lines, after measuring the recall cost, is planned for MS5.
+* Employer boilerplate (equal-opportunity notices, pay ranges, benefits) was
+  removed in MS4 by a temporary phrase filter in the API. In MS5 the v6 parser in
+  the daily pipeline decides which lines are requirements, and the API filter was
+  removed. For reference, the line classifier alone admitted far less noise than
+  the MS2 rules (19 noise lines versus 233 on the 36 reviewed test postings).
 * Recommendation quality depends on JD parsing; postings with no extractable
   required requirements are shown as *Needs review* with a warning.
 

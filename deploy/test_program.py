@@ -5,6 +5,8 @@ Run from the deploy folder after `pip install -r requirements.txt pytest`:  pyth
 
 import importlib.util
 import json
+import os
+import stat
 from pathlib import Path
 
 import pulumi
@@ -17,6 +19,8 @@ class Mocks(pulumi.runtime.Mocks):
         outputs = dict(args.inputs)
         if args.typ == "gcp:compute/address:Address":
             outputs["address"] = "203.0.113.10"
+        if args.typ == "gcp:compute/globalAddress:GlobalAddress":
+            outputs["address"] = "198.51.100.7"
         if args.typ == "gcp:serviceaccount/account:Account":
             outputs["email"] = f"{args.inputs['accountId']}@demo-project.iam.gserviceaccount.com"
             outputs["name"] = f"projects/demo-project/serviceAccounts/{outputs['email']}"
@@ -29,6 +33,7 @@ class Mocks(pulumi.runtime.Mocks):
         return {}
 
 
+os.environ["CAREERGRAPH_PULUMI_TEST"] = "1"   # do not ask a real cluster which images run
 pulumi.runtime.set_mocks(Mocks(), project="careergraph", stack="test", preview=False)
 pulumi.runtime.set_all_config({"gcp:project": "demo-project", "gcp:region": "us-central1",
                                "careergraph:imageTag": "abc1234"})
@@ -99,3 +104,77 @@ def test_apis_needed_for_permissions_are_enabled_first():
         assert {"cloudresourcemanager.googleapis.com", "iam.googleapis.com", "container.googleapis.com",
                 "aiplatform.googleapis.com"} <= enabled
     return pulumi.Output.all(program.api.id, program.app_sa.email).apply(check)
+
+
+@pulumi.runtime.test
+def test_https_entry_has_a_certificate_for_the_ip_hostname_and_redirects_http():
+    def check(_):
+        cert = created["kubernetes:networking.gke.io/v1:ManagedCertificate::careergraph-cert"]
+        assert cert["spec"]["domains"] == ["198-51-100-7.sslip.io"]
+        redirect = created["kubernetes:networking.gke.io/v1beta1:FrontendConfig::careergraph-https-redirect"]
+        assert redirect["spec"]["redirectToHttps"]["enabled"] is True
+        ingress = created["kubernetes:networking.k8s.io/v1:Ingress::careergraph-web"]
+        notes = ingress["metadata"]["annotations"]
+        assert notes["kubernetes.io/ingress.global-static-ip-name"] == "careergraph-web-ip"
+        assert notes["networking.gke.io/managed-certificates"] == "careergraph-cert"
+        assert notes["networking.gke.io/v1beta1.FrontendConfig"] == "careergraph-https-redirect"
+        backend = ingress["spec"]["defaultBackend"]["service"]
+        web = created["kubernetes:core/v1:Service::frontend-web"]
+        assert backend == {"name": "frontend-web", "port": {"number": 80}}
+        assert web["spec"]["type"] == "ClusterIP" and web["spec"]["selector"] == {"app": "frontend"}
+        assert web["metadata"]["annotations"]["cloud.google.com/neg"] == '{"ingress": true}'
+    return pulumi.Output.all(program.web_ip.address, program.certificate.id, program.redirect.id,
+                             program.hostname).apply(check)
+
+
+@pulumi.runtime.test
+def test_the_https_url_is_exported():
+    return program.hostname.apply(lambda host: assert_equal(host, "198-51-100-7.sslip.io"))
+
+
+@pulumi.runtime.test
+def test_rollouts_leave_no_gap_behind_the_load_balancer():
+    """The first HTTPS deploy got 502s: old pods stopped before the load balancer dropped them."""
+    def check(specs):
+        api_spec, web_spec = specs
+        web = web_spec["template"]["spec"]["containers"][0]
+        assert web["lifecycle"]["pre_stop"]["exec_"]["command"] == ["sleep", "20"]
+        assert web_spec["min_ready_seconds"] >= 10
+        assert web_spec["strategy"]["rolling_update"]["max_unavailable"] == 0
+        api = api_spec["template"]["spec"]["containers"][0]
+        assert api["lifecycle"]["pre_stop"]["exec_"]["command"] == ["sleep", "10"]
+    return pulumi.Output.all(program.api.spec, program.frontend.spec).apply(check)
+
+
+def fake_kubectl(tmp_path, monkeypatch, output: str, code: int = 0):
+    script = tmp_path / "kubectl"
+    script.write_text(f"#!/bin/sh\nprintf '%s' '{output}'\nexit {code}\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.delenv("CAREERGRAPH_PULUMI_TEST")
+
+
+def test_pulumi_up_keeps_the_image_cd_deployed(tmp_path, monkeypatch):
+    """CD changes images with kubectl; pulumi up must reuse them, not roll back to imageTag."""
+    live = "us-central1-docker.pkg.dev/demo-project/careergraph/api:20b21b4f903a"
+    fake_kubectl(tmp_path, monkeypatch, live)
+    assert program.running_image("api") == live
+    assert program.image_for("api") == live
+
+
+def test_without_a_running_deployment_the_configured_tag_is_used(tmp_path, monkeypatch):
+    fake_kubectl(tmp_path, monkeypatch, "", code=1)          # e.g. first deployment: no Deployment yet
+    assert program.running_image("api") is None
+    assert program.image_for("api") == "us-central1-docker.pkg.dev/demo-project/careergraph/api:abc1234"
+    monkeypatch.setattr(program, "image_tag", None)
+    import pytest
+    with pytest.raises(ValueError, match="get-credentials"):
+        program.image_for("api")
+
+
+@pulumi.runtime.test
+def test_pulumi_may_take_the_image_field_back_from_kubectl():
+    def check(metas):
+        for meta in metas:
+            assert meta["annotations"]["pulumi.com/patchForce"] == "true"
+    return pulumi.Output.all(program.api.metadata, program.frontend.metadata).apply(check)

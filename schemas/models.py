@@ -96,6 +96,8 @@ class JDRequirements(Strict):
     snapshot_id: str
     parser_version: str
     requirements: list[Requirement]
+    role: Optional[str] = Field(
+        default=None, description="Role the posting is scored as (shared/role_concepts.py ROLES); set by the app")
 
     def check_quotes(self, description_text: str) -> list[str]:
         """Return ids whose source_quote is not found in the JD text."""
@@ -197,6 +199,8 @@ class Note(Strict):
 
 class Recommendation(Strict):
     action: Literal["apply", "reframe", "build", "needs_review"]
+    match_score: float | None = Field(
+        default=None, description="Weighted share of the posting the resume shows, 0..1 (docs/MATCHING_POLICY.md)")
     notes: list[Note]
 
 
@@ -232,6 +236,8 @@ class JobAdvice(Strict):
     eligibility: Literal["met", "not_met", "unknown"]
     required_coverage: float | None = Field(
         description="(supported + 0.5 * partial) / assessable required requirements; null if none were extracted")
+    match_score: float | None = Field(
+        default=None, description="Weighted share of the posting the resume shows, 0..1 (docs/MATCHING_POLICY.md)")
     notes: list[Note] = Field(description="Most important first, at most max_notes")
     more_notes: int = Field(description="How many lower-priority notes were left out")
 
@@ -246,7 +252,7 @@ class GapJob(Strict):
 
 
 class ResumeFix(Strict):
-    """A skill the candidate lists but no bullet shows: fix the resume, nothing to learn."""
+    """A skill no bullet names, but a bullet shows the same work under another name: use the word."""
     skill: str = Field(description="Alias-table skill name(s), spelled as the resume or the posting does; 'a or b' for an OR group")
     jobs: list[GapJob]
 
@@ -278,8 +284,8 @@ class RecommendationReport(Strict):
     recommender_version: str
     jobs: list[JobAdvice] = Field(description="Ranked: best action first")
     jobs_within_reach: list[str] = Field(
-        description="job_ids the two lists below are based on: not ruled out, required coverage >= 50%")
-    show_on_resume: list[ResumeFix] = Field(description="Skills only in the skills section: add a bullet")
+        description="job_ids the two lists below are based on: not ruled out, match score >= 0.5")
+    show_on_resume: list[ResumeFix] = Field(description="Work shown under another name: use the posting's word")
     to_build: list[BuildGap] = Field(description="Missing skills and capabilities, most required first")
     resume_lines: list[ResumeLine] = Field(default_factory=list, description="Every resume bullet, in resume order")
     citations: list[Citation] = Field(

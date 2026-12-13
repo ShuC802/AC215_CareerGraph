@@ -1,4 +1,7 @@
-"""Compile separate preprocessing and full JD/index Vertex Pipeline specs."""
+"""Compile the daily Vertex pipeline spec.
+
+collect -> state -> parse -> publish. Each step is one container run of the job-pipeline image.
+"""
 
 import argparse
 import os
@@ -21,123 +24,15 @@ def vertex_openai_url() -> str:
 
 
 @dsl.container_component
-def validate_export_component(store: str, tracker_run_id: str, run_id: str):
-    return dsl.ContainerSpec(
-        image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "validate-export", "--tracker-run", tracker_run_id,
-              "--run-id", run_id],
-    )
+def collect_component(store: str, run_id: str, workers: int, providers: str):
+    return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
+        args=["--store", store, "collect", "--run-id", run_id, "--workers", workers, "--providers", providers])
 
 
 @dsl.container_component
-def ingest_diff_component(store: str, tracker_run_id: str, run_id: str):
-    return dsl.ContainerSpec(
-        image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "ingest", "--tracker-run", tracker_run_id,
-              "--run-id", run_id],
-    )
-
-
-@dsl.container_component
-def screen_titles_component(store: str, run_id: str):
-    return dsl.ContainerSpec(
-        image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "screen-titles", "--run-id", run_id],
-    )
-
-
-@dsl.container_component
-def refresh_source_jds_component(store: str, run_id: str):
-    return dsl.ContainerSpec(
-        image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "refresh-source-jds", "--run-id", run_id],
-    )
-
-
-@dsl.container_component
-def check_jds_component(store: str, run_id: str):
-    return dsl.ContainerSpec(
-        image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "check-jds", "--run-id", run_id],
-    )
-
-
-@dsl.container_component
-def finalize_preprocessing_component(store: str, run_id: str):
-    return dsl.ContainerSpec(
-        image=IMAGE, command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "preprocess-finalize", "--run-id", run_id],
-    )
-
-
-def preprocessing_tasks(store, tracker_run_id, run_id):
-    validated = validate_export_component(store=store, tracker_run_id=tracker_run_id, run_id=run_id)
-    validated.set_memory_limit("2Gi")
-    ingested = ingest_diff_component(store=store, tracker_run_id=tracker_run_id,
-                                     run_id=run_id).after(validated)
-    ingested.set_memory_limit("2Gi")
-    screened = screen_titles_component(store=store, run_id=run_id).after(ingested)
-    screened.set_memory_limit("2Gi")
-    refreshed = refresh_source_jds_component(store=store, run_id=run_id).after(screened)
-    refreshed.set_memory_limit("2Gi")
-    checked = check_jds_component(store=store, run_id=run_id).after(refreshed)
-    checked.set_memory_limit("2Gi")
-    finalized = finalize_preprocessing_component(store=store, run_id=run_id).after(checked)
-    finalized.set_memory_limit("2Gi")
-    return finalized
-
-
-@dsl.pipeline(name="careergraph-preprocess", description="Validate, diff and screen a Tracker export without parsing")
-def preprocess_pipeline(store: str, tracker_run_id: str, run_id: str):
-    preprocessing_tasks(store, tracker_run_id, run_id)
-
-
-@dsl.container_component
-def parse_component(store: str, run_id: str, model: str):
-    return dsl.ContainerSpec(
-        image=IMAGE,
-        command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "legacy-parse", "--run-id", run_id, "--model", model],
-    )
-
-
-@dsl.container_component
-def audit_component(store: str, run_id: str, model: str):
-    return dsl.ContainerSpec(
-        image=IMAGE,
-        command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "audit", "--run-id", run_id, "--model", model],
-    )
-
-
-@dsl.container_component
-def index_component(store: str, run_id: str, project: str):
-    return dsl.ContainerSpec(
-        image=IMAGE,
-        command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "index", "--run-id", run_id, "--project", project],
-    )
-
-
-@dsl.container_component
-def publish_component(store: str, run_id: str):
-    return dsl.ContainerSpec(
-        image=IMAGE,
-        command=["python", "-m", "careergraph_jobs"],
-        args=["--store", store, "publish", "--run-id", run_id],
-    )
-
-
-@dsl.pipeline(name="careergraph-jobs-full", description="Parse, audit and index a previously ingested export")
-def full_pipeline(store: str, run_id: str, model: str, project: str):
-    # Parser and audit use the existing OpenAI-compatible Vertex MaaS client.
-    # KFP container tasks do not inherit Cloud Run Job environment variables.
-    parsed = parse_component(store=store, run_id=run_id, model=model)
-    parsed.set_env_variable("OPENAI_BASE_URL", vertex_openai_url())
-    audited = audit_component(store=store, run_id=run_id, model=model).after(parsed)
-    audited.set_env_variable("OPENAI_BASE_URL", vertex_openai_url())
-    indexed = index_component(store=store, run_id=run_id, project=project).after(audited)
-    publish_component(store=store, run_id=run_id).after(indexed)
+def state_component(store: str, run_id: str, accept_degraded: str):
+    return dsl.ContainerSpec(image=IMAGE, command=["python", "-m", "careergraph_jobs"],
+        args=["--store", store, "state", "--run-id", run_id, "--accept-degraded", accept_degraded])
 
 
 @dsl.container_component
@@ -163,22 +58,24 @@ def publish_parsed_component(store: str, run_id: str, project: str):
         args=["--store", store, "publish-parsed", "--parse-run-id", run_id, "--project", project])
 
 
-@dsl.pipeline(name="careergraph-preprocess-parse",
-              description="Prepare Tracker JDs, parse the finalized queue, then publish the app release")
-def preprocess_parse_pipeline(store: str, tracker_run_id: str, run_id: str, model: str,
-                              project: str, classifier_url: str,
-                              max_failure_rate: float = 0.05, max_carry_rate: float = 0.2,
-                              job_timeout: float = 300.0, concurrency: int = 4,
-                              classifier_backup_url: str = "", max_attempts: int = 3,
-                              classifier_timeout: float = 30.0, llm_timeout: float = 60.0,
-                              parser: str = "union"):
-    finalized = preprocessing_tasks(store, tracker_run_id, run_id)
+@dsl.pipeline(name="careergraph-daily",
+              description="Collect today's jobs, update the ledger, parse, then publish the app release")
+def daily_pipeline(store: str, run_id: str, model: str, project: str, classifier_url: str,
+                   max_failure_rate: float = 0.05, max_carry_rate: float = 0.2,
+                   job_timeout: float = 300.0, concurrency: int = 8,
+                   classifier_backup_url: str = "", max_attempts: int = 3,
+                   classifier_timeout: float = 30.0, llm_timeout: float = 60.0,
+                   parser: str = "v6", collect_workers: int = 6, accept_degraded: str = "",
+                   providers: str = ""):
+    collected = collect_component(store=store, run_id=run_id, workers=collect_workers, providers=providers)
+    collected.set_cpu_limit("2").set_memory_limit("2Gi")
+    queued = state_component(store=store, run_id=run_id, accept_degraded=accept_degraded).after(collected)
     parsed = parse_prepared_component(store=store, run_id=run_id, model=model,
         classifier_url=classifier_url,
         max_failure_rate=max_failure_rate, max_carry_rate=max_carry_rate,
         job_timeout=job_timeout, concurrency=concurrency, classifier_backup_url=classifier_backup_url,
         max_attempts=max_attempts, classifier_timeout=classifier_timeout, llm_timeout=llm_timeout,
-        parser=parser).after(finalized)
+        parser=parser).after(queued)
     parsed.set_env_variable("OPENAI_BASE_URL", vertex_openai_url())
     parsed.set_memory_limit("4Gi")
     # Runs only when parsing succeeded (a degraded batch fails the parse task), so
@@ -189,10 +86,7 @@ def preprocess_parse_pipeline(store: str, tracker_run_id: str, run_id: str, mode
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("--output", required=True)
-    cli.add_argument("--mode", choices=("preprocess", "full", "preprocess-parse"), default="preprocess")
     args = cli.parse_args()
     if not IMAGE:
         cli.error("Set JOB_PIPELINE_IMAGE to the Artifact Registry image URI")
-    compiler.Compiler().compile({"preprocess": preprocess_pipeline, "full": full_pipeline,
-                                "preprocess-parse": preprocess_parse_pipeline}[args.mode],
-                                package_path=args.output)
+    compiler.Compiler().compile(daily_pipeline, package_path=args.output)

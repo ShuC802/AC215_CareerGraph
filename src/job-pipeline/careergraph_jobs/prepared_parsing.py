@@ -15,7 +15,7 @@ from google.api_core.exceptions import PreconditionFailed
 
 from .classifier import ClassifierClient, ClassifierUnavailable
 from .contract import sha256
-from .ingest import read_jsonl
+from .storage import read_jsonl
 from .parse_contract import NO_CLASSIFIER, ParseConfig, validate_result
 from .parse_level import LEVEL_VERSION
 from .parse_storage import ParseStore, canonical, optional_json, put_once

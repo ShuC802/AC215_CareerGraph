@@ -7,8 +7,8 @@ with the jobs whose requirements each line is cited for.
 
 Harvard AC215 · Milestone 5 · jobs are refreshed daily from real postings.
 
-**Try it: http://136.113.97.231** (running on Google Kubernetes Engine until Dec 15, 2026;
-use **Use a sample resume**: the site is plain HTTP, see [known issues](#known-issues)).
+**Try it: https://8-232-64-172.sslip.io** (running on Google Kubernetes Engine; click **Use a sample resume**
+to see a full result without uploading anything).
 
 ![CareerGraph results page](docs/images/ui-4-results.png)
 
@@ -86,7 +86,7 @@ citizenship restriction in its title, is also Needs review. Exact rules:
 Uses **your own** Google Cloud project: billing, the Vertex AI API, and the
 `gpt-oss-120b` model in Model Garden enabled. Never use a teammate's project.
 Reading the daily job data also needs read access to
-`gs://ms3_data_ingestion/careergraph` (ask the team).
+`gs://ms3-run-513900-careergraph/careergraph-v6` (ask the team).
 
 **Once** (PowerShell; replace `YOUR_PROJECT_ID`, which `gcloud projects list` shows;
 this writes a new `.env`):
@@ -96,7 +96,7 @@ gcloud auth application-default login
 gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 @"
 GCP_PROJECT_ID=YOUR_PROJECT_ID
-CAREERGRAPH_DATA_STORE=gs://ms3_data_ingestion/careergraph
+CAREERGRAPH_DATA_STORE=gs://ms3-run-513900-careergraph/careergraph-v6
 GOOGLE_APPLICATION_CREDENTIALS_FILE=$env:APPDATA\gcloud\application_default_credentials.json
 "@ | Set-Content .env
 ```
@@ -108,7 +108,7 @@ gcloud auth application-default login
 gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 cat > .env <<EOF
 GCP_PROJECT_ID=YOUR_PROJECT_ID
-CAREERGRAPH_DATA_STORE=gs://ms3_data_ingestion/careergraph
+CAREERGRAPH_DATA_STORE=gs://ms3-run-513900-careergraph/careergraph-v6
 GOOGLE_APPLICATION_CREDENTIALS_FILE=$HOME/.config/gcloud/application_default_credentials.json
 EOF
 ```
@@ -158,9 +158,10 @@ Which parts run in the two app containers and which run in Google Cloud:
 ## 4. Deployment (Kubernetes) and CI/CD
 
 The public site runs on a GKE Autopilot cluster created by Pulumi code in
-[`deploy/`](deploy/README.md): one static IP, a frontend Service open to the
-internet, an internal API Service, and API pods that share one Cloud Storage
-bucket for run status and results, so any pod can answer any request. Pods reach
+[`deploy/`](deploy/README.md): an Ingress with a Google-managed HTTPS
+certificate on a static IP, frontend pods behind it, an internal API Service, and
+API pods that share one Cloud Storage bucket for run status and results, so any
+pod can answer any request. Pods reach
 Vertex AI and the job data through Workload Identity; there is no key file.
 
 | What | How |
@@ -174,13 +175,18 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 
 ## Known issues
 
-- **HTTP only.** The public site has no HTTPS (that needs a domain name), so
-  uploaded resumes are not encrypted in transit. Use the sample resume on the
-  public site; upload your own only when running locally.
+- **Hostname.** The HTTPS address uses the free sslip.io service, which turns
+  the IP into a name (`8-232-64-172.sslip.io`). If that service were down, the
+  name would not resolve; a bought domain can replace it (see
+  [deploy/README.md](deploy/README.md#https-address)).
+- **Uploaded resumes** are sent over HTTPS, kept for 7 days in a private
+  bucket for the run, then deleted. There are no user accounts, so a resume is
+  not saved between visits.
 - **Job data quality.** Some extracted requirements are company boilerplate or
   fragments (for example "About Expedia Group" or a bare salary number). They
-  come from the requirement parser in the daily pipeline; the boilerplate
-  filter in `src/api-service/boilerplate.py` removes the known patterns only.
+  come from the requirement parser in the daily pipeline (v6 since MS5), which
+  decides which posting lines are requirements; the API no longer filters them
+  a second time.
 - **Experience level** is often not stated in a posting; such jobs are listed as
   entry level, and the card says so.
 - **Location** is free text; non-US postings get a warning on the card rather
@@ -188,8 +194,8 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 - On Kubernetes the page shows the shortlist and then the final cards, without
   the card-by-card progress seen locally. A pod that is replaced while a run
   is in progress gets 5 minutes to finish it.
-- The public site is meant for the course showcase and will be shut down after
-  Dec 15, 2026, to stop billing.
+- The public site is meant for the course and will be shut down after grading,
+  to stop billing.
 
 ## 5. Documentation
 

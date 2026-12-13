@@ -99,6 +99,7 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
                            {"resume_id": run_id, "evidence": [{"source_text": "Python"}]})
         elif stage == "matching":
             assert ("--context" in args) == rag
+            assert args[args.index("--workers") + 1] == "6"                      # was a fixed 2
             if rag:
                 context_path = Path(args[args.index("--context") + 1])
                 assert json.loads(context_path.read_text(encoding="utf-8")) == retrieval["context"]
@@ -291,3 +292,81 @@ def test_location_warning_flags_every_non_us_baseline_location():
         "Singapore-Yishun", "Sofia, Bulgaria - Hybrid", "Spain - Madrid", "Stockholm", "São Paulo", "Toronto",
         "Toronto, Canada", "Trento", "United Kingdom", "United Kingdom - London", "Uppsala, Sweden"}
     assert not warns("Albuquerque, New Mexico")
+
+
+def _catalog(monkeypatch, companies, requirements=None):
+    jobs = [{"job_id": f"j{i}", "snapshot_id": "s1", "company": company, "title": "Data Scientist",
+             "location": None, "source": {"url": "https://example.com"}, "role_family": "DS", "level": "new_grad"}
+            for i, company in enumerate(companies)]
+    jds = {job["job_id"]: {"job_id": job["job_id"],
+                           "requirements": requirements or [{"id": "R1", "priority": "required", "section": None}]}
+           for job in jobs}
+    monkeypatch.setattr(api, "catalog_rows", lambda catalog=None: (jobs, jds))
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: None)
+    return {"resume_id": "r1", "jobs_within_reach": [],
+            "jobs": [{"job_id": job["job_id"], "rank": rank, "action": "apply", "eligibility": "met",
+                      "required_coverage": 0.8, "notes": [], "more_notes": 0} for rank, job in enumerate(jobs, 1)]}
+
+
+def test_top_cards_show_one_posting_per_company(monkeypatch):
+    companies = ["CapTech", "Captech ", "Stripe", "CAPTECH", "Lyft", "Stripe", "Braze", "Hive", "Ramp", "Plaid",
+                 "Notion", "Figma", "Rippling"]
+    out = api.view(_catalog(monkeypatch, companies))
+    assert [card["company"] for card in out["jobs"]] == ["CapTech", "Stripe", "Lyft", "Braze", "Hive", "Ramp",
+                                                         "Plaid", "Notion"]
+    assert out["showing"] == 8 and out["total_matched"] == len(companies)
+    retrieval = {"job_ids": [f"j{i}" for i in range(len(companies))], "pool_count": 40}
+    assert [card["company"] for card in api.preliminary(retrieval)["jobs"]][:3] == ["CapTech", "Stripe", "Lyft"]
+
+
+def test_a_posting_with_only_duties_is_assessed_with_a_warning(monkeypatch):
+    duties = [{"id": "R1", "priority": "preferred", "section": "What you'll do"}]
+    card = api.view(_catalog(monkeypatch, ["Co"], duties))["jobs"][0]
+    assert card["action"] == "apply" and card["required_coverage"] == 0.8
+    assert "no explicit requirements" in card["quality_warning"]
+    nothing = [{"id": "R1", "priority": "preferred", "section": "Nice to have"}]
+    card = api.view(_catalog(monkeypatch, ["Co"], nothing))["jobs"][0]
+    assert card["action"] == "needs_review" and card["required_coverage"] is None
+
+
+def test_plan_and_resume_distinguish_duties_from_preferred_skills(monkeypatch):
+    requirements = [{"id": "R1", "priority": "preferred", "section": "Responsibilities"},
+                    {"id": "R2", "priority": "preferred", "section": "Nice to have"}]
+    report = _catalog(monkeypatch, ["Co"], requirements)
+    entries = [{"job_id": "j0", "requirement_id": req["id"], "priority": "preferred"} for req in requirements]
+    report.update(jobs_within_reach=["j0"],
+                  show_on_resume=[{"skill": name, "jobs": [entry]} for name, entry in zip(["SQL", "Excel"], entries)],
+                  resume_lines=[{"id": "E1.1", "text": "Used SQL and Excel."}],
+                  citations=[{**e, "quote": "Use SQL or Excel", "evidence_ids": ["E1.1"]} for e in entries])
+    result = api.view(report)
+    assert {item["label"]: item["jobs"][0]["priority"] for item in result["plan"]["show_on_resume"]} == {
+        "SQL": "duty", "Excel": "preferred"}
+    assert [c["priority"] for c in result["resume"]["cites"]] == ["duty", "preferred"]
+
+
+def test_match_workers_come_from_the_environment(monkeypatch):
+    monkeypatch.delenv("CAREERGRAPH_MATCH_WORKERS", raising=False)
+    assert api.match_workers() == 6
+    monkeypatch.setenv("CAREERGRAPH_MATCH_WORKERS", "9")
+    assert api.match_workers() == 9
+    monkeypatch.setenv("CAREERGRAPH_MATCH_WORKERS", "0")
+    assert api.match_workers() == 1          # never zero workers
+
+
+def test_postings_with_stated_requirements_come_before_duty_only_ones(monkeypatch):
+    """Seen live: a posting with no requirements, scored 92% on its duties, was the first card."""
+    jobs = [{"job_id": job_id, "snapshot_id": "s1", "company": company, "title": "Data Scientist",
+             "location": None, "source": {"url": "https://example.com"}, "role_family": "DS", "level": "new_grad"}
+            for job_id, company in [("duty", "Koah"), ("req", "Triumph")]]
+    jds = {"duty": {"job_id": "duty", "requirements": [{"id": "R1", "priority": "preferred", "section": "What you'll do"}]},
+           "req": {"job_id": "req", "requirements": [{"id": "R1", "priority": "required", "section": None}]}}
+    monkeypatch.setattr(api, "catalog_rows", lambda catalog=None: (jobs, jds))
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: None)
+    report = {"resume_id": "r1", "jobs_within_reach": [], "jobs": [
+        {"job_id": "duty", "rank": 1, "action": "apply", "eligibility": "met", "required_coverage": 0.92,
+         "notes": [], "more_notes": 0},
+        {"job_id": "req", "rank": 2, "action": "apply", "eligibility": "met", "required_coverage": 0.71,
+         "notes": [], "more_notes": 0}]}
+    cards = api.view(report)["jobs"]
+    assert [card["company"] for card in cards] == ["Triumph", "Koah"]
+    assert cards[1]["action"] == "apply"                      # same advice, lower place

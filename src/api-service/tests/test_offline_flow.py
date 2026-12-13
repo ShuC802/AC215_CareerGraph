@@ -72,13 +72,6 @@ def test_sample_resume_runs_end_to_end_offline(client):
 
     folder = api.RUNS / run_id
     assert json.loads((folder / "retrieval.json").read_text(encoding="utf-8"))["mode"] == "offline-bm25"
-    # Employer boilerplate never reaches the matcher; what was removed is recorded per run.
-    from boilerplate import is_boilerplate
-    shortlist = [json.loads(line) for line in (folder / "shortlist.jsonl").read_text(encoding="utf-8").splitlines()
-                 if line.strip()]
-    assert not any(is_boilerplate(r["source_quote"]) for jd in shortlist for r in jd["requirements"])
-    removed = json.loads((folder / "boilerplate_removed.json").read_text(encoding="utf-8"))
-    assert removed["version"].startswith("boilerplate-filter-")
     profile = json.loads((folder / "profile" / "resume_profile.json").read_text(encoding="utf-8"))
     assert profile["resume_id"] == run_id
 

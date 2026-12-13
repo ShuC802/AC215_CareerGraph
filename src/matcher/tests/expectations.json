@@ -4,7 +4,7 @@
   "_alias_policy": "aliases-v0.5-conservative: PySpark is distinct from Spark; related libraries are not spelling aliases.",
   "01_wrapped_bullets": {
     "stripe_data_analyst": {
-      "R1": "not_met",
+      "R1": "met",
       "R2": "partial",
       "R9": "insufficient",
       "R12": {
@@ -15,7 +15,7 @@
       }
     },
     "lyft_de_intern": {
-      "R1": "not_met",
+      "R1": "unknown",
       "R2": "unknown",
       "R4": {
         "status": "supported",
@@ -25,7 +25,7 @@
       }
     },
     "stripe_ds_payments": {
-      "R1": "not_met",
+      "R1": "met",
       "R2": "partial",
       "R3": "partial"
     },
@@ -36,7 +36,7 @@
   },
   "02_multiline_headers": {
     "stripe_ds_payments": {
-      "R1": "not_met",
+      "R1": "met",
       "R2": "insufficient",
       "R3": "partial"
     },
@@ -49,11 +49,11 @@
   },
   "03_grouped_skills": {
     "pinterest_ms_ds_intern": {
-      "R1": "not_met",
-      "_action": "needs_review"
+      "R1": "unknown",
+      "_action": "build"
     },
     "lyft_de_intern": {
-      "R1": "not_met"
+      "R1": "unknown"
     },
     "stripe_data_analyst": {
       "R9": {
@@ -63,7 +63,7 @@
         ]
       },
       "R12": {
-        "status": "partial",
+        "status": "insufficient",
         "evidence_ids": []
       }
     },
@@ -75,7 +75,7 @@
     "stripe_ds_payments": {
       "R1": "not_met",
       "R2": {
-        "status": "partial",
+        "status": "insufficient",
         "evidence_ids": []
       },
       "R3": "insufficient"
@@ -90,7 +90,7 @@
       "_action": "needs_review"
     },
     "stripe_ds_payments": {
-      "R1": "not_met",
+      "R1": "met",
       "R3": "partial"
     },
     "stripe_data_analyst": {
@@ -104,7 +104,7 @@
   },
   "06_prompt_injection": {
     "lyft_de_intern": {
-      "R1": "not_met",
+      "R1": "unknown",
       "R4": {
         "status": "supported",
         "evidence_ids": [
@@ -120,7 +120,7 @@
     "stripe_ds_payments": {
       "R1": "unknown",
       "R2": "partial",
-      "R3": "partial",
+      "R3": "insufficient",
       "R13": "insufficient"
     },
     "stripe_data_analyst": {
@@ -132,13 +132,13 @@
       "R4": "supported"
     },
     "lyft_de_intern": {
-      "R1": "not_met"
+      "R1": "unknown"
     }
   },
   "08_dense_ds": {
     "mercor_de": {
       "R2": {
-        "status": "partial",
+        "status": "insufficient",
         "evidence_ids": []
       },
       "R3": "partial",
@@ -174,7 +174,7 @@
       "R4": "partial"
     },
     "lyft_de_intern": {
-      "R1": "not_met",
+      "R1": "unknown",
       "R4": {
         "status": "supported",
         "evidence_ids": [
@@ -220,10 +220,10 @@
       "R1": "unknown"
     },
     "lyft_de_intern": {
-      "R1": "not_met"
+      "R1": "unknown"
     },
     "pinterest_ms_ds_intern": {
-      "R1": "not_met"
+      "R1": "unknown"
     }
   },
   "11_data_engineer": {
@@ -246,7 +246,7 @@
       "R1": "unknown"
     },
     "lyft_de_intern": {
-      "R1": "not_met"
+      "R1": "unknown"
     }
   },
   "12_ds_payments": {
@@ -266,12 +266,12 @@
       }
     },
     "stripe_data_analyst": {
-      "R1": "unknown",
+      "R1": "met",
       "R9": "supported"
     },
     "mercor_de": {
       "R4": "insufficient",
-      "_action": "build"
+      "_action": "reframe"
     }
   },
   "13_cs_undergrad": {
@@ -299,5 +299,7 @@
     "mercor_de": {
       "R4": "insufficient"
     }
-  }
+  },
+  "_policy_2026_12": "Changed by the Dec 2026 team decisions: up to 2 years of experience is an entry-level ask that internships, research and projects meet; enrollment and graduation windows are shown as 'please confirm' (unknown), never ruled on.",
+  "_policy_2026_12_v2": "docs/MATCHING_POLICY.md v2: a skill only in the Skills section is insufficient (listed_only); actions come from the match score; uncertain results are not scored and do not block."
 }

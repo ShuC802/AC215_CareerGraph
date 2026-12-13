@@ -1,11 +1,10 @@
 name: CI
 
-# Every pull request and every branch push runs CI. Pushes to main run the same
-# checks through cd.yml (workflow_call), which then builds, pushes and deploys.
+# Every pull request runs CI (once: a push to a branch with an open pull request is tested
+# through the pull request). Merges to main run the same checks through cd.yml
+# (workflow_call), which then builds, pushes and deploys. Any branch can be checked by hand.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
   workflow_dispatch:
   workflow_call:
 
@@ -70,6 +69,7 @@ jobs:
           uv sync --locked --project src/api-service --group dev
           uv sync --locked --project src/job-pipeline --extra test --extra compile
           uv sync --locked --project src/skill-factor --group dev
+          uv sync --locked --project src/line-classifier --group dev
       # One step per container image (each has a Dockerfile), so a failure points at one service.
       # Separate processes avoid collisions between component module names. The backend suites
       # share one environment and append their coverage into one report (.coveragerc).
@@ -107,15 +107,17 @@ jobs:
       - name: "Container job-pipeline"
         if: always()
         run: uv run --no-sync --project src/job-pipeline python -m pytest -q src/job-pipeline/tests
-      - name: "Container line-classifier-train"
-        if: always()
-        run: uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_train/test_steps.py
       - name: "Container line-classifier-serve"
         if: always()
         run: uv run --no-sync --project src/api-service python -m pytest -q cloud/line_classifier_serve/test_server.py
       - name: "Skill-factor model (runs inside the job pipeline)"
         if: always()
         run: uv run --no-sync --project src/skill-factor python -m pytest -q src/skill-factor/tests
+      # Data checks, evaluation (reproduces the Colab v5 report), gate, MLflow runs and registry on a
+      # local store. The real training step is test_smoke_training in the training-smoke job.
+      - name: "Line-classifier training pipeline (steps, MLflow tracking, gate)"
+        if: always()
+        run: uv run --no-sync --project src/line-classifier python -m pytest -q cloud/line_classifier_train
       - name: "Kubernetes deployment program (Pulumi, mocked Google Cloud)"
         if: always()
         run: >-
@@ -145,13 +147,32 @@ jobs:
         env:
           JOB_PIPELINE_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/job-pipeline:ci
           CAREERGRAPH_LLM_PROJECT: ci-placeholder
-          LINE_CLASSIFIER_IMAGE: us-central1-docker.pkg.dev/ci-placeholder/careergraph/line-classifier-train:ci
         run: |
-          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --output /tmp/job_pipeline.json
-          python3 -m json.tool /tmp/job_pipeline.json > /dev/null
-          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --mode preprocess-parse --output /tmp/preprocess_parse_pipeline.yaml
-          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --mode full --output /tmp/legacy_full_pipeline.yaml
-          uv run --no-sync --project src/job-pipeline python cloud/line_classifier_pipeline.py --output /tmp/line_classifier_pipeline.yaml
+          uv run --no-sync --project src/job-pipeline python cloud/job_pipeline.py --output /tmp/daily_pipeline.yaml
+          LINE_CLASSIFIER_TRAIN_IMAGE=us-central1-docker.pkg.dev/ci-placeholder/careergraph/line-classifier-train:ci \
+            uv run --no-sync --project src/line-classifier python cloud/line_classifier_pipeline.py --output /tmp/line_classifier_pipeline.yaml
+
+  training-smoke:
+    name: Line-classifier training smoke (CPU PyTorch, tiny model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.7"
+          python-version: "3.12"
+          enable-cache: false
+      # Same torch/transformers versions as the training and serving images, CPU build.
+      - name: Install
+        run: |
+          uv sync --locked --project src/line-classifier --group dev
+          uv pip install --python src/line-classifier/.venv/bin/python --index-url https://download.pytorch.org/whl/cpu "torch==2.5.1"
+          uv pip install --python src/line-classifier/.venv/bin/python "transformers==4.46.3"
+      - name: Train 1 epoch on 12 JDs, evaluate, check serving loads the checkpoint
+        run: uv run --no-sync --project src/line-classifier python -m pytest -q cloud/line_classifier_train -k smoke
 
   model-gate:
     name: "ML workflow: retrain and validate the skill model"

@@ -1,6 +1,6 @@
 """Infer entry-level recommendation metadata from grounded parser records.
 
-Works on ``JDRequirements.requirements`` from the MS2 and union parsers.
+Works on ``JDRequirements.requirements`` from parser v6 (qualification paths on G lines).
 
 Rule (MS4): title keywords (intern / new grad / campus) decide first. Otherwise any
 non-preferred requirement whose minimum professional experience is above two years

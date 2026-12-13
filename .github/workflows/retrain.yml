@@ -1,0 +1,80 @@
+name: Retrain classifier
+
+# Automated retraining and deployment of the v5 line classifier (MS5 ML workflow).
+# Trigger: new training data or training/inference code merged into main (paths below), or by hand.
+#   1. build the training image (PyTorch + CUDA) and push it to Artifact Registry
+#   2. submit the Vertex pipeline: prepare -> baseline -> train (T4) -> evaluate (gate) -> register -> deploy
+# The pipeline deploys only a model that passes the gate (quality and LLM cost vs production) and
+# verifies the live service afterwards; see cloud/line_classifier_train/README.md.
+#
+# Keyless GCP access (GitHub OIDC -> Workload Identity). One-time setup in the training project:
+#   bash scripts/setup.sh github-trigger OWNER/REPO
+# then add the repository variables it prints: RETRAIN_GCP_PROJECT_ID, RETRAIN_GCP_REGION,
+# RETRAIN_WIF_PROVIDER, RETRAIN_SA. Until RETRAIN_WIF_PROVIDER is set this workflow is skipped.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - data/line-classifier/**
+      - src/line-classifier/**
+      - cloud/line_classifier_train/**
+      - cloud/line_classifier_pipeline.py
+      - src/jd-parser/cg_v5.py
+      - src/jd-parser/fix_lines.py
+      - src/jd-parser/select_v5.py
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: "Smoke run: 12 JDs, 1 epoch; never registered or deployed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+# One training at a time (they share the MLflow database); a newer push waits.
+concurrency:
+  group: retrain-classifier
+  cancel-in-progress: false
+
+jobs:
+  retrain:
+    name: Build training image, submit the Vertex training pipeline
+    if: vars.RETRAIN_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PROJECT: ${{ vars.RETRAIN_GCP_PROJECT_ID }}
+      REGION: ${{ vars.RETRAIN_GCP_REGION || 'us-central1' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk space for the CUDA base image
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.RETRAIN_GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.RETRAIN_WIF_PROVIDER }}
+          service_account: ${{ vars.RETRAIN_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Build and push the training image
+        run: |
+          IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/careergraph/line-classifier-train:${GITHUB_SHA::12}"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -f cloud/line_classifier_train/Dockerfile \
+            --build-arg "SOURCE_COMMIT=${GITHUB_SHA::7}" --build-arg "IMAGE=${IMAGE}" -t "${IMAGE}" .
+          docker push "${IMAGE}"
+          echo "TRAIN_IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+      - name: Submit the training pipeline (it deploys only a model that passes the gate)
+        env:
+          SMOKE: ${{ inputs.smoke && 'smoke' || '' }}
+        run: |
+          sed -e "s/^PROJECT_ID=.*/PROJECT_ID=${PROJECT}/" -e "s/^REGION=.*/REGION=${REGION}/" .env.example > .env
+          bash scripts/setup.sh train ${SMOKE}
+          echo "Follow it: https://console.cloud.google.com/vertex-ai/pipelines/runs?project=${PROJECT}" >> "$GITHUB_STEP_SUMMARY"

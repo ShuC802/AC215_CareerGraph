@@ -1,4 +1,4 @@
-"""Validated, versioned classifier calls and write-once score caching.
+"""Validated, versioned calls to the v5 line classifier service, with write-once score caching.
 
 This module scores one JD. It does not select lines or run a parsing pipeline.
 """
@@ -23,7 +23,7 @@ from .storage import ObjectStore
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "schemas"), str(ROOT / "src/jd-parser")]
-from candidate_selection import validate_predictions  # noqa: E402 - component module paths
+from v6_pipeline import validate_scored  # noqa: E402 - component module paths
 
 VERSION_PATTERN = re.compile(r".+-sha256-[0-9a-f]{64}")
 
@@ -65,6 +65,20 @@ class ClassifierClient:
             raise ValueError("A primary classifier URL is required")
         self.store, self.timeout, self.max_attempts = store, timeout, max_attempts
         self.backoff, self.session, self.sleep = backoff, session or requests.Session(), sleep
+        self._tokens: dict[str, tuple[float, str]] = {}
+
+    def _headers(self, url: str) -> dict:
+        """A private Cloud Run service needs an ID token for its URL; other URLs get none."""
+        if not urlsplit(url).netloc.endswith(".run.app"):
+            return {}
+        expires, token = self._tokens.get(url, (0.0, ""))
+        if time.time() >= expires:
+            import google.auth.transport.requests
+            from google.oauth2 import id_token
+
+            token = id_token.fetch_id_token(google.auth.transport.requests.Request(), url)
+            self._tokens[url] = (time.time() + 45 * 60, token)
+        return {"Authorization": f"Bearer {token}"}
 
     @staticmethod
     def _url(value: str) -> str:
@@ -89,6 +103,7 @@ class ClassifierClient:
             attempts[path] += 1
             try:
                 with self.session.request(method, url + path, timeout=(min(5, self.timeout), self.timeout),
+                                          headers=self._headers(url),
                                           json=None if description is None else {"description_text": description},
                                           allow_redirects=False) as response:
                     status = response.status_code
@@ -116,7 +131,7 @@ class ClassifierClient:
     def _validate(description: str, predictions: dict, model: str) -> None:
         if not isinstance(predictions, dict) or predictions.get("model") != model:
             raise ValueError("Prediction model does not match endpoint metadata")
-        validate_predictions(description, predictions)
+        validate_scored(description, predictions)
 
     def _cached(self, key: str, description: str, source_hash: str, model: str) -> dict | None:
         try:
@@ -161,7 +176,7 @@ class ClassifierClient:
                 failures.append({"endpoint_url": url, "error": str(exc)})
                 continue
             cache_hash = hashlib.sha256(json.dumps([source_hash, model]).encode("utf-8")).hexdigest()
-            key = f"derived/classifier_scores/v1/{cache_hash}.json"
+            key = f"derived/classifier_scores/v5/{cache_hash}.json"
             cached = self._cached(key, description, source_hash, model)
             if cached is not None:
                 return ClassificationResult(source_hash, model, cached, key, True, url, attempts, failures)

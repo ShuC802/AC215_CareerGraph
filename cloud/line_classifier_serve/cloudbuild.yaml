@@ -1,5 +1,10 @@
+# Build the v5 classifier image (code only; checkpoints come from MODEL_URI at start-up). From the repository root:
+#   gcloud builds submit --config cloud/line_classifier_serve/cloudbuild.yaml --substitutions _IMAGE=... .
 steps:
   - name: gcr.io/cloud-builders/docker
-    args: [build, --file, Dockerfile, --tag, "${_IMAGE}", .]
+    args: [build, --file, cloud/line_classifier_serve/Dockerfile, --tag, "${_IMAGE}", .]
 images:
   - "${_IMAGE}"
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 1800s

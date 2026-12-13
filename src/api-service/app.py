@@ -22,10 +22,11 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src" / "retrieval"))
 from retrieve import JDS, JOBS, RERANK_VERSION, load_catalog, project_id, shortlist  # noqa: E402
 from catalog import Catalog, load_catalog_release  # noqa: E402
-from boilerplate import VERSION as BOILERPLATE_VERSION, strip_boilerplate  # noqa: E402
 from careergraph_jobs.storage import ObjectStore  # noqa: E402
 sys.path.insert(0, str(REPO / "src" / "recommender"))
 from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
+from jd_sections import duty_ids  # noqa: E402  (on the path via recommender)
+from role_concepts import role_of  # noqa: E402
 from skill_predictions import model_summary, related_skills, router as skill_predictions_router  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
@@ -39,6 +40,12 @@ ROLES = {"DA", "DS", "MLE", "DE"}
 LEVELS = {"intern", "campus", "new_grad"}
 # Runs processed at the same time in one API process (each run calls the LLM; keep this small).
 POOL = ThreadPoolExecutor(max_workers=int(os.getenv("CAREERGRAPH_RUN_WORKERS", "1")))
+
+
+def match_workers() -> int:
+    """Jobs judged by the LLM at the same time within one run (CAREERGRAPH_MATCH_WORKERS, default 6).
+    Higher is faster until Vertex answers 429 (too many requests); llm_client then waits and retries."""
+    return max(1, int(os.getenv("CAREERGRAPH_MATCH_WORKERS", "6")))
 RUN_STORE_ROOT = os.getenv("CAREERGRAPH_RUN_STORE")
 RUN_STORE = ObjectStore(RUN_STORE_ROOT) if RUN_STORE_ROOT else None
 
@@ -127,7 +134,7 @@ def level_bases(catalog: Catalog | None) -> dict[str, str]:
     minimum, so the pipeline listed it as new_grad by default. Older releases have no file."""
     if catalog is None or catalog.levels is None:
         return {}
-    rows = (json.loads(line) for line in catalog.levels.read_text(encoding="utf-8").splitlines() if line.strip())
+    rows = (json.loads(line) for line in catalog.levels.read_text(encoding="utf-8").split("\n") if line.strip())
     return {row["job_id"]: row.get("level_basis") for row in rows}
 
 
@@ -154,10 +161,15 @@ def skill_model(catalog: Catalog | None = None) -> dict | None:
 PLAN_SIZE = 5
 
 
-def plan(report: dict, reach: list[str], by_id: dict) -> dict:
+def display_priority(entry: dict, duties: set) -> str:
+    """The v6 parser stores responsibilities as preferred. Show them as duties, not nice-to-haves."""
+    return "duty" if (entry["job_id"], entry["requirement_id"]) in duties else entry["priority"]
+
+
+def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = frozenset()) -> dict:
     """The recommender's cross-job lists, limited to `reach`: jobs within reach that the cards also trust.
 
-    One entry per job (required wins over preferred), jobs in rank order, most-required items first.
+    One entry per job (required wins over preferred, then duty), jobs in rank order, most-required items first.
     A job entry has "action" and "if_closed" when the recommender found that showing this item on the
     resume would change the job's action (recommender.mark_if_closed). Reports without these lists
     give an empty plan."""
@@ -168,8 +180,8 @@ def plan(report: dict, reach: list[str], by_id: dict) -> dict:
         for item in report.get(section, []):
             priority, then = {}, {}
             for where in item["jobs"]:
-                if priority.get(where["job_id"]) != "required":
-                    priority[where["job_id"]] = where["priority"]
+                if priority.get(where["job_id"], "duty") == "duty" or where["priority"] == "required":
+                    priority[where["job_id"]] = display_priority(where, duties)
                 if where.get("if_closed"):
                     then[where["job_id"]] = where["if_closed"]
             jobs = [{"job_id": job_id, "company": by_id[job_id]["company"], "title": by_id[job_id]["title"],
@@ -189,7 +201,7 @@ def plan(report: dict, reach: list[str], by_id: dict) -> dict:
             "more_show_on_resume": max(0, len(show) - PLAN_SIZE), "more_to_build": max(0, len(build) - PLAN_SIZE)}
 
 
-def resume_lines(report: dict, cards: list[dict]) -> dict | None:
+def resume_lines(report: dict, cards: list[dict], duties: set) -> dict | None:
     """The recommender's resume lines and citations for the "Your resume" tab, with every checked job
     in card order. None for a report without resume lines (an older report, or a resume with no bullets)."""
     if not report.get("resume_lines"):
@@ -197,8 +209,33 @@ def resume_lines(report: dict, cards: list[dict]) -> dict | None:
     order = {card["job_id"]: i for i, card in enumerate(cards)}
     return {"lines": report["resume_lines"],
             "jobs": [{"job_id": card["job_id"], "company": card["company"], "title": card["title"]} for card in cards],
-            "cites": [{"job_id": c["job_id"], "quote": c["quote"], "priority": c["priority"], "lines": c["evidence_ids"]}
+            "cites": [{"job_id": c["job_id"], "quote": c["quote"], "priority": display_priority(c, duties),
+                       "lines": c["evidence_ids"]}
                       for c in sorted(report.get("citations", []), key=lambda c: order[c["job_id"]])]}
+
+
+CARDS = 8
+
+
+def company_key(name: str | None) -> str:
+    return re.sub(r"[\W_]+", " ", (name or "").lower()).strip()
+
+
+def one_per_company(cards: list[dict], n: int = CARDS) -> list[dict]:
+    """The first n cards, at most one per company: eight Accenture roles are one lead, not eight."""
+    seen, out = set(), []
+    for card in cards:
+        key = company_key(card["company"])
+        if key not in seen:
+            seen.add(key)
+            out.append(card)
+        if len(out) == n:
+            break
+    return out
+
+
+def has_required_lines(jd: dict) -> bool:
+    return any(req["priority"] == "required" for req in jd["requirements"])
 
 
 def view(report: dict, catalog: Catalog | None = None) -> dict:
@@ -207,13 +244,20 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     by_id = {job["job_id"]: job for job in jobs}
     bases = level_bases(catalog)
     cards, trusted = [], set()
+    duties, duty_only = set(), set()
     for advice in report["jobs"]:
         job = by_id[advice["job_id"]]
         jd = jds[advice["job_id"]]
-        has_required = any(req["priority"] == "required" for req in jd["requirements"])
-        assessable = has_required and advice["required_coverage"] is not None
+        has_required = has_required_lines(jd)
+        ids = duty_ids(jd)
+        duties.update((job["job_id"], rid) for rid in ids)
+        on_duties = not has_required and bool(ids)    # judged on "What you'll do" instead
+        assessable = (has_required or on_duties) and advice["required_coverage"] is not None
         warnings = posting_warnings(job)
         restricted = bool(NATIONALITY_RESTRICTION.search(job["title"]))
+        if on_duties:
+            duty_only.add(job["job_id"])
+            warnings.append("This posting lists no explicit requirements; coverage is measured on its responsibilities.")
         if not assessable:
             warnings.append("No assessable required requirements were extracted; coverage and readiness cannot be assessed.")
         elif not restricted:
@@ -227,16 +271,19 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "action": "needs_review" if not assessable or restricted else advice["action"],
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
+                      "match_score": advice.get("match_score") if assessable else None,
                       "notes": advice["notes"], "more_notes": advice["more_notes"],
                       "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
-    cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
-    resume = resume_lines(report, cards)
-    cards = cards[:8]
+    # Jobs judged on stated requirements first; a posting with no requirements is scored on its
+    # duties, which reads higher than it is, so it follows them (same action, lower place).
+    cards.sort(key=lambda item: (item["action"] == "needs_review", item["job_id"] in duty_only, item["rank"]))
+    resume = resume_lines(report, cards, duties)
+    cards = one_per_company(cards)
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
-            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id),
+            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id, duties),
             "skill_model": skill_model(catalog) if cards else None, "resume": resume}
 
 
@@ -255,8 +302,9 @@ def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:
                       "level": job["level"], "level_basis": bases.get(job_id), "action": "preliminary",
                       "eligibility": None, "required_coverage": None,
                       "notes": [], "more_notes": 0, "quality_warning": " ".join(warnings) or None})
+    shown = one_per_company(cards)
     return {"phase": "preliminary", "pool_count": retrieval["pool_count"],
-            "candidate_count": len(cards), "showing": min(8, len(cards)), "jobs": cards[:8]}
+            "candidate_count": len(cards), "showing": len(shown), "jobs": shown}
 
 
 def retrieval_mode() -> str:
@@ -302,7 +350,7 @@ def partial_result(folder: Path, catalog: Catalog | None = None) -> dict | None:
     if not match_files:
         return None
     resume = json.loads((folder / "profile" / "resume_profile.json").read_text(encoding="utf-8"))
-    jds = {row["job_id"]: row for line in (folder / "shortlist.jsonl").read_text(encoding="utf-8").splitlines()
+    jds = {row["job_id"]: row for line in (folder / "shortlist.jsonl").read_text(encoding="utf-8").split("\n")
            if line.strip() for row in [json.loads(line)]}
     matches = [json.loads(path.read_text(encoding="utf-8")) for path in match_files]
     report, problems = build_report(resume, [(match, jds[match["job_id"]]) for match in matches])
@@ -347,17 +395,16 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
             write_json(folder / "result.json", view(empty, catalog))
             state(folder, "complete", "complete", pool_count=0, candidate_count=0)
             return
-        selected_jds, removed = [], {}
-        for line in catalog.jds.read_text(encoding="utf-8").splitlines():
+        job_rows = {j["job_id"]: j for j in json.loads(catalog.jobs.read_text(encoding="utf-8"))}
+        selected_jds = []
+        for line in catalog.jds.read_text(encoding="utf-8").split("\n"):
             if line.strip():
                 jd = json.loads(line)
                 if jd["job_id"] in chosen:
-                    # Temporary: drop employer boilerplate the parser kept (see boilerplate.py).
-                    jd, dropped = strip_boilerplate(jd)
+                    job = job_rows.get(jd["job_id"], {})
+                    # What the posting is scored as (core skills differ by role): docs/MATCHING_POLICY.md
+                    jd["role"] = role_of(job.get("role_family"), job.get("title", ""), jd["requirements"])
                     selected_jds.append(jd)
-                    if dropped:
-                        removed[jd["job_id"]] = dropped
-        write_json(folder / "boilerplate_removed.json", {"version": BOILERPLATE_VERSION, "jobs": removed})
         shortlist_path = folder / "shortlist.jsonl"
         shortlist_path.write_text("\n".join(json.dumps(j, ensure_ascii=False) for j in selected_jds) + "\n",
                                   encoding="utf-8")
@@ -369,7 +416,7 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
                       "--resume", str(profile_dir / "resume_profile.json"),
                       "--preferences", str(folder / "preferences.json"),
                       "--jobs", str(catalog.jobs), "--jd", str(shortlist_path),
-                      "--out", str(matches), "--workers", "2"]
+                      "--out", str(matches), "--workers", str(match_workers())]
         if offline:
             match_args.append("--offline")  # LLM-routed requirements are reported as not checked
         if "context" in retrieval:

@@ -7,8 +7,12 @@
                 api Deployment + internal Service, frontend Deployment + public LoadBalancer Service
 
 Settings come from `pulumi config` (see README.md in this folder). After the first `pulumi up`,
-the CD workflow (.github/workflows/cd.yml) changes only the image tags; Pulumi ignores those.
+the CD workflow (.github/workflows/cd.yml) changes only the image tags (kubectl set image).
+`pulumi up` reads the images that are running and keeps them, so it never rolls back a release.
 """
+
+import os
+import subprocess
 
 import pulumi
 import pulumi_gcp as gcp
@@ -18,14 +22,47 @@ config = pulumi.Config()
 gcp_config = pulumi.Config("gcp")
 project = gcp_config.require("project")
 region = gcp_config.get("region") or "us-central1"
-image_tag = config.require("imageTag")                      # commit SHA of images CD already pushed
+image_tag = config.get("imageTag")       # first deployment only: commit SHA of images CD already pushed
 registry = config.get("registry") or f"{region}-docker.pkg.dev/{project}/careergraph"
-data_store = config.get("dataStore") or "gs://ms3_data_ingestion/careergraph"   # job releases (read only)
+data_store = config.get("dataStore") or "gs://ms3-run-513900-careergraph/careergraph-v6"   # job releases, written daily by the job pipeline (read only)
 llm_model = config.get("llmModel") or "openai/gpt-oss-120b-maas"
 # One pod each keeps the cost near $2 a day; scale up for demos (see README.md).
 api_replicas = config.get_int("apiReplicas") or 1
 frontend_replicas = config.get_int("frontendReplicas") or 1
+# Keep the first public entry point (plain HTTP on a regional IP) until the HTTPS one is checked.
+keep_http_ip = config.get_bool("keepHttpEntry")
+keep_http_ip = True if keep_http_ip is None else keep_http_ip
 namespace_name = "careergraph"
+
+
+def running_image(deployment: str) -> str | None:
+    """The image a Deployment runs now (set by CD), read with kubectl; None if there is none yet.
+
+    Using it keeps every `pulumi up` on the release CD deployed last. Pulumi's own record only
+    knows the image of the first deployment, so without this an update would roll the app back."""
+    if os.environ.get("CAREERGRAPH_PULUMI_TEST"):
+        return None
+    try:
+        found = subprocess.run(["kubectl", "-n", namespace_name, "get", "deployment", deployment, "-o",
+                                "jsonpath={.spec.template.spec.containers[0].image}"],
+                               capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    image = found.stdout.strip()
+    return image if found.returncode == 0 and image else None
+
+
+def image_for(deployment: str) -> str:
+    image = running_image(deployment)
+    if image:
+        pulumi.log.info(f"{deployment}: keeping the running image {image}")
+        return image
+    if not image_tag:
+        raise ValueError(f"No running {deployment} Deployment found with kubectl. Either run "
+                         "`gcloud container clusters get-credentials ...` first, or (first deployment) "
+                         "`pulumi config set imageTag <commit SHA>`.")
+    pulumi.log.warn(f"{deployment}: no running Deployment found; using imageTag {image_tag}")
+    return f"{registry}/{deployment}:{image_tag}"
 ksa_name = "careergraph-api"
 
 # ---------------------------------------------------------------- Google Cloud
@@ -43,6 +80,13 @@ cluster = gcp.container.Cluster(
     deletion_protection=False,
     opts=pulumi.ResourceOptions(depends_on=services),
 )
+
+# HTTPS entry point: a global IP for the Google load balancer that the Ingress below creates.
+web_ip = gcp.compute.GlobalAddress("careergraph-web-ip", name="careergraph-web-ip",
+                                   opts=pulumi.ResourceOptions(depends_on=services))
+# A free hostname that resolves to that IP (sslip.io maps 34-1-2-3.sslip.io to 34.1.2.3), so
+# Google can issue a certificate without buying a domain.
+hostname = web_ip.address.apply(lambda ip: ip.replace(".", "-") + ".sslip.io")
 
 public_ip = gcp.compute.Address("careergraph-ip", name="careergraph-ip", region=region,
                                 opts=pulumi.ResourceOptions(depends_on=services))
@@ -114,9 +158,10 @@ ksa = k8s.core.v1.ServiceAccount(
     opts=in_namespace,
 )
 
-# CD changes only the image (kubectl set image); a later `pulumi up` must not roll it back.
-keep_cd_image = pulumi.ResourceOptions(provider=provider, depends_on=[namespace, ksa],
-                                       ignore_changes=["spec.template.spec.containers[0].image"])
+deployment_opts = pulumi.ResourceOptions(provider=provider, depends_on=[namespace, ksa])
+# CD's `kubectl set image` owns the image field afterwards; patchForce lets Pulumi set it again.
+# The value is the running image (image_for), so taking the field back changes nothing.
+take_image_field = {"pulumi.com/patchForce": "true"}
 
 locked_down = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True,
                "capabilities": {"drop": ["ALL"]}}
@@ -124,7 +169,7 @@ locked_down = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True
 api_labels = {"app": "api"}
 api = k8s.apps.v1.Deployment(
     "api",
-    metadata={"name": "api", "namespace": namespace_name},
+    metadata={"name": "api", "namespace": namespace_name, "annotations": take_image_field},
     spec={
         "replicas": api_replicas,
         "selector": {"matchLabels": api_labels},
@@ -139,7 +184,7 @@ api = k8s.apps.v1.Deployment(
                 "securityContext": {"runAsNonRoot": True, "runAsUser": 10001, "fsGroup": 10001},
                 "containers": [{
                     "name": "api",
-                    "image": f"{registry}/api:{image_tag}",
+                    "image": image_for("api"),
                     "ports": [{"containerPort": 8000}],
                     "env": [
                         {"name": "GCP_PROJECT_ID", "value": project},
@@ -161,6 +206,8 @@ api = k8s.apps.v1.Deployment(
                                        "periodSeconds": 10, "timeoutSeconds": 5, "failureThreshold": 3},
                     "livenessProbe": {"httpGet": {"path": "/health", "port": 8000}, "initialDelaySeconds": 30,
                                       "periodSeconds": 20, "timeoutSeconds": 5, "failureThreshold": 3},
+                    # A stopping pod keeps answering for 10 s while nginx's route to it is removed.
+                    "lifecycle": {"preStop": {"exec": {"command": ["sleep", "10"]}}},
                     "securityContext": locked_down,
                     "volumeMounts": [{"name": "runtime", "mountPath": "/app/runtime"},
                                      {"name": "tmp", "mountPath": "/tmp"}],
@@ -170,7 +217,7 @@ api = k8s.apps.v1.Deployment(
             },
         },
     },
-    opts=keep_cd_image,
+    opts=deployment_opts,
 )
 
 # Internal only. The name "api" matters: nginx in the frontend proxies /api/ to http://api:8000/.
@@ -184,9 +231,10 @@ k8s.core.v1.Service(
 frontend_labels = {"app": "frontend"}
 frontend = k8s.apps.v1.Deployment(
     "frontend",
-    metadata={"name": "frontend", "namespace": namespace_name},
+    metadata={"name": "frontend", "namespace": namespace_name, "annotations": take_image_field},
     spec={
         "replicas": frontend_replicas,
+        "minReadySeconds": 15,
         "selector": {"matchLabels": frontend_labels},
         "strategy": {"rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1}},
         "template": {
@@ -194,30 +242,73 @@ frontend = k8s.apps.v1.Deployment(
             "spec": {
                 "containers": [{
                     "name": "frontend",
-                    "image": f"{registry}/frontend:{image_tag}",
+                    "image": image_for("frontend"),
                     "ports": [{"containerPort": 80}],
                     "resources": {"requests": {"cpu": "250m", "memory": "512Mi"},
                                   "limits": {"cpu": "250m", "memory": "512Mi"}},
                     "readinessProbe": {"httpGet": {"path": "/", "port": 80}, "periodSeconds": 10},
+                    # The Google load balancer drops a pod from its list some seconds after
+                    # Kubernetes marks it as stopping; keep serving until then.
+                    "lifecycle": {"preStop": {"exec": {"command": ["sleep", "20"]}}},
                     "livenessProbe": {"httpGet": {"path": "/", "port": 80},
                                       "initialDelaySeconds": 10, "periodSeconds": 20},
                 }],
             },
         },
     },
-    opts=keep_cd_image,
+    opts=deployment_opts,
 )
 
-# The only public entry point: http://<static IP>/ (the page) and /api/... (proxied by nginx).
+# HTTPS entry point (main): https://<hostname>/ for the page and /api/... (proxied by nginx).
+# The Ingress makes a Google HTTPS load balancer on web_ip; Google issues and renews the
+# certificate for hostname (first issue: 15-60 minutes); plain HTTP is redirected to HTTPS.
+certificate = k8s.apiextensions.CustomResource(
+    "careergraph-cert",
+    api_version="networking.gke.io/v1", kind="ManagedCertificate",
+    metadata={"name": "careergraph-cert", "namespace": namespace_name},
+    spec={"domains": [hostname]},
+    opts=in_namespace,
+)
+redirect = k8s.apiextensions.CustomResource(
+    "careergraph-https-redirect",
+    api_version="networking.gke.io/v1beta1", kind="FrontendConfig",
+    metadata={"name": "careergraph-https-redirect", "namespace": namespace_name},
+    spec={"redirectToHttps": {"enabled": True, "responseCodeName": "MOVED_PERMANENTLY_DEFAULT"}},
+    opts=in_namespace,
+)
+# Load balancer -> frontend pods directly (container-native: the health check uses the pods'
+# readiness probe on "/").
 k8s.core.v1.Service(
-    "frontend",
-    metadata={"name": "frontend", "namespace": namespace_name},
-    spec={"type": "LoadBalancer", "loadBalancerIP": public_ip.address,
-          "selector": frontend_labels, "ports": [{"port": 80, "targetPort": 80}]},
-    opts=pulumi.ResourceOptions(provider=provider, depends_on=[namespace, api]),
+    "frontend-web",
+    metadata={"name": "frontend-web", "namespace": namespace_name,
+              "annotations": {"cloud.google.com/neg": '{"ingress": true}'}},
+    spec={"type": "ClusterIP", "selector": frontend_labels, "ports": [{"port": 80, "targetPort": 80}]},
+    opts=pulumi.ResourceOptions(provider=provider, depends_on=[namespace, frontend]),
+)
+k8s.networking.v1.Ingress(
+    "careergraph-web",
+    metadata={"name": "careergraph-web", "namespace": namespace_name, "annotations": {
+        "kubernetes.io/ingress.class": "gce",
+        "kubernetes.io/ingress.global-static-ip-name": web_ip.name,
+        "networking.gke.io/managed-certificates": "careergraph-cert",
+        "networking.gke.io/v1beta1.FrontendConfig": "careergraph-https-redirect"}},
+    spec={"defaultBackend": {"service": {"name": "frontend-web", "port": {"number": 80}}}},
+    opts=pulumi.ResourceOptions(provider=provider, depends_on=[namespace, certificate, redirect, api]),
 )
 
-pulumi.export("public_url", public_ip.address.apply(lambda ip: f"http://{ip}"))
+# First entry point: http://<regional IP>/. Kept while the HTTPS one is checked;
+# `pulumi config set keepHttpEntry false` and `pulumi up` remove it (and its load balancer cost).
+if keep_http_ip:
+    k8s.core.v1.Service(
+        "frontend",
+        metadata={"name": "frontend", "namespace": namespace_name},
+        spec={"type": "LoadBalancer", "loadBalancerIP": public_ip.address,
+              "selector": frontend_labels, "ports": [{"port": 80, "targetPort": 80}]},
+        opts=pulumi.ResourceOptions(provider=provider, depends_on=[namespace, api]),
+    )
+    pulumi.export("public_url", public_ip.address.apply(lambda ip: f"http://{ip}"))
+
+pulumi.export("https_url", hostname.apply(lambda host: f"https://{host}"))
 pulumi.export("cluster", cluster.name)
 pulumi.export("location", cluster.location)
 pulumi.export("runs_bucket", runs_bucket.name)

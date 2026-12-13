@@ -117,7 +117,7 @@ def test_employer_grouped_splits_have_zero_leakage():
 
     all_ids = set(ds.train_job_ids) | set(ds.val_job_ids) | set(ds.test_job_ids)
     assert len(all_ids) == 232
-    assert len(ds.vocabulary) == 26
+    assert len(ds.vocabulary) == 60   # data/aliases.json v0.6 (195 skills) recognizes more names
 
 
 def test_tuning_and_comparison_run_on_the_small_dataset():
