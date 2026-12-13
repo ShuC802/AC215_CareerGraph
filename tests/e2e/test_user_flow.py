@@ -129,14 +129,15 @@ def test_filter_plan_and_practice_link(home: Page):
     # Fixed cards let us exercise mixed priorities and a nonempty plan even with the offline matcher.
     jobs = [{"job_id": str(i), "title": title, "action": action, "company": "Example", "notes": []}
             for i, (title, action) in enumerate([("Analyst", "apply"), ("Engineer", "build")])]
-    item = {"label": "SQL", "required_in": 1, "jobs": [
+    item = {"label": "SQL", "kind": "skill", "required_in": 1, "jobs": [
         {**jobs[0], "priority": "required"}, {**jobs[1], "priority": "preferred"}]}
     plan = {"within_reach": 2, "to_build": [item], "show_on_resume": []}
     run = {"run_id": "a" * 32, "status": "complete"}
     home.route("**/runs", lambda route: route.fulfill(json=run))
     home.route("**/runs/" + run["run_id"], lambda route: route.fulfill(json=run))
     home.route("**/result", lambda route: route.fulfill(json={"phase": "complete", "showing": 2,
-                                                              "total_matched": 2, "jobs": jobs, "plan": plan}))
+                                                              "total_matched": 2, "jobs": jobs, "plan": plan,
+                                                              "practice_topics": ["SQL", "Analyst", "Engineer"]}))
     choose_sample_and_preferences(home, ["Data Scientist"], ["Internship"])
     home.get_by_role("button", name="View matches").click()
     home.get_by_role("button", name="Build 1").click()

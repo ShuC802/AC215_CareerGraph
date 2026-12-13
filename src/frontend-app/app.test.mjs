@@ -20,7 +20,7 @@ vm.runInContext(read('vendor/react.production.min.js'), context);
 // only by the browser tests (tests/e2e); use a DOM test library if component state needs unit tests.
 context.React.useState = initial => [initial, value => state.push(value)];
 vm.runInContext(read('app.js'), context);
-const { JobCard, JobList, MatchesPage, PlanPanel, PreferencesStep, ResumePanel, ResumeStep, practiceTopics } = context;
+const { JobCard, JobList, MatchesPage, PlanPanel, PreferencesStep, ResumePanel, ResumeStep } = context;
 
 /** Every HTML element under a node, with function components called. */
 function elements(node, found = []) {
@@ -121,7 +121,7 @@ test('filters count only cards on screen, after matching is complete', () => {
 
 test('plan distinguishes requirements, preferences and duties for the same skill', () => {
   const mixed = { label:'SQL', required_in:1, jobs:[where('A'), where('B', 'preferred'), where('C', 'duty')] };
-  const panel = PlanPanel({ plan:{ ...plan, to_build:[mixed] }, onPractice:label => state.push(label) });
+  const panel = PlanPanel({ plan:{ ...plan, to_build:[mixed] }, topics:['SQL'], onPractice:label => state.push(label) });
   assert.match(text(panel), /SQL · required in 1, nice to have in 1, responsibility in 1/);
   assert.match(text(panel), /C – Data Scientist \(responsibility\)/);
   assert.equal(elements(panel).filter(el => el.props.type === 'checkbox').length, 1);
@@ -129,10 +129,18 @@ test('plan distinguishes requirements, preferences and duties for the same skill
   assert.equal(state.at(-1), 'SQL');
 });
 
-test('practice offers plan gaps first and falls back to job titles when the plan is empty', () => {
-  const jobs = [job, { ...job, job_id:'j2' }];
-  assert.deepEqual([...practiceTopics({ plan, jobs })], ['spark', 'dbt', 'Data Scientist']);
-  assert.deepEqual([...practiceTopics({ plan:{ ...plan, to_build:[] }, jobs })], ['Data Scientist']);
+test('practice links and options use only API topics, even if a saved plan includes pay details', () => {
+  const labels = ['$35/Hr USD', 'California Hourly Rate:', 'Expected Compensation:',
+    'The anticipated hourly rate for this position is listed below.', 'Build dashboards'];
+  const to_build = labels.map(label => ({ label, kind:'capability', required_in:0, jobs:[where('Acme', 'preferred')] }));
+  const result = { phase:'complete', jobs:[job], plan:{ ...plan, to_build, show_on_resume:[plan.to_build[0]] },
+    practice_topics:['spark', 'Data Scientist'] };
+  const page = elements(matches({ result }));
+  assert.deepEqual(page.filter(el => el.type === 'option').map(text), result.practice_topics);
+  assert.deepEqual(page.filter(el => el.type === 'button' && text(el) === 'Practice →')
+    .map(el => el.props['aria-label']), ['Practice spark']);
+  const older = matches({ result:{ ...result, practice_topics:undefined } });
+  assert.doesNotMatch(text(older), /Learn & practice|Practice →/);
 });
 
 test('plan panel counts each item over the jobs within reach', () => {
@@ -198,7 +206,8 @@ test('matches page shows the plan only for a complete result that has jobs', () 
 });
 
 test('jobs and plan are separate tabs, and the plan tab waits for a complete result', () => {
-  const result = { phase: 'complete', total_matched: 5, candidate_count: 9, showing: 1, jobs: [job], plan };
+  const result = { phase: 'complete', total_matched: 5, candidate_count: 9, showing: 1, jobs: [job], plan,
+    practice_topics: ['spark', 'dbt', job.title] };
   const tabs = page => elements(page).filter(el => el.props.role === 'tab');
   const panels = page => elements(page).filter(el => el.props.role === 'tabpanel');
   const done = matches({ result });
@@ -250,7 +259,8 @@ test('resume panel explains an empty result, and why in offline mode', () => {
 });
 
 test('a complete result with resume lines adds the resume tab and names the most-cited line', () => {
-  const result = { phase: 'complete', total_matched: 3, showing: 1, jobs: [job], plan, resume };
+  const result = { phase: 'complete', total_matched: 3, showing: 1, jobs: [job], plan, resume,
+    practice_topics: ['spark', 'dbt', job.title] };
   const tabs = page => elements(page).filter(el => el.props.role === 'tab');
   const headline = page => find(page, el => el.props.className === 'headline');
   const done = matches({ result });

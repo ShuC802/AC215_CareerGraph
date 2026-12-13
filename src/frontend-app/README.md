@@ -8,7 +8,7 @@ No installation or build step is needed. React 18.3.1 is included locally.
 2. Select one or more roles and experience levels.
 3. Click **View matches**. After matching finishes, filter the displayed jobs by action.
 4. Use **Plan** to check off next steps. Each item separates required skills, preferences and responsibilities.
-5. Choose **Practice** on an item or open **Learn & practice** to choose a plan item or matched job title. Guided practice and mock interviews each ask three questions. The online coach uses your answers for follow-ups and suggests a final exercise. Offline mode offers fixed prompts and self-review.
+5. Choose **Practice** beside a skill in **Plan** or open **Learn & practice** to choose a skill or matched job title. If the plan names no skills, the coach offers skills listed in your matched postings. Guided practice and mock interviews each ask three questions. The online coach uses your answers for follow-ups and suggests a final exercise. Offline mode offers fixed prompts and self-review.
 6. Use **Your resume** to see which checked jobs cite each bullet.
 
 Switching tabs preserves filters, checked items and draft answers. Starting a new match or leaving the results resets them. A new practice topic starts a new session.

@@ -28,7 +28,7 @@ from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
 from jd_sections import duty_ids  # noqa: E402  (on the path via recommender)
 from role_concepts import role_of  # noqa: E402
 from skill_predictions import model_summary, related_skills, router as skill_predictions_router  # noqa: E402
-from practice import PracticeRequest, practice_turn  # noqa: E402
+from practice import PracticeRequest, practice_topics, practice_turn  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
@@ -161,6 +161,21 @@ def skill_model(catalog: Catalog | None = None) -> dict | None:
 
 PLAN_SIZE = 5
 
+# Older catalogs put pay disclosures under qualifications (e.g. old:29104, R8–R11).
+# Match pay headings, rates and ranges, not every mention of money or compensation.
+PAY_DISCLOSURE = re.compile(
+    r"^\s*(?:\$\s*\d[\d,.]*[kK]?\s*(?:$|[-–—/]|to\b|per\b|USD\b|CAD\b)|"
+    r"(?:salary|compensation|pay|other types of pay)\s*:|(?:expected|total|starting|hourly) compensation\b|"
+    r"hourly (?:masters |phd )?pay\b|wage notice\b)"
+    r"|\b(?:hourly (?:rate|pay|wage)|(?:base|competitive|gross) (?:salary|pay|compensation)|"
+    r"compensation and (?:equity|benefits)|compensation offered for this role|base range for this position|"
+    r"(?:salary|pay|compensation|wage) (?:ranges?|transparency|for this (?:position|role)))\b", re.I)
+
+
+def pay_ids(jd: dict) -> set[str]:
+    return {r["id"] for r in jd["requirements"] if r.get("priority") != "eligibility"
+            and r.get("kind") in {"capability", "qualification"} and PAY_DISCLOSURE.search(r.get("source_quote", ""))}
+
 
 def display_priority(entry: dict, duties: set) -> str:
     """The v6 parser stores responsibilities as preferred. Show them as duties, not nice-to-haves."""
@@ -179,6 +194,8 @@ def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = 
     def items(section: str) -> list[dict]:
         found = []
         for item in report.get(section, []):
+            if item.get("kind") == "capability" and PAY_DISCLOSURE.search(item["name"]):
+                continue  # Reports saved before the shortlist was cleaned.
             priority, then = {}, {}
             for where in item["jobs"]:
                 if priority.get(where["job_id"], "duty") == "duty" or where["priority"] == "required":
@@ -249,6 +266,9 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     for advice in report["jobs"]:
         job = by_id[advice["job_id"]]
         jd = jds[advice["job_id"]]
+        pay = pay_ids(jd)
+        if pay:
+            jd = {**jd, "requirements": [r for r in jd["requirements"] if r["id"] not in pay]}
         has_required = has_required_lines(jd)
         ids = duty_ids(jd)
         duties.update((job["job_id"], rid) for rid in ids)
@@ -273,7 +293,8 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
                       "match_score": advice.get("match_score") if assessable else None,
-                      "notes": advice["notes"], "more_notes": advice["more_notes"],
+                      "notes": [note for note in advice["notes"] if pay.isdisjoint(note.get("cites", []))],
+                      "more_notes": advice["more_notes"],
                       "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
     # Jobs judged on stated requirements first; a posting with no requirements is scored on its
@@ -338,6 +359,12 @@ def saved_run(content: bytes, preferences: dict) -> str | None:
                 continue
             resume_file = next(folder.glob("resume.*"))
             if hashlib.sha256(resume_file.read_bytes()).digest() == wanted:
+                # Only invalidate older scores that actually included pay as a requirement.
+                shortlist_file = folder / "shortlist.jsonl"
+                if shortlist_file.exists() and any(
+                    pay_ids(json.loads(line)) for line in shortlist_file.read_text(encoding="utf-8").splitlines() if line.strip()
+                ):
+                    continue
                 return folder.name
         except (OSError, ValueError, StopIteration, KeyError):
             continue
@@ -403,6 +430,8 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
                 jd = json.loads(line)
                 if jd["job_id"] in chosen:
                     job = job_rows.get(jd["job_id"], {})
+                    pay = pay_ids(jd)
+                    jd["requirements"] = [r for r in jd["requirements"] if r["id"] not in pay]
                     # What the posting is scored as (core skills differ by role): docs/MATCHING_POLICY.md
                     jd["role"] = role_of(job.get("role_family"), job.get("title", ""), jd["requirements"])
                     selected_jds.append(jd)
@@ -568,13 +597,25 @@ def get_run(run_id: str) -> dict:
 
 @app.get("/runs/{run_id}/result")
 def get_result(run_id: str) -> dict:
+    result = read_result(run_id)
+    if result.get("phase") == "complete" and result.get("plan"):
+        result["practice_topics"] = practice_topics(result)
+    return result
+
+
+def read_result(run_id: str) -> dict:
     if RUN_STORE:
         if not re_full_run_id(run_id) or not RUN_STORE.exists(f"resume-runs/{run_id}/status.json"):
             raise HTTPException(404, "Run not found")
         for name in ("result.json", "preliminary.json"):
             key = f"resume-runs/{run_id}/{name}"
             if RUN_STORE.exists(key):
-                return RUN_STORE.read_json(key)
+                result = RUN_STORE.read_json(key)
+                if result.get("plan"):  # Older cloud results already contain a rendered plan.
+                    plan_items = result["plan"].get("to_build", [])
+                    result["plan"]["to_build"] = [item for item in plan_items if item.get("kind") != "capability"
+                                                  or not PAY_DISCLOSURE.search(item["label"])]
+                return result
         raise HTTPException(409, "Candidates are not ready")
     folder = run_folder(run_id)
     release_file = folder / "release.json"

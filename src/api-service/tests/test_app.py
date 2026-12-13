@@ -76,9 +76,10 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
     preferences = {"role_families": ["DS"], "levels": ["new_grad"]}
     api.write_json(folder / "preferences.json", preferences)
     jd_path = tmp_path / "jds.jsonl"
-    requirements = [{"id": "R1", "source_quote": "Python"}, {"id": "R2", "source_quote": "SQL"}]
+    requirements = [{"id": "R1", "source_quote": "Python"}, {"id": "R3", "source_quote": "SQL"}]
+    rate = {"id": "R2", "kind": "capability", "priority": "preferred", "source_quote": "$35/Hr USD"}
     jd_path.write_text(json.dumps({"job_id": "job-1", "snapshot_id": "s1",
-                                   "requirements": requirements}) + "\n", encoding="utf-8")
+                                   "requirements": [requirements[0], rate, requirements[1]]}) + "\n", encoding="utf-8")
     job_path = tmp_path / "jobs.json"
     job_path.write_text("[]", encoding="utf-8")
     catalog = api.Catalog("test-release", job_path, jd_path, tmp_path / "vectors.jsonl")
@@ -171,6 +172,10 @@ def test_saved_run_does_not_replay_between_baseline_and_rag(client, monkeypatch)
     assert api.saved_run(b"synthetic", preferences) is None            # made by older recommender code
     api.write_json(folder / "report.json", {"jobs": [], "recommender_version": f"{api.RECOMMENDER_VERSION}+aliases"})
     assert api.saved_run(b"synthetic", preferences) == folder.name
+    rate = {"id": "R2", "kind": "capability", "priority": "preferred", "source_quote": "$35/Hr USD"}
+    (folder / "shortlist.jsonl").write_text(json.dumps({"requirements": [rate]}))
+    assert api.saved_run(b"synthetic", preferences) is None
+    (folder / "shortlist.jsonl").write_text(json.dumps({"requirements": []}))
     monkeypatch.setenv("RETRIEVAL_DATABASE_URL", "postgresql://test")
     assert api.saved_run(b"synthetic", preferences) is None
     api.write_json(folder / "retrieval_mode.json", {"mode": api.retrieval_mode()})
@@ -306,6 +311,29 @@ def _catalog(monkeypatch, companies, requirements=None):
     return {"resume_id": "r1", "jobs_within_reach": [],
             "jobs": [{"job_id": job["job_id"], "rank": rank, "action": "apply", "eligibility": "met",
                       "required_coverage": 0.8, "notes": [], "more_notes": 0} for rank, job in enumerate(jobs, 1)]}
+
+
+def test_pay_disclosures_are_not_requirements_or_gaps_in_old_reports(monkeypatch):
+    disclosures = ["Expected Compensation:", "The anticipated hourly rate for this position is listed below.",
+                   "California Hourly Rate:", "$35/Hr USD", "$113,000 — $119,500 USD"]
+    real = ["Experience working with time series or unstructured data", "Experience in compensation analysis",
+            "Managed a $500,000 budget", "Estimate customers' willingness to pay"]
+    requirements = [{"id": f"R{i}", "kind": "capability", "priority": "preferred", "source_quote": quote}
+                    for i, quote in enumerate(disclosures + real)]
+    requirements.append({"id": "required", "priority": "required", "kind": "skill", "source_quote": "Python"})
+    requirements.append({"id": "elig", "priority": "eligibility", "kind": "qualification",
+                         "source_quote": "Visa eligibility depends on base salary"})
+    assert api.pay_ids({"requirements": requirements}) == {"R0", "R1", "R2", "R3", "R4"}
+    report = _catalog(monkeypatch, ["Acme"], requirements)
+    report["jobs_within_reach"] = ["j0"]
+    report["jobs"][0]["notes"] = [{"cites": ["R3"]}, {"cites": ["R5"]}]
+    report["to_build"] = [{"name": r["source_quote"], "kind": r["kind"],
+                           "jobs": [{"job_id": "j0", "requirement_id": r["id"], "priority": r["priority"]}]}
+                          for r in requirements if r["priority"] == "preferred"]
+    result = api.view(report)
+    assert result["jobs"][0]["notes"] == [{"cites": ["R5"]}]
+    assert sorted(item["label"] for item in result["plan"]["to_build"]) == sorted(real)
+    assert result["plan"]["more_to_build"] == 0
 
 
 def test_top_cards_show_one_posting_per_company(monkeypatch):

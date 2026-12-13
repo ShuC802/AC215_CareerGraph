@@ -12,7 +12,9 @@ Each display card also carries `related_skills` (experimental): the known skills
 
 ## Practice
 
-`POST /runs/{run_id}/practice` accepts a completed run, a `topic` from its plan or job titles, a `mode` of `learn` or `interview`, and a `history` of up to three question and answer pairs. Start with an empty list. Each response includes `question`, `feedback` and `offline`. After three answers the question is empty and the response includes an `exercise`.
+`GET /runs/{run_id}/result` returns `practice_topics` with the completed plan. The list starts with named skills in the plan. When there are none, it uses up to five skills listed most often in the displayed postings. These are practice ideas and do not imply a skill gap. Matched job titles follow the skills.
+
+`POST /runs/{run_id}/practice` accepts a `topic` from `practice_topics`, a `mode` of `learn` or `interview`, and a `history` of up to three question and answer pairs. Start with an empty list. Each response includes `question`, `feedback` and `offline`. After three answers the question is empty and the response includes an `exercise`.
 
 The browser holds the conversation. The API sends the selected topic and question and answer pairs to the configured model. It does not attach the resume, cache practice replies or change the match report. Practice uses the existing model settings with a 20-second request timeout and no automatic retries. Offline mode uses fixed questions without calling the model.
 

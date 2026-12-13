@@ -160,7 +160,7 @@ function priorityCounts(item, reach) {
   return labels.length === 1 ? `${labels[0]} of ${reach}` : labels.join(', ');
 }
 
-function PlanList({ title, hint, items, more, reach, onPractice }) {
+function PlanList({ title, hint, items, more, reach, topics, onPractice }) {
   return h('div', { className:'job-notes' },
     h('h3', null, title),
     h('p', { className:'note' }, hint),
@@ -169,7 +169,7 @@ function PlanList({ title, hint, items, more, reach, onPractice }) {
         h('div', { className:'task' },
           h('label', null, h('input', { type:'checkbox' }),
             h('span', null, h('strong', null, item.label), ' · ', priorityCounts(item, reach))),
-          item.label.length <= 500 && h('button', { className:'text-button', onClick:() => onPractice(item.label),
+          topics.includes(item.label) && h('button', { className:'text-button', onClick:() => onPractice(item.label),
             'aria-label':`Practice ${item.label}` }, 'Practice →')),
         wouldMove(item.jobs) && h('div', { className:'then' }, `If your resume fully showed this: ${wouldMove(item.jobs)}.`),
         h('details', null,
@@ -180,7 +180,7 @@ function PlanList({ title, hint, items, more, reach, onPractice }) {
     more > 0 && h('p', { className:'note' }, `${more} more not shown.`));
 }
 
-function PlanPanel({ plan, offline, onPractice }) {
+function PlanPanel({ plan, offline, topics = [], onPractice }) {
   const reach = `${plan.within_reach} job${plan.within_reach === 1 ? '' : 's'} within reach`;
   return h('section', { className:'job-card', 'aria-label':'Your plan across jobs' },
     h('h2', null, 'Your next steps'),
@@ -196,10 +196,10 @@ function PlanPanel({ plan, offline, onPractice }) {
             h('p', { className:'note' }, 'The rules that set the action on each job card are applied again, with ' +
               'work experience that fully demonstrates this requirement. This estimate applies to whole ' +
               'requirements only. It is not a prediction of a hiring decision.')),
-        h(PlanList, { title:'Show what you already have', reach, items:plan.show_on_resume,
+        h(PlanList, { title:'Show what you already have', reach, topics, items:plan.show_on_resume,
           more:plan.more_show_on_resume,
           onPractice, hint:'Your resume may describe this work in other words. Name the skill in a relevant bullet if accurate.' }),
-        h(PlanList, { title:'Learn or get experience', reach, items:plan.to_build, more:plan.more_to_build,
+        h(PlanList, { title:'Learn or get experience', reach, topics, items:plan.to_build, more:plan.more_to_build,
           onPractice, hint:'Your resume lacks a clear example. Practice the skill or add a project that demonstrates it.' })));
 }
 
@@ -248,13 +248,6 @@ function ResumePanel({ resume, offline }) {
   );
 }
 
-function practiceTopics(result) {
-  const plan = result.plan;
-  const labels = [...plan.to_build, ...plan.show_on_resume].map(item => item.label);
-  return [...new Set([...labels, ...result.jobs.map(job => job.title)])]
-    .filter(topic => topic?.trim() && topic.length <= 500);
-}
-
 function PracticePanel({ topics, topic, onTopic, runId, offline }) {
   const [mode, setMode] = useState('learn');
   const [history, setHistory] = useState([]);
@@ -290,7 +283,7 @@ function PracticePanel({ topics, topic, onTopic, runId, offline }) {
   return h('section', { className:'job-card practice', 'aria-label':'Learn and practice' },
     h('h2', null, reply ? topic : 'What would you like to practice?'),
     !reply && h(React.Fragment, null,
-      h('p', { className:'note' }, 'Choose a topic from your plan or matches. Work through three questions, one at a time.'),
+      h('p', { className:'note' }, 'Choose a skill or job title from your results. Work through three questions, one at a time.'),
       h('label', { className:'topic' }, 'Practice topic',
         h('select', { value:topic, disabled:busy, onChange:e => onTopic(e.target.value) },
           topics.map(label => h('option', { key:label }, label)))),
@@ -338,7 +331,7 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
   // A fresh run keeps this page mounted, so a stale 'plan' choice falls back to the jobs.
   // A result saved before the resume tab existed has no "resume" part.
   const resumeReady = planReady && Boolean(result.resume);
-  const topics = planReady ? practiceTopics(result) : [];
+  const topics = planReady ? result.practice_topics ?? [] : [];
   const tabs = [['jobs', 'Jobs'], ['plan', planReady ? 'Plan' : 'Plan (after all jobs are checked)']];
   if (topics.length) tabs.push(['practice', 'Learn & practice']);
   if (resumeReady) tabs.push(['resume', 'Your resume']);
@@ -385,7 +378,7 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
           onClick:() => setTab(id) }, label))),
       // Keep the panels mounted so switching tabs preserves checks, filters and practice answers.
       planReady && h('div', { id:'panel-plan', role:'tabpanel', 'aria-labelledby':'tab-plan', hidden:shown !== 'plan' },
-        h(PlanPanel, { plan:result.plan, offline, onPractice:practice })),
+        h(PlanPanel, { plan:result.plan, offline, topics, onPractice:practice })),
       topics.length > 0 && h('div', { id:'panel-practice', role:'tabpanel', 'aria-labelledby':'tab-practice',
         hidden:shown !== 'practice' }, h(PracticePanel, { key:topic || topics[0], topics, topic:topic || topics[0],
           onTopic:setTopic, runId:run?.run_id, offline })),

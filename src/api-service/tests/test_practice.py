@@ -19,13 +19,38 @@ TURN = {"question": "How would you keep one row per customer?", "answer": "Group
 
 @pytest.fixture
 def model(monkeypatch):
-    result = {"phase": "complete", "plan": {"to_build": [{"label": "SQL"}], "show_on_resume": []},
+    result = {"phase": "complete", "plan": {"to_build": [{"kind": "skill", "label": "SQL"}], "show_on_resume": []},
               "jobs": [{"title": "Data Analyst"}], "resume": {"lines": [{"text": "PRIVATE RESUME LINE"}]}}
-    monkeypatch.setattr(api, "get_result", lambda run_id: result)
+    monkeypatch.setattr(api, "read_result", lambda run_id: result)
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
     factory = MagicMock()
     monkeypatch.setattr(llm_client, "chat_client", factory)
     return factory
+
+
+def test_topics_prioritize_named_plan_skills_and_skip_sentences():
+    plan = {"to_build": [{"kind": "skill", "label": "SQL"}, {"kind": "capability", "label": "Build dashboards"}],
+            "show_on_resume": [{"label": "Git"}, {"label": "SQL"}]}
+    jobs = [{"title": "Data Analyst", "related_skills": {"listed": ["SQL", "Python"]}}, {"title": "Data Analyst"}]
+    assert api.practice_topics({"plan": plan, "jobs": jobs}) == ["SQL", "Git", "Data Analyst"]
+    assert api.practice_topics({"plan": {}, "jobs": jobs[1:]}) == ["Data Analyst"]
+
+
+def test_practice_uses_listed_skills_when_only_prose_is_saved(monkeypatch, model):
+    labels = ["$35/Hr USD", "California Hourly Rate:", "Expected Compensation:",
+              "The anticipated hourly rate for this position is listed below.", "Experience analyzing data"]
+    plan = {"to_build": [{"kind": "capability", "label": label} for label in labels], "show_on_resume": []}
+    jobs = [{"title": "ML Intern", "related_skills": None},
+            {"title": "Engineer", "related_skills": {"listed": ["SQL", "Python"], "often_also": [{"skill": "Git"}]}},
+            {"title": "ML Intern", "related_skills": {"listed": ["Python", "C++", "Spark", "R", "Excel"]}}]
+    monkeypatch.setattr(api, "read_result", lambda run_id: {"phase": "complete", "jobs": jobs, "plan": plan})
+    monkeypatch.setenv("CAREERGRAPH_OFFLINE", "1")
+    topics = client.get(URL.replace("/practice", "/result")).json()["practice_topics"]
+    assert topics == ["Python", "SQL", "C++", "Spark", "R", "ML Intern", "Engineer"]
+    for label in labels + ["Git", "Excel"]:
+        assert client.post(URL, json={**START, "topic": label}).status_code == 422
+    assert client.post(URL, json={**START, "topic": "Python"}).status_code == 200
+    model.assert_not_called()
 
 
 @pytest.mark.parametrize("mode, topic", [("learn", "SQL"), ("interview", "Data Analyst")])

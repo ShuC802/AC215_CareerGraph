@@ -1,12 +1,28 @@
 """One practice turn. The browser keeps the conversation and the matching report stays unchanged."""
 
 import os
+from collections import Counter
 from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 import llm_client
+
+
+def practice_topics(result: dict) -> list[str]:
+    """Use named skills, never arbitrary sentences from the job description."""
+    plan = result.get("plan") or {}
+    skills = [item["label"] for item in plan.get("to_build", []) if item.get("kind") == "skill"]
+    # The recommender's show_on_resume list contains only skills and has no kind field.
+    skills.extend(item["label"] for item in plan.get("show_on_resume", []))
+    if not skills:
+        # These are skills explicitly listed in the matched jobs, not predicted skills or gaps.
+        counts = Counter(skill for job in result["jobs"]
+                         for skill in (job.get("related_skills") or {}).get("listed", []))
+        skills = [skill for skill, _ in counts.most_common(5)]
+    topics = skills + [job["title"] for job in result["jobs"]]
+    return list(dict.fromkeys(topic for topic in topics if topic.strip() and len(topic) <= 500))
 
 
 class Turn(BaseModel):
@@ -96,11 +112,8 @@ def coach(request: PracticeRequest) -> Reply:
 def practice_turn(request: PracticeRequest, result: dict, offline: bool) -> dict:
     if result.get("phase") != "complete":
         raise HTTPException(409, "Finish matching before starting practice.")
-    plan = result.get("plan") or {}
-    topics = {item["label"] for key in ("to_build", "show_on_resume") for item in plan.get(key, [])}
-    topics.update(job["title"] for job in result["jobs"])
-    if request.topic not in topics:
-        raise HTTPException(422, "Choose a topic from this plan or a matched job.")
+    if request.topic not in result.get("practice_topics", []):
+        raise HTTPException(422, "Choose a listed skill or matched job title.")
     try:
         reply = offline_reply(request) if offline else coach(request)
     except Exception as exc:
