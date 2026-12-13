@@ -345,3 +345,51 @@ def test_work_under_another_name_is_a_keyword_fix_and_skills_only_is_a_gap():
     assert [g["name"] for g in report["to_build"]] == ["Git"]
     assert report["jobs"][0]["action"] == "reframe"                # one Skills-only gap; score 0.625
     assert report["jobs"][0]["match_score"] == round((1.0 + 0.25) / 2, 3)
+
+
+def test_use_the_word_names_one_word_and_never_one_the_bullet_already_has():
+    """Seen on the Dec 13 site: 'use the word "ETL or ELT or Apache Airflow"', and 'use the word
+    "deploy"' for a bullet that already says 'deployed'."""
+    prof = {"resume_id": "w", "extractor_version": "t", "education": [],
+            "experience": [{"id": "E2", "title": "ML Intern", "organization": "X", "employment_type": "internship",
+                            "start_date": "Jun 2026", "end_date": "Aug 2026", "stated_duration_years": None,
+                            "source_text": "ML Intern, X"}],
+            "evidence": [
+                {"id": "E2.1", "section": "experience", "parent_id": "E2", "source_ref": "",
+                 "source_text": "Fine-tuned a ResNet-50 in PyTorch; deployed it with TorchServe",
+                 "skills": [{"raw": "PyTorch"}]},
+                {"id": "E2.2", "section": "experience", "parent_id": "E2", "source_ref": "",
+                 "source_text": "Loaded scraped postings into PostgreSQL every night", "skills": [{"raw": "PostgreSQL"}]}],
+            "skills_listed": []}
+    row = {"kind": "skill", "status": "resolved", "section": "Requirements", "qualification_any_of": None,
+           "parsed_by": "llm", "priority": "required"}
+    jd = {"job_id": "w", "snapshot_id": "snap_2026-12-13", "parser_version": "t", "requirements": [
+        {**row, "id": "R1", "source_quote": "Deploy and monitor models", "skills_any_of": [{"raw": "deploy"}]},
+        {**row, "id": "R2", "source_quote": "Build ETL pipelines",
+         "skills_any_of": [{"raw": "ETL"}, {"raw": "ELT"}, {"raw": "Apache Airflow"}]}]}
+
+    def call(messages, model):
+        return {"judgments": [{"requirement_id": "R1", "status": "supported", "evidence_ids": ["E2.1"],
+                               "reason": "Deployed a model with TorchServe."},
+                              {"requirement_id": "R2", "status": "supported", "evidence_ids": ["E2.2"],
+                               "reason": "Nightly loading is ETL work."}]}
+    m, _ = M.match_one(prof, jd, normalizer=NORM, as_of=AS_OF, judge_call=call, model="m")
+    texts = " | ".join(n["text"] for n in R.job_notes(m, jd, prof))
+    assert 'use the word "ETL" in that bullet' in texts            # one word, the posting's first
+    assert " or ELT" not in texts and "Apache Airflow\"" not in texts
+    assert 'use the word "deploy"' not in texts                     # the bullet already says "deployed"
+    report, problems = R.build_report(prof, [(m, jd)])
+    assert problems == []
+    shown = [g["skill"] for g in report["show_on_resume"]]
+    assert not any("deploy" in s for s in shown)                    # nothing to fix in the plan either
+    assert any("etl" in s.lower() for s in shown)
+
+
+@pytest.mark.parametrize("names, line, found", [
+    (["deploy"], "Deployed it with TorchServe", True),
+    (["ML"], "Built an HTML dashboard", False),        # "ML" inside "HTML" does not count
+    (["ML"], "Led ML experiments", True),
+    (["ETL", "ELT"], "Nightly loads into PostgreSQL", False),
+])
+def test_already_named(names, line, found):
+    assert R.already_named(names, ["E1.1"], {"E1.1": line}) is found
