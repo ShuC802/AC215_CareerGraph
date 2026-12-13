@@ -5,6 +5,8 @@ Run from the deploy folder after `pip install -r requirements.txt pytest`:  pyth
 
 import importlib.util
 import json
+import os
+import stat
 from pathlib import Path
 
 import pulumi
@@ -31,6 +33,7 @@ class Mocks(pulumi.runtime.Mocks):
         return {}
 
 
+os.environ["CAREERGRAPH_PULUMI_TEST"] = "1"   # do not ask a real cluster which images run
 pulumi.runtime.set_mocks(Mocks(), project="careergraph", stack="test", preview=False)
 pulumi.runtime.set_all_config({"gcp:project": "demo-project", "gcp:region": "us-central1",
                                "careergraph:imageTag": "abc1234"})
@@ -141,3 +144,37 @@ def test_rollouts_leave_no_gap_behind_the_load_balancer():
         api = api_spec["template"]["spec"]["containers"][0]
         assert api["lifecycle"]["pre_stop"]["exec_"]["command"] == ["sleep", "10"]
     return pulumi.Output.all(program.api.spec, program.frontend.spec).apply(check)
+
+
+def fake_kubectl(tmp_path, monkeypatch, output: str, code: int = 0):
+    script = tmp_path / "kubectl"
+    script.write_text(f"#!/bin/sh\nprintf '%s' '{output}'\nexit {code}\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.delenv("CAREERGRAPH_PULUMI_TEST")
+
+
+def test_pulumi_up_keeps_the_image_cd_deployed(tmp_path, monkeypatch):
+    """CD changes images with kubectl; pulumi up must reuse them, not roll back to imageTag."""
+    live = "us-central1-docker.pkg.dev/demo-project/careergraph/api:20b21b4f903a"
+    fake_kubectl(tmp_path, monkeypatch, live)
+    assert program.running_image("api") == live
+    assert program.image_for("api") == live
+
+
+def test_without_a_running_deployment_the_configured_tag_is_used(tmp_path, monkeypatch):
+    fake_kubectl(tmp_path, monkeypatch, "", code=1)          # e.g. first deployment: no Deployment yet
+    assert program.running_image("api") is None
+    assert program.image_for("api") == "us-central1-docker.pkg.dev/demo-project/careergraph/api:abc1234"
+    monkeypatch.setattr(program, "image_tag", None)
+    import pytest
+    with pytest.raises(ValueError, match="get-credentials"):
+        program.image_for("api")
+
+
+@pulumi.runtime.test
+def test_pulumi_may_take_the_image_field_back_from_kubectl():
+    def check(metas):
+        for meta in metas:
+            assert meta["annotations"]["pulumi.com/patchForce"] == "true"
+    return pulumi.Output.all(program.api.metadata, program.frontend.metadata).apply(check)
