@@ -1,5 +1,6 @@
 """Offline API contract checks. No resume parsing or cloud calls run here."""
 
+import copy
 import json
 import sys
 from pathlib import Path
@@ -75,9 +76,10 @@ def test_process_runs_stages_in_order_and_saves_result(client, monkeypatch, tmp_
     preferences = {"role_families": ["DS"], "levels": ["new_grad"]}
     api.write_json(folder / "preferences.json", preferences)
     jd_path = tmp_path / "jds.jsonl"
-    requirements = [{"id": "R1", "source_quote": "Python"}, {"id": "R2", "source_quote": "SQL"}]
+    requirements = [{"id": "R1", "source_quote": "Python"}, {"id": "R3", "source_quote": "SQL"}]
+    rate = {"id": "R2", "kind": "capability", "priority": "preferred", "source_quote": "$35/Hr USD"}
     jd_path.write_text(json.dumps({"job_id": "job-1", "snapshot_id": "s1",
-                                   "requirements": requirements}) + "\n", encoding="utf-8")
+                                   "requirements": [requirements[0], rate, requirements[1]]}) + "\n", encoding="utf-8")
     job_path = tmp_path / "jobs.json"
     job_path.write_text("[]", encoding="utf-8")
     catalog = api.Catalog("test-release", job_path, jd_path, tmp_path / "vectors.jsonl")
@@ -170,6 +172,10 @@ def test_saved_run_does_not_replay_between_baseline_and_rag(client, monkeypatch)
     assert api.saved_run(b"synthetic", preferences) is None            # made by older recommender code
     api.write_json(folder / "report.json", {"jobs": [], "recommender_version": f"{api.RECOMMENDER_VERSION}+aliases"})
     assert api.saved_run(b"synthetic", preferences) == folder.name
+    rate = {"id": "R2", "kind": "capability", "priority": "preferred", "source_quote": "$35/Hr USD"}
+    (folder / "shortlist.jsonl").write_text(json.dumps({"requirements": [rate]}))
+    assert api.saved_run(b"synthetic", preferences) is None
+    (folder / "shortlist.jsonl").write_text(json.dumps({"requirements": []}))
     monkeypatch.setenv("RETRIEVAL_DATABASE_URL", "postgresql://test")
     assert api.saved_run(b"synthetic", preferences) is None
     api.write_json(folder / "retrieval_mode.json", {"mode": api.retrieval_mode()})
@@ -208,8 +214,11 @@ def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
                            gap("rust", where("e")), gap("airflow", where("b")), gap("spark", where("b"), where("a")),
                            {"name": "Build dashboards", "kind": "capability",
                             "jobs": [where("a"), where("a", "preferred")]}]}
-    result = api.plan(report, ["a", "b"], {job["job_id"]: job for job in jobs})
-    assert api.view(report)["plan"] == result
+    full = api.plan(report, ["a", "b"], {job["job_id"]: job for job in jobs})
+    result = api.plan_preview(full)
+    overview = api.view(report)
+    assert overview["plan"] == result
+    assert overview["practice_skills"] == ["spark", "airflow", "dbt", "aws", "go", "scala", "sql"]
     assert result["within_reach"] == 2
     assert result["show_on_resume"] == [{"label": "sql", "required_in": 1, "jobs": [
         {"job_id": "a", "company": "Co a", "title": "Data Scientist", "priority": "required"},
@@ -218,11 +227,54 @@ def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
         ("spark", "skill", 2, 2), ("airflow", "skill", 1, 1), ("dbt", "skill", 1, 1),      # equal counts: skills first
         ("Build dashboards", "capability", 1, 1), ("aws", "skill", 0, 2)]
     assert [job["job_id"] for job in result["to_build"][0]["jobs"]] == ["a", "b"]        # rank order
+    # Where the recommender says that showing the item would change a job's action, the job entry says so.
+    changed = copy.deepcopy(report)
+    changed["jobs"][0]["action"] = "build"
+    changed["to_build"][3]["jobs"][0]["if_closed"] = "apply"                             # dbt, job a
+    dbt = next(item for item in api.plan(changed, ["a", "b"], {job["job_id"]: job for job in jobs})["to_build"]
+               if item["label"] == "dbt")
+    assert dbt["jobs"] == [{"job_id": "a", "company": "Co a", "title": "Data Scientist", "priority": "required",
+                            "action": "build", "if_closed": "apply"}]
     assert (result["more_show_on_resume"], result["more_to_build"]) == (0, 2)            # go, scala cut
 
     old = {key: value for key, value in report.items() if key not in {"jobs_within_reach", "to_build"}}
     assert api.view(old)["plan"] == {"within_reach": 0, "show_on_resume": [], "to_build": [],
                                      "more_show_on_resume": 0, "more_to_build": 0}
+
+
+def test_resume_part_covers_every_checked_job_in_card_order(monkeypatch):
+    ids = [f"j{n}" for n in range(1, 10)]                            # nine jobs: one more than the cards show
+    jobs = [{"job_id": job_id, "snapshot_id": "s1", "company": f"Co {job_id}", "title": "Data Scientist",
+             "location": None, "source": {"url": "https://example.com"}, "role_family": "DS", "level": "new_grad"}
+            for job_id in ids]
+    jds = {job_id: {"job_id": job_id, "requirements": [{"priority": "required"}]} for job_id in ids}
+    jds["j1"]["requirements"] = [{"priority": "preferred"}]          # nothing required: this card goes last
+    monkeypatch.setattr(api, "catalog_rows", lambda catalog=None: (jobs, jds))
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: None)
+    lines = [{"id": "E1.1", "text": "Built dashboards in Tableau."}, {"id": "P1.1", "text": "Trained a model."}]
+
+    def cite(job_id, quote, ids, priority="required"):
+        return {"job_id": job_id, "requirement_id": "R1", "priority": priority, "quote": quote, "evidence_ids": ids}
+
+    report = {"resume_id": "r1", "jobs": [{"job_id": job_id, "rank": rank, "action": "apply", "eligibility": "met",
+                                           "required_coverage": 0.8, "notes": [], "more_notes": 0}
+                                          for rank, job_id in enumerate(ids, 1)],
+              "resume_lines": lines,
+              "citations": [cite("j1", "Tableau", ["E1.1"], "preferred"), cite("j9", "ML", ["P1.1"]),
+                            cite("j2", "Dashboards", ["E1.1", "P1.1"])]}
+    result = api.view(report)
+    assert result["showing"] == 8
+    resume = result["resume"]
+    assert resume["lines"] == lines
+    assert [job["job_id"] for job in resume["jobs"]] == ids[1:] + ["j1"]     # card order, not cut to eight
+    assert resume["jobs"][0] == {"job_id": "j2", "company": "Co j2", "title": "Data Scientist"}
+    assert resume["cites"] == [
+        {"job_id": "j2", "quote": "Dashboards", "priority": "required", "lines": ["E1.1", "P1.1"]},
+        {"job_id": "j9", "quote": "ML", "priority": "required", "lines": ["P1.1"]},
+        {"job_id": "j1", "quote": "Tableau", "priority": "preferred", "lines": ["E1.1"]}]
+    # A report saved before these lists existed gives no resume part, so the page shows no tab for it.
+    old = {key: value for key, value in report.items() if key not in {"resume_lines", "citations"}}
+    assert api.view(old)["resume"] is None
 
 
 def test_location_warning_flags_every_non_us_baseline_location():
@@ -264,6 +316,88 @@ def _catalog(monkeypatch, companies, requirements=None):
                       "required_coverage": 0.8, "notes": [], "more_notes": 0} for rank, job in enumerate(jobs, 1)]}
 
 
+def test_pay_disclosures_are_not_requirements_or_gaps_in_old_reports(monkeypatch):
+    disclosures = ["Expected Compensation:", "The anticipated hourly rate for this position is listed below.",
+                   "California Hourly Rate:", "$35/Hr USD", "$113,000 — $119,500 USD"]
+    real = ["Experience working with time series or unstructured data", "Experience in compensation analysis",
+            "Managed a $500,000 budget", "Estimate customers' willingness to pay"]
+    requirements = [{"id": f"R{i}", "kind": "capability", "priority": "preferred", "source_quote": quote}
+                    for i, quote in enumerate(disclosures + real)]
+    requirements.append({"id": "required", "priority": "required", "kind": "skill", "source_quote": "Python"})
+    requirements.append({"id": "elig", "priority": "eligibility", "kind": "qualification",
+                         "source_quote": "Visa eligibility depends on base salary"})
+    assert api.pay_ids({"requirements": requirements}) == {"R0", "R1", "R2", "R3", "R4"}
+    report = _catalog(monkeypatch, ["Acme"], requirements)
+    report["jobs_within_reach"] = ["j0"]
+    report["jobs"][0]["notes"] = [{"cites": ["R3"]}, {"cites": ["R5"]}]
+    report["to_build"] = [{"name": r["source_quote"], "kind": r["kind"],
+                           "jobs": [{"job_id": "j0", "requirement_id": r["id"], "priority": r["priority"]}]}
+                          for r in requirements if r["priority"] == "preferred"]
+    result = api.view(report)
+    assert result["jobs"][0]["notes"] == [{"cites": ["R5"]}]
+    assert sorted(item["label"] for item in result["plan"]["to_build"]) == sorted(real)
+    assert result["plan"]["more_to_build"] == 0
+
+
+def test_job_plan_keeps_its_own_skills_and_ids_beyond_overview_limit(monkeypatch):
+    requirements = [{"id": f"R{i}", "kind": "skill", "priority": "required", "skills_any_of": [{"raw": name}]}
+                    for i, name in enumerate(["AWS", "Excel", "Git", "Java", "Python", "SQL", "Spark"])]
+    report = _catalog(monkeypatch, ["Alpha", "Beta", "Outside"], requirements)
+    report["jobs_within_reach"] = ["j0", "j1"]
+    report["to_build"] = [{"kind": "skill", "name": req["skills_any_of"][0]["raw"],
+                           "jobs": [{"job_id": "j0", "requirement_id": req["id"], "priority": "required"}]}
+                          for req in requirements[:6]]
+    report["to_build"][0]["jobs"].append({"job_id": "j1", "requirement_id": "R6", "priority": "preferred"})
+    report["jobs"][2]["notes"] = [{"type": "reframe", "text": "Describe the scale.", "cites": ["R3", "E1.1"]}]
+    result = api.view(report)
+    assert result["plan"]["more_to_build"] == 1
+    assert result["practice_skills"] == ["AWS", "Excel", "Git", "Java", "Python", "SQL", "Spark"]
+    first, second, outside = result["jobs"]
+    assert len(first["plan"]["to_build"]) == 6
+    assert first["plan"]["to_build"][-1]["label"] == "SQL"
+    assert first["plan"]["to_build"][0]["requirement_ids"] == ["R0"]
+    assert second["plan"]["to_build"][0]["requirement_ids"] == ["R6"]
+    assert second["plan"]["to_build"][0]["required_in"] == 0
+    assert outside["plan"]["to_build"] == []
+    assert outside["notes"] == report["jobs"][2]["notes"]
+    assert "Spark" in outside["listed_skills"]
+
+
+def test_overview_practice_includes_postings_beyond_displayed_cards(monkeypatch):
+    report = _catalog(monkeypatch, ["Alpha", "Alpha"])
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: {
+        "listed": ["SQL"] if jd["job_id"] == "j0" else ["sql", "Python"],
+        "often_also": [{"skill": "Git"}]})
+    result = api.view(report)
+    assert result["showing"] == 1
+    assert result["practice_skills"] == ["SQL", "Python"]
+
+
+def test_older_saved_plan_preserves_each_jobs_priority(client, monkeypatch):
+    where = [{"job_id": "a", "priority": "preferred"}, {"job_id": "b", "priority": "required"}]
+    plan = {"to_build": [{"label": "SQL", "kind": "skill", "required_in": 1, "jobs": where}]}
+    jobs = [{"job_id": key, "title": "Analyst"} for key in ("a", "b", "c")]
+    monkeypatch.setattr(api, "read_result", lambda run_id: {"phase": "complete", "plan": plan, "jobs": jobs})
+    result = client.get("/runs/" + "a" * 32 + "/result").json()
+    first, second, other = result["jobs"]
+    assert first["plan"]["to_build"][0]["required_in"] == 0
+    assert second["plan"]["to_build"][0]["jobs"] == [where[1]]
+    assert other["practice_skills"] == []
+    assert result["plan"] == plan
+
+
+def test_card_quotes_use_only_cited_requirements_without_changing_report(monkeypatch):
+    requirements = [{"id": key, "priority": "required", "source_quote": quote}
+                    for key, quote in [("R1", "Explain findings to clients."), ("R2", "SQL"),
+                                       ("R3", "Explain findings to clients.")]]
+    report = _catalog(monkeypatch, ["Example"], requirements)
+    note = {"type": "reframe", "text": "Explain findings…", "cites": ["R3", "E1.2", "R1"]}
+    report["jobs"][0]["notes"] = [note]
+    card = api.view(report)["jobs"][0]
+    assert card["notes"][0]["quotes"] == ["Explain findings to clients."]
+    assert "quotes" not in note
+
+
 def test_top_cards_show_one_posting_per_company(monkeypatch):
     companies = ["CapTech", "Captech ", "Stripe", "CAPTECH", "Lyft", "Stripe", "Braze", "Hive", "Ramp", "Plaid",
                  "Notion", "Figma", "Rippling"]
@@ -283,6 +417,21 @@ def test_a_posting_with_only_duties_is_assessed_with_a_warning(monkeypatch):
     nothing = [{"id": "R1", "priority": "preferred", "section": "Nice to have"}]
     card = api.view(_catalog(monkeypatch, ["Co"], nothing))["jobs"][0]
     assert card["action"] == "needs_review" and card["required_coverage"] is None
+
+
+def test_plan_and_resume_distinguish_duties_from_preferred_skills(monkeypatch):
+    requirements = [{"id": "R1", "priority": "preferred", "section": "Responsibilities"},
+                    {"id": "R2", "priority": "preferred", "section": "Nice to have"}]
+    report = _catalog(monkeypatch, ["Co"], requirements)
+    entries = [{"job_id": "j0", "requirement_id": req["id"], "priority": "preferred"} for req in requirements]
+    report.update(jobs_within_reach=["j0"],
+                  show_on_resume=[{"skill": name, "jobs": [entry]} for name, entry in zip(["SQL", "Excel"], entries)],
+                  resume_lines=[{"id": "E1.1", "text": "Used SQL and Excel."}],
+                  citations=[{**e, "quote": "Use SQL or Excel", "evidence_ids": ["E1.1"]} for e in entries])
+    result = api.view(report)
+    assert {item["label"]: item["jobs"][0]["priority"] for item in result["plan"]["show_on_resume"]} == {
+        "SQL": "duty", "Excel": "preferred"}
+    assert [c["priority"] for c in result["resume"]["cites"]] == ["duty", "preferred"]
 
 
 def test_match_workers_come_from_the_environment(monkeypatch):

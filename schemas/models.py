@@ -246,6 +246,9 @@ class GapJob(Strict):
     job_id: str
     requirement_id: str
     priority: Literal["required", "preferred"]
+    if_closed: Literal["apply", "reframe", "build", "needs_review"] | None = Field(
+        default=None, description="The job's action if the resume fully showed this gap, by the matcher's rule; "
+                                  "only present for a capability line, when it differs from the action now")
 
 
 class ResumeFix(Strict):
@@ -262,6 +265,20 @@ class BuildGap(Strict):
     jobs: list[GapJob]
 
 
+class ResumeLine(Strict):
+    id: str = Field(description="Evidence id of the bullet, e.g. E1.1")
+    text: str = Field(description="Bullet copied verbatim from the resume profile")
+
+
+class Citation(Strict):
+    """A requirement the matcher marked as supported, and the resume bullets it cited as the evidence."""
+    job_id: str
+    requirement_id: str
+    priority: Literal["required", "preferred"]
+    quote: str = Field(description="The requirement's source_quote")
+    evidence_ids: list[str] = Field(description="Ids of resume_lines, at least one")
+
+
 class RecommendationReport(Strict):
     resume_id: str
     recommender_version: str
@@ -270,3 +287,6 @@ class RecommendationReport(Strict):
         description="job_ids the two lists below are based on: not ruled out, match score >= 0.5")
     show_on_resume: list[ResumeFix] = Field(description="Work shown under another name: use the posting's word")
     to_build: list[BuildGap] = Field(description="Missing skills and capabilities, most required first")
+    resume_lines: list[ResumeLine] = Field(default_factory=list, description="Every resume bullet, in resume order")
+    citations: list[Citation] = Field(
+        default_factory=list, description="Supported requirements and the bullets cited for them; soft skills left out")

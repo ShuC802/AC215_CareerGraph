@@ -119,7 +119,9 @@ def _strip_private(metrics: dict[str, Any]) -> dict[str, Any]:
 METHODS = ("frequency", "cooccurrence")
 
 
-def candidate_grids(smoke: bool = False) -> dict[str, list[dict[str, Any]]]:
+def candidate_grids(smoke: bool = False, absent_known: bool = True) -> dict[str, list[dict[str, Any]]]:
+    """absent_known=False is the case the app serves: no skill is ever given as absent, so neg_weight
+    has no effect and is not searched; pos_weight is searched instead."""
     if smoke:
         taus = [5.0, 10.0]
         neg_w = [0.0, 0.25]
@@ -129,6 +131,12 @@ def candidate_grids(smoke: bool = False) -> dict[str, list[dict[str, Any]]]:
         neg_w = [0.0, 0.25, 0.5, 1.0]
         alphas = [0.25, 0.5, 1.0, 2.0]
 
+    if not absent_known:
+        return {
+            "frequency": [{"alpha": a} for a in alphas],
+            "cooccurrence": [{"tau": t, "neg_weight": 0.0, "alpha": 1.0, "pos_weight": pw}
+                             for t in taus for pw in ([0.5, 1.0] if smoke else [0.25, 0.5, 0.75, 1.0])],
+        }
     return {
         "frequency": [{"alpha": a} for a in alphas],
         "cooccurrence": [{"tau": t, "neg_weight": nw, "alpha": 1.0} for t in taus for nw in neg_w],
@@ -143,6 +151,7 @@ def _build_model(method: str, hp: dict[str, Any]) -> AnySkillModel:
             tau=float(hp["tau"]),
             neg_weight=float(hp["neg_weight"]),
             alpha=float(hp.get("alpha", 1.0)),
+            pos_weight=float(hp.get("pos_weight", 1.0)),
         )
     raise ValueError(f"Unknown method: {method}")
 
@@ -151,7 +160,7 @@ def tune_and_fit_all(
     ds: PreparedDataset,
 ) -> tuple[dict[str, AnySkillModel], dict[str, Any]]:
     """Tune both methods on ds.val_instances, with models fitted on ds.train_matrix."""
-    grids = candidate_grids(smoke=ds.smoke)
+    grids = candidate_grids(smoke=ds.smoke, absent_known=ds.absent_known)
 
     best_models: dict[str, AnySkillModel] = {}
     tuning_records: dict[str, Any] = {}
@@ -295,11 +304,17 @@ def run_cross_validated_comparison(
     min_train_mentions: int = 6,
     mask_fraction: float = 0.5,
     n_masks_per_job: int = 3,
+    jobs_path=None,
+    jds_path=None,
+    absent_known: bool = True,
 ) -> dict[str, Any]:
-    """Multi-seed employer-grouped 5-fold cross-validation across all unique postings."""
-    records, patterns, source_hashes = load_deduplicated_records(repo_root, smoke=False, seed=seeds[0])
+    """Multi-seed employer-grouped 5-fold cross-validation across all unique postings.
+    jobs_path and jds_path default to the repository baseline; a job release passes its own files.
+    absent_known=False scores the case the app serves (see make_masked_instances)."""
+    records, patterns, source_hashes = load_deduplicated_records(repo_root, smoke=False, seed=seeds[0],
+                                                                 jobs_path=jobs_path, jds_path=jds_path)
     candidate_skills = sorted(patterns.keys())
-    grids = candidate_grids(smoke=False)
+    grids = candidate_grids(smoke=False, absent_known=absent_known)
 
     fold_summaries: list[dict[str, Any]] = []
     pooled_ll: dict[str, dict[str, list[float]]] = {m: defaultdict(list) for m in METHODS}
@@ -328,6 +343,7 @@ def run_cross_validated_comparison(
                 mask_fraction=mask_fraction,
                 n_masks_per_job=2,
                 seed=seed + fold_idx + 500,
+                absent_known=absent_known,
             )
 
             dev_mat = records_to_matrix(dev_recs, vocab)
@@ -339,6 +355,7 @@ def run_cross_validated_comparison(
                 mask_fraction=mask_fraction,
                 n_masks_per_job=n_masks_per_job,
                 seed=seed + fold_idx + 900,
+                absent_known=absent_known,
             )
 
             fold_row: dict[str, Any] = {"seed": seed, "fold": fold_idx, "vocab_size": len(vocab), "methods": {}}

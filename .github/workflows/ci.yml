@@ -174,6 +174,38 @@ jobs:
       - name: Train 1 epoch on 12 JDs, evaluate, check serving loads the checkpoint
         run: uv run --no-sync --project src/line-classifier python -m pytest -q cloud/line_classifier_train -k smoke
 
+  model-gate:
+    name: "ML workflow: retrain and validate the skill model"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.7"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install locked dependencies
+        run: uv sync --locked --project src/skill-factor
+      # One command runs four steps on the repository postings: preprocess (find the skills, remove
+      # duplicate postings), train (fit inside employer-grouped cross-validation), evaluate (Recall@3
+      # and masked log loss on held-out postings), gate (thresholds in src/skill-factor/skill_factor/gate.py).
+      # It exits with code 1 on a fail. cd.yml needs this workflow to pass, so a change to the code or
+      # the data that breaks the model is never deployed. The API runs the same gate on each job release.
+      - name: Preprocess, train, evaluate, and apply the thresholds
+        env:
+          PYTHONPATH: src/skill-factor
+        run: uv run --no-sync --project src/skill-factor python -m skill_factor gate --report skill-model-report.json
+      - name: Upload the validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill-model-report
+          path: skill-model-report.json
+          if-no-files-found: ignore
+
   docker:
     name: Docker build + API integration + browser tests
     runs-on: ubuntu-latest

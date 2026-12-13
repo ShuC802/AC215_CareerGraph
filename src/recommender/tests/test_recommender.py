@@ -209,6 +209,92 @@ def test_skills_named_in_a_free_text_line_fill_the_lists():
     assert "machine learning" not in {g["name"].lower() for g in fields["to_build"]}
 
 
+def test_action_rule_gives_the_saved_action_for_every_fixture():
+    # mark_if_closed applies the matcher's policy again; with nothing closed it must agree with the matcher
+    for name in PROFILES:
+        for judge in (M.offline_judge, make_judge(), make_judge(["experience"])):
+            for match, jd in pairs_for(name, judge):
+                assert R.action_if(match, jd) == match["recommendation"]["action"]
+
+
+def test_gap_entry_says_what_closing_it_would_change():
+    # Hand-made results, so the test does not depend on which skills the alias table knows.
+    jd = {"job_id": "j", "requirements": [{"id": rid, "priority": "required", "source_quote": quote} for rid, quote in
+                                          (("R1", "Build data pipelines"), ("R2", "Design dashboards"))]}
+
+    def match(action, r1, r2):
+        return {"job_id": "j", "recommendation": {"action": action}, "results": [
+            {"requirement_id": rid, "priority": "required", "method": "llm", "status": status,
+             "evidence_ids": ["E1.1"] if status in {"supported", "partial"} else [], "evidence_type": "none"}
+            for rid, status in (("R1", r1), ("R2", r2))]}
+
+    def marked(saved, whole=(("j", "R1"),)):
+        items = [{"name": "pipelines", "kind": "capability",
+                  "jobs": [{"job_id": "j", "requirement_id": "R1", "priority": "required"}]}]
+        R.mark_if_closed(items, [(saved, jd)], set(whole))
+        return items[0]["jobs"][0].get("if_closed")
+
+    assert marked(match("build", "insufficient", "supported")) == "apply"      # the only required gap
+    assert marked(match("build", "insufficient", "partial")) == "reframe"      # the rest is partly shown
+    assert marked(match("build", "insufficient", "uncertain")) == "apply"      # uncertain rows are not scored
+    assert marked(match("build", "insufficient", "insufficient")) is None      # another gap: no change
+    # A skill read from the text of a longer line is not the whole requirement: nothing is claimed
+    # (the Fivetran entry in test_skills_named_in_a_free_text_line_fill_the_lists has no "if_closed").
+    assert marked(match("build", "insufficient", "supported"), whole=()) is None
+    # Nothing is claimed when the rule and the saved action disagree.
+    assert marked(match("needs_review", "insufficient", "supported")) is None
+
+
+def test_only_capability_lines_are_marked_in_a_report():
+    # A named skill gets no claim: one bullet may not satisfy a line that asks for depth or years,
+    # and a skill read from a longer line may not satisfy that line.
+    for name in PROFILES:
+        for judge in (make_judge(), make_judge(["experience"]), make_judge(["dashboards"])):
+            report, problems = R.build_report(PROFILES[name], pairs_for(name, judge))
+            assert problems == []                                              # the schema accepts the new field
+            action = {job["job_id"]: job["action"] for job in report["jobs"]}
+            assert not any("if_closed" in entry for item in report["show_on_resume"] for entry in item["jobs"])
+            for item in report["to_build"]:
+                for entry in item["jobs"]:
+                    if "if_closed" in entry:
+                        assert item["kind"] == "capability" and entry["if_closed"] != action[entry["job_id"]]
+
+
+def test_capability_gap_in_a_report_says_what_closing_it_would_change():
+    # Made from the fixtures without naming a requirement, so it does not depend on the alias table:
+    # take a required capability line the fake judge found supported, and call it "insufficient".
+    for name, profile in PROFILES.items():
+        idx = R.SkillIndex(profile, NORM)
+        for match, jd in pairs_for(name, make_judge()):
+            before = match["recommendation"]["action"]
+            quotes = {q["id"]: q for q in jd["requirements"]}
+            for result in match["results"]:
+                q = quotes[result["requirement_id"]]
+                if not (result["method"] == "llm" and result["priority"] == "required" and before != "build"
+                        and result["status"] == "supported" and q["kind"] == "capability"
+                        and not R.is_soft(q["source_quote"]) and not R.named_in(q["source_quote"], idx)):
+                    continue
+                changed = copy.deepcopy(match)
+                gap_result = next(r for r in changed["results"] if r["requirement_id"] == result["requirement_id"])
+                gap_result.update(status="insufficient", evidence_ids=[], evidence_type="none")
+                changed["recommendation"]["action"] = R.action_if(changed, jd)
+                if changed["recommendation"]["action"] != "build" or not R.within_reach(changed, jd):
+                    continue
+                _, build = R.cross_job_gaps([(changed, jd)], NORM, profile)
+                gap = next(g for g in build if any(j["requirement_id"] == result["requirement_id"] for j in g["jobs"]))
+                assert gap["kind"] == "capability"
+                assert {j["if_closed"] for j in gap["jobs"]} == {before}       # closing it gives the action back
+                return
+    raise AssertionError("no capability line in the fixtures to test with")
+
+
+def test_report_is_built_when_the_what_if_step_fails(monkeypatch):
+    monkeypatch.setattr(R, "mark_if_closed", lambda *args: 1 / 0)
+    report, problems = R.build_report(PROFILES["07_messy_format"], pairs_for("07_messy_format", make_judge(["Spark"])))
+    assert problems == [] and report["to_build"]
+    assert not any("if_closed" in j for g in report["to_build"] for j in g["jobs"])
+
+
 def test_jobs_out_of_reach_do_not_fill_the_lists():
     name = "09_ms_stats_student"
     pairs = pairs_for(name, make_judge(["Spark", "dashboards", "SQL"]))
@@ -262,6 +348,41 @@ def test_coverage_ignores_soft_skills():
     hard = [r for r in m["results"] if r["priority"] == "required" and r["requirement_id"] not in soft]
     expected = round(sum(1 if r["status"] == "supported" else .5 if r["status"] == "partial" else 0 for r in hard) / len(hard), 2)
     assert R.required_coverage(m, jd) == expected
+
+
+def test_citations_are_the_supported_requirements_that_cite_a_bullet():
+    resume = {"evidence": [{"id": "E1.1", "source_text": "Built dashboards in Tableau."},
+                           {"id": "P1.1", "source_text": "Trained a model."}]}
+    quotes = ["Experience with Tableau", "Strong communication skills", "A degree in statistics",
+              "Experience with Spark", "Python"]
+    jd = {"requirements": [{"id": f"R{i}", "source_quote": quote} for i, quote in enumerate(quotes, 1)]}
+
+    def result(rid, status, ids, priority="required"):
+        return {"requirement_id": rid, "priority": priority, "status": status, "evidence_ids": ids}
+
+    match = {"job_id": "j1", "results": [
+        result("R1", "supported", ["E1.1", "P1.1"], "preferred"),   # cited, with both bullets
+        result("R2", "supported", ["E1.1"]),                        # a soft skill: left out
+        result("R3", "supported", ["ED1"]),                         # an education record, not a bullet
+        result("R4", "partial", ["P1.1"]),                          # not fully met
+        result("R5", "insufficient", [])]}
+    lines, citations = R.cited_lines(resume, [(match, jd)])
+    assert lines == [{"id": "E1.1", "text": "Built dashboards in Tableau."}, {"id": "P1.1", "text": "Trained a model."}]
+    assert citations == [{"job_id": "j1", "requirement_id": "R1", "priority": "preferred",
+                          "quote": "Experience with Tableau", "evidence_ids": ["E1.1", "P1.1"]}]
+
+
+def test_report_lists_every_bullet_and_cites_only_real_ones():
+    name = "07_messy_format"
+    pairs = pairs_for(name, make_judge(["dashboards"]))
+    report, problems = R.build_report(PROFILES[name], pairs)
+    assert problems == []                                   # the report schema accepts the two new lists
+    assert [line["id"] for line in report["resume_lines"]] == [e["id"] for e in PROFILES[name]["evidence"]]
+    ids = {line["id"] for line in report["resume_lines"]}
+    assert report["citations"] and all(c["evidence_ids"] and set(c["evidence_ids"]) <= ids for c in report["citations"])
+    methods = {(m["job_id"], r["requirement_id"]): r["method"] for m, _ in pairs for r in m["results"]}
+    cited_by = {methods[c["job_id"], c["requirement_id"]] for c in report["citations"]}
+    assert {"alias", "llm"} <= cited_by                     # the skill table and the judge both cite bullets
 
 
 def test_validate_report_catches_wrong_note_types_and_ids():

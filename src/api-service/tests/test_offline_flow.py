@@ -60,6 +60,11 @@ def test_sample_resume_runs_end_to_end_offline(client):
     result = client.get(f"/runs/{run_id}/result").json()
     assert result["phase"] == "complete"
     assert 0 < len(result["jobs"]) <= 8
+    assert result["skill_model"]["postings"] == 232   # the related-skills model passed its gate on these jobs
+    # Every bullet of the sample resume is listed. Without the AI judge few or no requirements cite one.
+    assert len(result["resume"]["lines"]) == 11
+    assert all(set(cite["lines"]) <= {line["id"] for line in result["resume"]["lines"]} for cite in result["resume"]["cites"])
+    assert len(result["resume"]["jobs"]) == state["matched_count"]
     for card in result["jobs"]:
         assert card["action"] in ACTIONS
         assert card["title"] and card["url"].startswith("http")

@@ -1,8 +1,9 @@
 # CareerGraph
 
 Upload a resume, choose job roles and levels, and get up to eight job cards:
-**Apply**, **Reframe**, **Build**, or **Needs review**. Each card shows the job's
-requirements and the resume lines that meet them.
+**Apply**, **Reframe**, **Build**, or **Needs review**. Each card explains its
+action. Check off next steps, practice a skill or interview, and see which
+resume lines support each job's requirements.
 
 Harvard AC215 · Milestone 5 · jobs are refreshed daily from real postings.
 
@@ -51,25 +52,30 @@ Stop with `docker compose down`.
 1. Choose a PDF or DOCX resume (up to 10 MB). In offline demo mode the file
    input is disabled, so click **Use a sample resume**.
 2. Click **Continue**, then select at least one role and one level.
-3. Click **View matches**. The page shows the current stage, then early cards,
-   then up to eight checked job cards. When matching is complete, a plan
-   across jobs appears above the cards.
-4. Read each card: its action, the notes that cite your resume lines, and
-   **View original job**.
+3. Click **View matches**. Early candidates appear while the matcher checks
+   each posting. The **Jobs** tab shows up to eight cards, one per company.
+   Filter by action to focus on a group. Counts refer to the displayed cards.
+4. Open **Plan** for common priorities and resume edits by job. Select a
+   job card or **View plan** to focus Plan, Learn & practice and Your resume
+   on that posting. **All jobs** returns to the overview.
+5. Open **Learn & practice**. Choose a skill for **Guided practice**.
+   Ask a question, request a hint or try an example. Select **Wrap up**
+   when you want a recap. For **Mock interview**, choose a role and employer.
+   Select **End interview** for feedback. Offline mode uses fixed prompts.
+6. Open **Your resume** to review what to reframe and which requirements
+   each bullet supports. Expand **Details** to check the posting and resume
+   text behind a suggestion. The overview counts each job once per bullet.
 
 | Action | Meaning |
 |---|---|
-| **Apply** | No eligibility condition is failed, and every required technical qualification is shown |
-| **Reframe** | A required technical qualification is only partly shown; follow the note (add a bullet that uses the skill, or add scope and results to the cited bullet) |
-| **Build** | A required technical qualification is not shown in the resume |
-| **Needs review** | An eligibility condition is not met, or a requirement could not be checked; read the original posting |
+| **Apply** | Your weighted score reaches 80% and you have at least partial evidence for every scored required sentence. |
+| **Reframe** | Your score reaches 55% and you can clarify how your experience fits the posting. |
+| **Build** | Your score falls below 55% or at least two required sentences have little or no evidence. |
+| **Needs review** | Check eligibility, a restriction in the title or a posting the app could not assess. |
 
-The first matching rule wins, in this order: an eligibility condition is not met
-(Needs review); a required technical qualification is missing (Build); one could
-not be checked (Needs review); one is partly shown (Reframe); otherwise Apply. A
-posting with no checkable required qualification, or with a nationality or
-citizenship restriction in its title, is also Needs review. Exact rules:
-[matcher README](src/matcher/README.md#recommended-action).
+The [matching policy](docs/MATCHING_POLICY.md) explains how eligibility,
+evidence and role-specific weights affect these decisions. Practice answers
+and checklist progress stay separate from the match score.
 
 ## 2. Run with live models and today's jobs
 
@@ -160,6 +166,7 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 | Every later change | Merge a pull request into `main`. `.github/workflows/cd.yml` runs all tests, builds and pushes the images (tagged with the commit SHA), rolls them out, and tests the public URL. A failed rollout is undone |
 | Pull requests | `.github/workflows/ci.yml`: lint, unit tests for every container with a coverage gate, HTTP integration tests against the running API, browser tests. Details: [TESTING.md](TESTING.md) |
 | Scale by hand | `kubectl -n careergraph scale deployment/api --replicas=3` ([demo steps](deploy/README.md#manual-scaling-the-ms5-demo)) |
+| ML workflow (skill model) | The model behind the "Related skills" line is retrained and checked automatically: in CI on every code or data change, and in the API on every new job release. It is scored the way the app uses it, and served only when it ranks better than a frequency baseline (Recall@3, 95% interval) and its probabilities are not worse (log loss). Steps, thresholds and report: [skill model README](src/skill-factor/README.md#ml-workflow-retrain-evaluate-gate-deploy) |
 | Remove everything | `pulumi destroy` in `deploy/` |
 
 ## Known issues
@@ -195,6 +202,7 @@ Vertex AI and the job data through Workload Identity; there is no key file.
 | Deployment to Kubernetes (GKE + Pulumi), scaling | [deploy/README.md](deploy/README.md) |
 | Job data the app reads (release format) | [RELEASE_CONTRACT.md](src/api-service/RELEASE_CONTRACT.md) |
 | Daily job pipeline | [cloud/README.md](cloud/README.md), [PARSING.md](src/job-pipeline/PARSING.md) |
+| Skill model: method, evaluation, validation gate (metrics and thresholds) | [src/skill-factor/README.md](src/skill-factor/README.md) |
 | Line classifier: training and serving (MS3) | [training](cloud/line_classifier_train/README.md), [serving](cloud/line_classifier_serve/README.md) |
 | **MS4 submission index** (every requirement → file and evidence) | [deliverables/MS4](deliverables/MS4/README.md) |
 | Earlier milestones | [MS3 deliverables](deliverables/README.md), [MS3 README](deliverables/MS3-README.md), [MS2 deliverables](deliverables/MS2-deliverables/README.md) |
@@ -208,6 +216,6 @@ uv run --no-sync --project src/api-service python -m pytest -q src/api-service/t
 ```
 
 Every pull request runs lint, unit tests for every container with a 75% coverage
-minimum, HTTP integration tests against the running API, and browser tests in
-GitHub Actions. Every merge to `main` runs the same checks, then builds the
+minimum, the skill model's validation gate, HTTP integration tests against the
+running API, and browser tests in GitHub Actions. Every merge to `main` runs the same checks, then builds the
 images and deploys them. Commands and details: [TESTING.md](TESTING.md).

@@ -38,7 +38,7 @@ The interaction was designed in MS2 as three steps: resume, preferences, matches
 |---|---|---|---|
 | 1 | Upload your resume | Chooses a PDF/DOCX (≤ 10 MB) or the synthetic sample resume | Checks file type and size in the browser; **Continue** stays disabled until a resume is chosen |
 | 2 | Choose your preferences | Selects one or more role families (DA, DS, MLE, DE) and levels (internship, campus hire, new grad) | **View matches** stays disabled until at least one role and one level are chosen |
-| 3 | Matches | Waits, then reads job cards and opens the original posting | Shows the current stage, then retrieved candidates, then checked job cards as they finish (progressive results). When matching is complete, a **plan across jobs** appears above the cards |
+| 3 | Matches | Waits, then reads job cards and opens the original posting | Shows the current stage, then retrieved candidates, then checked job cards as they finish (progressive results). When matching is complete, the **Plan** tab can be opened: it holds a **plan across jobs**; the cards stay on the **Jobs** tab, which stays selected. Long parts (card notes, related skills, job names under a plan item) start closed |
 
 | 1. Resume | 2. Preferences |
 |---|---|
@@ -60,7 +60,9 @@ The interaction was designed in MS2 as three steps: resume, preferences, matches
 | Empty | *No jobs match these role and experience selections.* |
 | Error | Invalid files, API errors, and failed runs show an inline alert (`role="alert"`). If the API is down, the first screen says so (below). |
 | Offline demo | A banner explains that no cloud credentials are configured: only the sample resume can be used, ranking is keyword-only, and requirements that need the LLM judge are marked as not checked. |
-| Plan across jobs | Shown above the cards when matching is complete. It lists up to five skills that are only in the resume's skills section (*Show what you already have*) and up to five skills or capabilities the resume does not show (*Learn or get experience*), each with the jobs that ask for it. Most requirements are stored as free text, so when the LLM does not find such a line supported, the skill names are read from its text with the alias table. Items with equal counts show named skills before requirement sentences. It counts only jobs within reach: the eligibility conditions do not rule the user out and required coverage is at least 50% (a met requirement counts 1, a partly met one 0.5; soft skills are not counted). A job that the API moved to *Needs review* (the posting has no required requirement that counts toward coverage, or the title states a nationality or citizenship restriction) is left out. If no job is within reach, the panel says so. |
+| Plan across jobs | After matching, the Plan tab lists up to five skills a bullet shows under another name and up to five skills or capabilities a bullet does not show. The plan includes trusted jobs where eligibility does not rule the applicant out and the weighted match score reaches 50%. The app distinguishes required skills, preferred skills and job duties. For a whole capability gap, it can show how the recommendation would change if work experience fully supported that requirement. This estimate uses the same rules as the matcher. |
+| Learn & practice | Choose a Plan item or job title for guided practice or a mock interview. The browser keeps the answers across tab changes. After three answers the coach suggests an exercise. The offline demo uses fixed questions. |
+| Your resume, line by line | Shown on the Your resume tab when matching is complete. Each bullet of the resume has one square per checked job, filled when the matcher cites that bullet as evidence for a requirement it marked as supported; soft-skill requirements are not counted. The most-cited line comes first and is also named above the tabs. Under a line, closed until opened: the requirements, each with the other lines cited together with it. The citations are the LLM judge's reading; the code checks only that the cited ids exist. In offline mode the judge is not called, so the tab says that no line could be checked. |
 | Job catalog | The footer shows which job catalog is in use (repository baseline or a published release) and how many jobs it has. |
 
 ![API unreachable](images/ui-5-api-unreachable.png)
@@ -245,6 +247,7 @@ docs are at `http://localhost:8000/docs`.
 | POST | `/runs` | `multipart/form-data`: exactly one of `resume_file` (PDF/DOCX, ≤ 10 MB) or `sample_resume=true`; `role_families` (repeat: `DA`, `DS`, `MLE`, `DE`); `levels` (repeat: `intern`, `campus`, `new_grad`); optional `fresh=true` | `202 {run_id, status: "queued"}`, or `202 {run_id, status: "complete", reused: true}` for an identical earlier request on the repository baseline; `422 {detail}` for invalid input (or an upload in offline mode) |
 | GET | `/runs/{run_id}` | – | `200 {run_id, status: queued \| running \| complete \| failed, stage, updated_at, pool_count?, candidate_count?, matched_count?, message?}`; `404` |
 | GET | `/runs/{run_id}/result` | – | `200` result (below); `409` while no candidates are ready; `404` |
+| POST | `/runs/{run_id}/practice` | JSON `{topic, mode, history: [{question, answer}]}` with up to three answers | `200 {question, feedback, offline, exercise?}`. The final turn gives an exercise. An incomplete run returns 409, invalid input 422 and an unavailable coach 503. |
 | GET | `/experimental/skill-predictions` | – | `200 {experimental, skills, fitted_on_sha256}`; `503` if the catalog cannot be read or is too small to fit |
 | POST | `/experimental/skill-predictions` | JSON `{skills: [str], top_k?: 1–50}` | `200 {experimental, method, skills, ignored, predictions}`; `422` if no skill is known; `503` as for GET |
 
@@ -252,14 +255,17 @@ Result shapes by phase:
 
 ```text
 phase "preliminary": {phase, pool_count, candidate_count, showing, jobs: [card]}   # retrieval only, unverified
-phase "partial":     {phase, candidate_count, resume_id, recommender_version, total_matched, showing, jobs: [card], plan}
-phase "complete":    {phase, resume_id, recommender_version, total_matched, showing, jobs: [card], plan}
-plan: {within_reach, show_on_resume: [item], to_build: [item], more_show_on_resume, more_to_build}   # top 5 per list; item: {label, kind (to_build only), required_in, jobs: [{job_id, company, title, priority}]}
+phase "partial":     {phase, candidate_count, resume_id, recommender_version, total_matched, showing, jobs: [card], plan, resume, skill_model}
+phase "complete":    {phase, resume_id, recommender_version, total_matched, showing, jobs: [card], plan, resume, skill_model}
+plan: {within_reach, show_on_resume: [item], to_build: [item], more_show_on_resume, more_to_build}   # top 5 per list; item: {label, kind (to_build only), required_in, jobs: [{job_id, company, title, priority, action + if_closed (capability lines only, when fully showing the item would change the job's action)}]}
+resume (complete and partial): {lines: [{id, text}], jobs: [{job_id, company, title}], cites: [{job_id, quote, priority, lines: [id]}]} | null   # every resume bullet, every checked job in card order, every supported non-soft requirement with the bullets cited for it; null when the report has no resume lines (saved before recommender v0.8, or a resume with no bullets)
+priority (plan and resume): required | preferred | duty
+skill_model (complete and partial): {postings, recall_at_3, baseline_recall_at_3} | null   # validation scores of the "Related skills" model; null when none is served
 
 card: {job_id, rank, company, title, location, url, role_family, level,
        action: apply | reframe | build | needs_review | preliminary,
        eligibility: met | not_met | unknown | null,
-       required_coverage: 0–1 | null,
+       required_coverage: 0–1 | null, match_score: 0–1 | null,
        notes: [{type, text, cites}], more_notes, related_skills, quality_warning}
 ```
 

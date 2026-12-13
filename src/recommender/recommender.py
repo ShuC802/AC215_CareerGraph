@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import sys
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -23,11 +24,11 @@ sys.path[:0] = [str(REPO / "schemas"), str(REPO / "shared"), str(REPO / "src" / 
 from judge import NO_JUDGMENT, is_soft  # noqa: E402  (same soft-skill rule as the matcher)
 from models import JDRequirements, MatchResult, RecommendationReport, ResumeProfile  # noqa: E402
 from normalize import Normalizer  # noqa: E402
-from recommend import ACTION_ORDER, match_score  # noqa: E402  (same action order and score as the matcher)
+from recommend import ACTION_ORDER, decide, match_score  # noqa: E402  (same action order and score as the matcher)
 from rules import NO_TEXT_SEARCH, SkillIndex  # noqa: E402  (same skill names as the matcher's text search)
 from jd_sections import duty_ids, has_required  # noqa: E402
 
-RECOMMENDER_VERSION = "recommender-v0.6"
+RECOMMENDER_VERSION = "recommender-v0.9"
 MAX_NOTES = 6
 
 # Lower number = shown first.
@@ -314,8 +315,42 @@ def named_in(quote: str, idx: SkillIndex) -> dict[str, str]:
     return found
 
 
+def action_if(match: dict, jd: dict, closed: frozenset[str] = frozenset()) -> str:
+    """The matcher's action for one job (policy in src/matcher/recommend.py), with the requirements
+    in `closed` counted as supported. With nothing closed it must equal the saved action; mark_if_closed
+    checks that, because a saved match does not store which results are soft skills."""
+    # An E-prefixed id gives full credit for work experience. It exists only in this hypothetical score.
+    results = [dict(r, status="supported", evidence_ids=["E:what-if"]) if r["requirement_id"] in closed else r
+               for r in match["results"]]
+    return decide(results, jd["requirements"], soft_ids(match, jd), role=jd.get("role"))
+
+
+def mark_if_closed(items: list[dict], pairs: list[tuple[dict, dict]], whole: set[tuple[str, str]]) -> None:
+    """Add "if_closed" to a gap's job entries: the job's action if the resume fully showed this gap,
+    when that differs from the action now. Only for capability lines (`whole`), where the gap is the
+    requirement sentence itself. Named skills get none: a skill read from the text of a longer line may
+    not satisfy the line, and a skill requirement that asks for depth or years ("proficiency in SQL")
+    stays partly shown after one bullet that uses the skill (rules.match_skill)."""
+    by_job = {match["job_id"]: (match, jd) for match, jd in pairs}
+    for item in items:
+        per_job: dict[str, list[dict]] = {}
+        for entry in item["jobs"]:
+            per_job.setdefault(entry["job_id"], []).append(entry)
+        for job_id, entries in per_job.items():
+            ids = frozenset(entry["requirement_id"] for entry in entries)
+            match, jd = by_job[job_id]
+            now = match["recommendation"]["action"]
+            if not all((job_id, i) in whole for i in ids) or action_if(match, jd) != now:
+                continue
+            then = action_if(match, jd, ids)
+            if then != now:
+                for entry in entries:
+                    entry["if_closed"] = then
+
+
 def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resume: dict) -> tuple[list[dict], list[dict]]:
-    """(show_on_resume, to_build) over the jobs within reach (see within_reach).
+    """(show_on_resume, to_build) over the jobs within reach (see within_reach). A job entry also says
+    what the job's action would become if the resume showed the gap, when that is known (mark_if_closed).
 
     show_on_resume: a named skill no bullet names, but the LLM found the same work under another name
                     -> use the posting's word in that bullet (nothing to learn).
@@ -329,6 +364,7 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
     idx = SkillIndex(resume, normalizer)
     text_of = resume_lines(resume)
     fixes, skills, caps, shared = {}, {}, {}, {}
+    whole = set()       # (job_id, requirement_id) of the capability lines: the gap is the whole requirement
     # Names are shown as the resume spells them, else as the first posting does ("SQL", not the table's "sql").
     spelling = {normalizer.canonical(s["raw"]): s["raw"] for s in resume["skills_listed"]}
     for match, jd in pairs:
@@ -366,6 +402,7 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
             if (r["status"] == "insufficient" and q["kind"] == "capability"
                     and not is_soft(q["source_quote"])):       # degrees are not something to "build"
                 caps.setdefault(q["source_quote"], []).append(where)
+                whole.add((match["job_id"], r["requirement_id"]))
                 for other in jd["requirements"]:            # skills cut from the same JD line are judged apart
                     if other["kind"] == "skill" and other["source_quote"] == q["source_quote"]:
                         shared.setdefault(q["source_quote"], set()).update(s["raw"] for s in other["skills_any_of"])
@@ -380,7 +417,31 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
     # "Knowledge of SQL and data modeling fundamentals" when SQL itself is fine: say what the gap excludes.
     build += [{"name": label(k, 12) + (f" (besides {', '.join(sorted(shared[k]))})" if k in shared else ""),
                "kind": "capability", "jobs": v} for k, v in caps.items()]
+    try:
+        mark_if_closed(show + build, pairs, whole)
+    except Exception:  # noqa: BLE001  an extra on the plan: it must never fail the report
+        traceback.print_exc()
     return show, sorted(build, key=_by_importance)
+
+
+# ---------------------------------------------------------------- resume lines
+
+def cited_lines(resume: dict, pairs: list[tuple[dict, dict]]) -> tuple[list[dict], list[dict]]:
+    """Every resume bullet, and each requirement the matcher marked as supported with the bullets it cited.
+
+    Soft-skill requirements are left out, as in the coverage: almost any bullet is cited for them."""
+    lines = [{"id": e["id"], "text": e["source_text"]} for e in resume["evidence"]]
+    bullets = {line["id"] for line in lines}
+    citations = []
+    for match, jd in pairs:
+        reqs = {q["id"]: q for q in jd["requirements"]}
+        for r in match["results"]:
+            ids = [i for i in r["evidence_ids"] if i in bullets]
+            quote = reqs[r["requirement_id"]]["source_quote"]
+            if r["status"] == "supported" and ids and not is_soft(quote):
+                citations.append({"job_id": match["job_id"], "requirement_id": r["requirement_id"],
+                                  "priority": r["priority"], "quote": quote, "evidence_ids": ids})
+    return lines, citations
 
 
 # ---------------------------------------------------------------- report
@@ -419,9 +480,10 @@ def build_report(resume: dict, pairs: list[tuple[dict, dict]], *, max_notes: int
             "more_notes": max(0, len(notes) - max_notes),
         })
     show, build = cross_job_gaps(pairs, normalizer, resume)
+    lines, citations = cited_lines(resume, pairs)
     report = {"resume_id": resume["resume_id"], "recommender_version": f"{RECOMMENDER_VERSION}+{normalizer.version}",
               "jobs": jobs, "jobs_within_reach": [m["job_id"] for m, jd in ranked if within_reach(m, jd)],
-              "show_on_resume": show, "to_build": build}
+              "show_on_resume": show, "to_build": build, "resume_lines": lines, "citations": citations}
     problems += validate_report(report, pairs, resume)
     return report, problems
 

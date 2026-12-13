@@ -64,6 +64,7 @@ class PreparedDataset:
     total_raw_jobs: int
     deduplicated_jobs: int
     employer_count: int
+    absent_known: bool = True   # False: the validation cases are the ones the app serves (make_masked_instances)
 
 
 def sha256_file(path: Path) -> str:
@@ -181,8 +182,8 @@ def split_employers_three_way(
     for idx in ordered:
         comp = companies[idx]
         group = by_company[comp]
-        # Place into bucket furthest below its target ratio
-        best_bucket = min(range(3), key=lambda b: (counts[b] / targets[b], b))
+        # Place into bucket furthest below its target ratio (a part with fraction 0 stays empty)
+        best_bucket = min((b for b in range(3) if fractions[b] > 0), key=lambda b: (counts[b] / targets[b], b))
         buckets[best_bucket].extend(group)
         counts[best_bucket] += len(group)
 
@@ -253,8 +254,13 @@ def make_masked_instances(
     mask_fraction: float = 0.5,
     n_masks_per_job: int = 3,
     seed: int = 7810,
+    absent_known: bool = True,
 ) -> list[MaskedEvalInstance]:
-    """Create reproducible masked unseen-posting instances preserving {1, 0, -1} states."""
+    """Create reproducible masked unseen-posting instances preserving {1, 0, -1} states.
+
+    absent_known=False gives the case the app serves: the model is told only the skills a posting
+    lists. A skill that is not hidden and not listed is unknown too, never "absent", and a case
+    with no listed skill left is dropped, because the app shows no prediction for it."""
     n_jobs, n_skills = matrix.shape
     if n_skills < 2:
         raise ValueError("Vocabulary must contain at least 2 skills for masked evaluation")
@@ -272,6 +278,10 @@ def make_masked_instances(
             masked_cols = rng.choice(n_skills, size=n_mask, replace=False)
             observed = truth.copy()
             observed[masked_cols] = UNKNOWN_ENTRY
+            if not absent_known:
+                observed[observed == OBSERVED_ABSENT] = UNKNOWN_ENTRY
+                if not np.any(observed == OBSERVED_PRESENT):
+                    continue
             instances.append(
                 MaskedEvalInstance(
                     instance_id=f"{job_id}#m{mask_idx}",
@@ -295,6 +305,7 @@ def build_dataset(
     n_masks_per_job: int | None = None,
     jobs_path: Path | None = None,
     jds_path: Path | None = None,
+    absent_known: bool = True,
 ) -> PreparedDataset:
     records, patterns, source_hashes = load_deduplicated_records(repo_root, smoke=smoke, seed=seed,
                                                                  jobs_path=jobs_path, jds_path=jds_path)
@@ -324,11 +335,11 @@ def build_dataset(
 
     val_instances = make_masked_instances(
         val_mat, val_ids, val_comps,
-        mask_fraction=mask_fraction, n_masks_per_job=eff_masks, seed=seed + 101,
+        mask_fraction=mask_fraction, n_masks_per_job=eff_masks, seed=seed + 101, absent_known=absent_known,
     )
     test_instances = make_masked_instances(
         test_mat, test_ids, test_comps,
-        mask_fraction=mask_fraction, n_masks_per_job=eff_masks, seed=seed + 202,
+        mask_fraction=mask_fraction, n_masks_per_job=eff_masks, seed=seed + 202, absent_known=absent_known,
     )
 
     return PreparedDataset(
@@ -353,4 +364,5 @@ def build_dataset(
         total_raw_jobs=total_raw,
         deduplicated_jobs=len(records),
         employer_count=employers,
+        absent_known=absent_known,
     )

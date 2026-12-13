@@ -27,7 +27,8 @@ sys.path.insert(0, str(REPO / "src" / "recommender"))
 from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
 from jd_sections import duty_ids  # noqa: E402  (on the path via recommender)
 from role_concepts import role_of  # noqa: E402
-from skill_predictions import related_skills, router as skill_predictions_router  # noqa: E402
+from skill_predictions import model_summary, related_skills, router as skill_predictions_router  # noqa: E402
+from practice import PracticeRequest, practice_skills, practice_turn  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
@@ -148,34 +149,103 @@ def related(jd: dict, catalog: Catalog | None = None) -> dict | None:
         return None
 
 
+def skill_model(catalog: Catalog | None = None) -> dict | None:
+    """The validation scores of the model behind the "Related skills" lines; None when none is served.
+    Like those lines, it must never break the matches page."""
+    try:
+        return model_summary(catalog)
+    except Exception:
+        traceback.print_exc()
+        return None
+
+
 PLAN_SIZE = 5
 
+# Older catalogs put pay disclosures under qualifications (e.g. old:29104, R8–R11).
+# Match pay headings, rates and ranges, not every mention of money or compensation.
+PAY_DISCLOSURE = re.compile(
+    r"^\s*(?:\$\s*\d[\d,.]*[kK]?\s*(?:$|[-–—/]|to\b|per\b|USD\b|CAD\b)|"
+    r"(?:salary|compensation|pay|other types of pay)\s*:|(?:expected|total|starting|hourly) compensation\b|"
+    r"hourly (?:masters |phd )?pay\b|wage notice\b)"
+    r"|\b(?:hourly (?:rate|pay|wage)|(?:base|competitive|gross) (?:salary|pay|compensation)|"
+    r"compensation and (?:equity|benefits)|compensation offered for this role|base range for this position|"
+    r"(?:salary|pay|compensation|wage) (?:ranges?|transparency|for this (?:position|role)))\b", re.I)
 
-def plan(report: dict, reach: list[str], by_id: dict) -> dict:
+
+def pay_ids(jd: dict) -> set[str]:
+    return {r["id"] for r in jd["requirements"] if r.get("priority") != "eligibility"
+            and r.get("kind") in {"capability", "qualification"} and PAY_DISCLOSURE.search(r.get("source_quote", ""))}
+
+
+def display_priority(entry: dict, duties: set) -> str:
+    """The v6 parser stores responsibilities as preferred. Show them as duties, not nice-to-haves."""
+    return "duty" if (entry["job_id"], entry["requirement_id"]) in duties else entry["priority"]
+
+
+def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = frozenset(), *,
+         focused: bool = False) -> dict:
     """The recommender's cross-job lists, limited to `reach`: jobs within reach that the cards also trust.
 
-    One entry per job (required wins over preferred), jobs in rank order, most-required items first.
-    Reports without these lists give an empty plan."""
+    One entry per job (required wins over preferred, then duty), jobs in rank order, most-required items first.
+    A job entry has "action" and "if_closed" when the recommender found that showing this item on the
+    resume would change the job's action (recommender.mark_if_closed). Reports without these lists
+    give an empty plan. For a single card keep all items and their IDs so the UI can link
+    a skill to the exact note without searching the text of the job description."""
+    now = {job["job_id"]: job["action"] for job in report["jobs"]}
+
     def items(section: str) -> list[dict]:
         found = []
         for item in report.get(section, []):
-            priority = {}
+            if item.get("kind") == "capability" and PAY_DISCLOSURE.search(item["name"]):
+                continue  # Reports saved before the shortlist was cleaned.
+            priority, then = {}, {}
+            ids = []
             for where in item["jobs"]:
-                if priority.get(where["job_id"]) != "required":
-                    priority[where["job_id"]] = where["priority"]
+                if focused:
+                    if where["job_id"] not in reach:
+                        continue
+                    ids.append(where["requirement_id"])
+                if priority.get(where["job_id"], "duty") == "duty" or where["priority"] == "required":
+                    priority[where["job_id"]] = display_priority(where, duties)
+                if where.get("if_closed"):
+                    then[where["job_id"]] = where["if_closed"]
             jobs = [{"job_id": job_id, "company": by_id[job_id]["company"], "title": by_id[job_id]["title"],
-                     "priority": priority[job_id]} for job_id in reach if job_id in priority]
+                     "priority": priority[job_id],
+                     **({"action": now[job_id], "if_closed": then[job_id]} if job_id in then else {})}
+                    for job_id in reach if job_id in priority]
             if jobs:
                 found.append({"label": item.get("skill") or item["name"],
+                              **({"requirement_ids": ids} if focused else {}),
                               **({"kind": item["kind"]} if "kind" in item else {}),
                               "required_in": sum(job["priority"] == "required" for job in jobs), "jobs": jobs})
         # Equally important items: a named skill before a JD sentence, because it is the more concrete advice.
         return sorted(found, key=lambda entry: (-entry["required_in"], -len(entry["jobs"]),
                                                 entry.get("kind") == "capability", entry["label"]))
 
-    show, build = items("show_on_resume"), items("to_build")
-    return {"within_reach": len(reach), "show_on_resume": show[:PLAN_SIZE], "to_build": build[:PLAN_SIZE],
-            "more_show_on_resume": max(0, len(show) - PLAN_SIZE), "more_to_build": max(0, len(build) - PLAN_SIZE)}
+    return {"within_reach": len(reach), "show_on_resume": items("show_on_resume"), "to_build": items("to_build"),
+            "more_show_on_resume": 0, "more_to_build": 0}
+
+
+def plan_preview(full: dict) -> dict:
+    """Keep the overview checklist short without limiting the skills available for practice."""
+    preview = full.copy()
+    for section in ("show_on_resume", "to_build"):
+        preview[section] = full[section][:PLAN_SIZE]
+        preview["more_" + section] = len(full[section]) - len(preview[section])
+    return preview
+
+
+def resume_lines(report: dict, cards: list[dict], duties: set) -> dict | None:
+    """The recommender's resume lines and citations for the "Your resume" tab, with every checked job
+    in card order. None for a report without resume lines (an older report, or a resume with no bullets)."""
+    if not report.get("resume_lines"):
+        return None
+    order = {card["job_id"]: i for i, card in enumerate(cards)}
+    return {"lines": report["resume_lines"],
+            "jobs": [{"job_id": card["job_id"], "company": card["company"], "title": card["title"]} for card in cards],
+            "cites": [{"job_id": c["job_id"], "quote": c["quote"], "priority": display_priority(c, duties),
+                       "lines": c["evidence_ids"]}
+                      for c in sorted(report.get("citations", []), key=lambda c: order[c["job_id"]])]}
 
 
 CARDS = 8
@@ -208,15 +278,22 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     by_id = {job["job_id"]: job for job in jobs}
     bases = level_bases(catalog)
     cards, trusted = [], set()
+    duties, duty_only = set(), set()
     for advice in report["jobs"]:
         job = by_id[advice["job_id"]]
         jd = jds[advice["job_id"]]
-        has_required = any(req["priority"] == "required" for req in jd["requirements"])
-        on_duties = not has_required and bool(duty_ids(jd))    # judged on "What you'll do" instead
+        pay = pay_ids(jd)
+        if pay:
+            jd = {**jd, "requirements": [r for r in jd["requirements"] if r["id"] not in pay]}
+        has_required = has_required_lines(jd)
+        ids = duty_ids(jd)
+        duties.update((job["job_id"], rid) for rid in ids)
+        on_duties = not has_required and bool(ids)    # judged on "What you'll do" instead
         assessable = (has_required or on_duties) and advice["required_coverage"] is not None
         warnings = posting_warnings(job)
         restricted = bool(NATIONALITY_RESTRICTION.search(job["title"]))
         if on_duties:
+            duty_only.add(job["job_id"])
             warnings.append("This posting lists no explicit requirements; coverage is measured on its responsibilities.")
         if not assessable:
             warnings.append("No assessable required requirements were extracted; coverage and readiness cannot be assessed.")
@@ -232,18 +309,35 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
                       "match_score": advice.get("match_score") if assessable else None,
-                      "notes": advice["notes"], "more_notes": advice["more_notes"],
+                      "notes": [note for note in advice["notes"] if pay.isdisjoint(note.get("cites", []))],
+                      "more_notes": advice["more_notes"],
+                      "listed_skills": list(dict.fromkeys(
+                          skill["raw"] for req in jd["requirements"] if req.get("kind") == "skill"
+                          for skill in req.get("skills_any_of") or [])),
                       "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
     # Jobs judged on stated requirements first; a posting with no requirements is scored on its
     # duties, which reads higher than it is, so it follows them (same action, lower place).
-    duty_only = {job_id for job_id, jd in jds.items() if not has_required_lines(jd) and duty_ids(jd)}
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["job_id"] in duty_only, item["rank"]))
-    cards = one_per_company(cards)
+    resume = resume_lines(report, cards, duties)
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
+    full = plan(report, reach, by_id, duties)
+    skills = practice_skills(full, cards, overview=True)
+    cards = one_per_company(cards)
+    for card in cards:
+        job_id = card["job_id"]
+        card["plan"] = plan(report, [job_id] if job_id in reach else [], by_id, duties, focused=True)
+        # A report note abbreviates the posting. Keep the exact cited requirement for its disclosure.
+        requirements = {r["id"]: r["source_quote"] for r in jds[job_id]["requirements"] if r.get("source_quote")}
+        for i, note in enumerate(card["notes"]):
+            quotes = list(dict.fromkeys(requirements[c] for c in note.get("cites", []) if c in requirements))
+            if quotes and note.get("text"):
+                card["notes"][i] = {**note, "quotes": quotes}
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
-            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id)}
+            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan_preview(full),
+            "practice_skills": skills,
+            "skill_model": skill_model(catalog) if cards else None, "resume": resume}
 
 
 def preliminary(retrieval: dict, catalog: Catalog | None = None) -> dict:
@@ -296,6 +390,12 @@ def saved_run(content: bytes, preferences: dict) -> str | None:
                 continue
             resume_file = next(folder.glob("resume.*"))
             if hashlib.sha256(resume_file.read_bytes()).digest() == wanted:
+                # Only invalidate older scores that actually included pay as a requirement.
+                shortlist_file = folder / "shortlist.jsonl"
+                if shortlist_file.exists() and any(
+                    pay_ids(json.loads(line)) for line in shortlist_file.read_text(encoding="utf-8").splitlines() if line.strip()
+                ):
+                    continue
                 return folder.name
         except (OSError, ValueError, StopIteration, KeyError):
             continue
@@ -361,6 +461,8 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
                 jd = json.loads(line)
                 if jd["job_id"] in chosen:
                     job = job_rows.get(jd["job_id"], {})
+                    pay = pay_ids(jd)
+                    jd["requirements"] = [r for r in jd["requirements"] if r["id"] not in pay]
                     # What the posting is scored as (core skills differ by role): docs/MATCHING_POLICY.md
                     jd["role"] = role_of(job.get("role_family"), job.get("title", ""), jd["requirements"])
                     selected_jds.append(jd)
@@ -526,13 +628,36 @@ def get_run(run_id: str) -> dict:
 
 @app.get("/runs/{run_id}/result")
 def get_result(run_id: str) -> dict:
+    result = read_result(run_id)
+    if result.get("phase") == "complete" and result.get("plan"):
+        if "practice_skills" not in result:  # Older cloud results only have the displayed cards and plan.
+            result["practice_skills"] = practice_skills(result["plan"], result["jobs"], overview=True)
+        for job in result["jobs"]:
+            # Cloud results saved before per-job plans still have card notes and listed skills.
+            if "plan" not in job:
+                job["plan"] = {
+                    section: [{**item, "jobs": [where], "required_in": int(where["priority"] == "required")}
+                              for item in result["plan"].get(section, []) for where in item.get("jobs", [])
+                              if where["job_id"] == job["job_id"]]
+                    for section in ("show_on_resume", "to_build")
+                }
+            job["practice_skills"] = practice_skills(job["plan"], [job])
+    return result
+
+
+def read_result(run_id: str) -> dict:
     if RUN_STORE:
         if not re_full_run_id(run_id) or not RUN_STORE.exists(f"resume-runs/{run_id}/status.json"):
             raise HTTPException(404, "Run not found")
         for name in ("result.json", "preliminary.json"):
             key = f"resume-runs/{run_id}/{name}"
             if RUN_STORE.exists(key):
-                return RUN_STORE.read_json(key)
+                result = RUN_STORE.read_json(key)
+                if result.get("plan"):  # Older cloud results already contain a rendered plan.
+                    plan_items = result["plan"].get("to_build", [])
+                    result["plan"]["to_build"] = [item for item in plan_items if item.get("kind") != "capability"
+                                                  or not PAY_DISCLOSURE.search(item["label"])]
+                return result
         raise HTTPException(409, "Candidates are not ready")
     folder = run_folder(run_id)
     release_file = folder / "release.json"
@@ -549,3 +674,8 @@ def get_result(run_id: str) -> dict:
     if (folder / "preliminary.json").exists():
         return json.loads((folder / "preliminary.json").read_text(encoding="utf-8"))
     raise HTTPException(409, "Candidates are not ready")
+
+
+@app.post("/runs/{run_id}/practice")
+def practice(run_id: str, request: PracticeRequest) -> dict:
+    return practice_turn(request, get_result(run_id), offline_mode())
