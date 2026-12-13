@@ -20,7 +20,7 @@ project = gcp_config.require("project")
 region = gcp_config.get("region") or "us-central1"
 image_tag = config.require("imageTag")                      # commit SHA of images CD already pushed
 registry = config.get("registry") or f"{region}-docker.pkg.dev/{project}/careergraph"
-data_store = config.get("dataStore") or "gs://ms3_data_ingestion/careergraph"   # job releases (read only)
+data_store = config.get("dataStore") or "gs://ms3-run-513900-careergraph/careergraph-v6"   # job releases, written daily by the job pipeline (read only)
 llm_model = config.get("llmModel") or "openai/gpt-oss-120b-maas"
 # One pod each keeps the cost near $2 a day; scale up for demos (see README.md).
 api_replicas = config.get_int("apiReplicas") or 1

@@ -1,0 +1,18 @@
+# Build the job-pipeline image, compile the daily Vertex pipeline against it, upload the spec.
+# Run from the repository root (scripts/setup.sh does this):
+#   gcloud builds submit --config cloud/cloudbuild.job_pipeline.yaml \
+#     --substitutions _IMAGE=...,_LLM_PROJECT=...,_SPEC=gs://.../specs/daily_pipeline.yaml .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, --file, src/job-pipeline/Dockerfile, --tag, "${_IMAGE}", .]
+  - name: gcr.io/cloud-builders/docker
+    args: [push, "${_IMAGE}"]
+  - name: python:3.12-slim
+    entrypoint: bash
+    env: ["JOB_PIPELINE_IMAGE=${_IMAGE}", "CAREERGRAPH_LLM_PROJECT=${_LLM_PROJECT}"]
+    args: ["-c", "pip install -q 'kfp==2.16.1' && python cloud/job_pipeline.py --output /workspace/daily_pipeline.yaml"]
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    args: [gcloud, storage, cp, /workspace/daily_pipeline.yaml, "${_SPEC}"]
+images:
+  - "${_IMAGE}"
+timeout: 1800s

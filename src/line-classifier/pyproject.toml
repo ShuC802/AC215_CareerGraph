@@ -1,28 +1,20 @@
 [project]
 name = "line-classifier"
-version = "0.1.0"
-description = "CareerGraph: classify JD lines as worth checking against a resume (training + evaluation)"
+version = "0.5.0"
+description = "CareerGraph v5 JD line classifier: training pipeline steps, evaluation, MLflow tracking"
 requires-python = ">=3.11"
+# Training itself also needs torch + transformers. They are not locked here: the training image
+# (cloud/line_classifier_train/Dockerfile) brings CUDA PyTorch, and CI installs the CPU build.
 dependencies = [
-    "scikit-learn>=1.4",
-    "numpy>=1.26",
-    "scipy>=1.11",
-    "joblib>=1.3",
-    "wandb>=0.17",
-    # for label_llm.py / export_lines.py (shared LLM client and schemas)
-    "pydantic>=2.6",
-    "openai>=1.40",
-    "google-auth>=2.30",
-    "requests>=2.31",
+    "numpy>=1.26,<2.2",
+    "scikit-learn==1.5.2",
+    "mlflow==3.18.1",
+    "google-cloud-storage>=2.18,<4",
+    "kfp==2.16.1",
 ]
 
-[project.optional-dependencies]
-# models 2 and 3 (embedding + LR, fine-tuned transformer): uv run --project src/line-classifier --extra nn ...
-nn = [
-    "sentence-transformers>=3.0",
-    "torch>=2.4",
-    "transformers>=4.40",
-]
+[dependency-groups]
+dev = ["pytest>=8"]
 
 [tool.uv]
 package = false

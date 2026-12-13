@@ -23,7 +23,7 @@ def load_many(path: Path) -> list[dict]:
     if path.is_dir():
         return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(path.glob("*.json"))]
     if path.suffix == ".jsonl":
-        return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+        return [json.loads(x) for x in path.read_text(encoding="utf-8").split("\n") if x.strip()]
     return [json.loads(path.read_text(encoding="utf-8"))]
 
 

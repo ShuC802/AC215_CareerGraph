@@ -22,7 +22,7 @@ def test_ranks_the_other_skills():
     assert len(names) == 3
     assert not {"python", "pytorch"} & set(names)  # a skill in the request is never predicted
     assert probabilities == sorted(probabilities, reverse=True)
-    assert names[0] == "tensorflow"  # holds for the fixed 239-job snapshot
+    assert names[0] == "sql"  # holds for the fixed 239-job snapshot with aliases v0.6
 
 
 def test_rejects_a_request_without_a_known_skill():
@@ -34,7 +34,7 @@ def test_rejects_a_request_without_a_known_skill():
 def test_related_skills_for_one_job_card(monkeypatch):
     related = api.related({"requirements": [{"source_quote": "Experience with Python and PyTorch"}]})
     assert related["listed"] == ["python", "pytorch"]
-    assert [item["skill"] for item in related["often_also"]] == ["tensorflow", "sql", "deep learning"]
+    assert [item["skill"] for item in related["often_also"]] == ["sql", "tensorflow", "deep learning"]
     assert api.related({"requirements": [{"source_quote": "Strong communication"}]}) is None  # no known skill
     # A failure in the experimental line must not break the matches page.
     monkeypatch.setattr(api, "related_skills", lambda jd, catalog: 1 / 0)

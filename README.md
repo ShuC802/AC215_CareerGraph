@@ -76,7 +76,7 @@ citizenship restriction in its title, is also Needs review. Exact rules:
 Uses **your own** Google Cloud project: billing, the Vertex AI API, and the
 `gpt-oss-120b` model in Model Garden enabled. Never use a teammate's project.
 Reading the daily job data also needs read access to
-`gs://ms3_data_ingestion/careergraph` (ask the team).
+`gs://ms3-run-513900-careergraph/careergraph-v6` (ask the team).
 
 **Once** (PowerShell; replace `YOUR_PROJECT_ID`, which `gcloud projects list` shows;
 this writes a new `.env`):
@@ -86,7 +86,7 @@ gcloud auth application-default login
 gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 @"
 GCP_PROJECT_ID=YOUR_PROJECT_ID
-CAREERGRAPH_DATA_STORE=gs://ms3_data_ingestion/careergraph
+CAREERGRAPH_DATA_STORE=gs://ms3-run-513900-careergraph/careergraph-v6
 GOOGLE_APPLICATION_CREDENTIALS_FILE=$env:APPDATA\gcloud\application_default_credentials.json
 "@ | Set-Content .env
 ```
@@ -98,7 +98,7 @@ gcloud auth application-default login
 gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 cat > .env <<EOF
 GCP_PROJECT_ID=YOUR_PROJECT_ID
-CAREERGRAPH_DATA_STORE=gs://ms3_data_ingestion/careergraph
+CAREERGRAPH_DATA_STORE=gs://ms3-run-513900-careergraph/careergraph-v6
 GOOGLE_APPLICATION_CREDENTIALS_FILE=$HOME/.config/gcloud/application_default_credentials.json
 EOF
 ```
@@ -173,8 +173,9 @@ Vertex AI and the job data through Workload Identity; there is no key file.
   not saved between visits.
 - **Job data quality.** Some extracted requirements are company boilerplate or
   fragments (for example "About Expedia Group" or a bare salary number). They
-  come from the requirement parser in the daily pipeline; the boilerplate
-  filter in `src/api-service/boilerplate.py` removes the known patterns only.
+  come from the requirement parser in the daily pipeline (v6 since MS5), which
+  decides which posting lines are requirements; the API no longer filters them
+  a second time.
 - **Experience level** is often not stated in a posting; such jobs are listed as
   entry level, and the card says so.
 - **Location** is free text; non-US postings get a warning on the card rather

@@ -49,15 +49,14 @@ recommendation quality, which still needs the online model.
 | Several API pods (Kubernetes) | `test_offline_flow.py`: a run finished on one pod is answered by another (local files deleted, shared store kept); a run that crashes shows "failed" on every pod instead of hanging. `test_worker.py`: the Cloud Tasks worker refuses unknown runs, finishes a queued run once, and reports a crash with HTTP 500 so the task is retried |
 | LLM client over real HTTP | `shared/tests/test_llm_client_http.py`: a local server that speaks the OpenAI chat format, through the real `openai` library. Request fields and auth header, cache (no second request), settings change the cache key, 429 and 500 retried, 400 not retried, empty answers asked again, cut-off or non-JSON answers fail clearly and are not cached |
 | Command-line tools and data contracts | `src/recommender/tests/test_command_line.py` (report.py as the API runs it: ranked report, `.jsonl` input, missing requirements and contradictory results refused; all 13 fixture resumes get a valid report), `shared/tests/test_schema_validate.py` (examples pass; a quote not in the posting, files about different jobs, and a bad field are refused), `src/resume-extractor/tests/test_run_batch_checks.py` (the extraction scorer: an injected skill, lost lines, wrong counts and wrong employment types are reported) |
-| Shared infrastructure | `shared/tests/test_job_store.py` (snapshot import, hash checks, saved parses), `test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
+| Shared infrastructure | `shared/tests/test_llm_client.py` (JSON parsing, cache, rate-limit backoff with a fake client) |
 | API | `src/api-service/tests/test_app.py` (endpoints, validation, progressive results; the plan across jobs counts only trusted jobs within reach; the non-US location warning is checked against every location in the baseline jobs), `test_offline_flow.py` (full sample run end to end, saved-run reuse, upload refusal, mode switch), `test_skill_predictions.py` (related-skills routes and the card line) |
-| Boilerplate filter | `src/api-service/tests/test_boilerplate.py`: 16 real boilerplate quotes are removed, 8 real requirements that share words with them are kept; `test_offline_flow.py` checks no boilerplate reaches the matcher |
 | Job catalog releases | `src/api-service/tests/test_release_flow.py`: the app reads jobs from a published release (`CAREERGRAPH_DATA_STORE`), pins it per request, rejects tampered files; related skills are fitted on the release, and a release too small to fit gives no related skills and the fit is tried only once; see `src/api-service/RELEASE_CONTRACT.md` |
 | Frontend components | `src/frontend-app/app.test.mjs` (12 tests): job card (action, coverage, notes, related skills), plan panel (counts, empty state, offline sentence), matches page (stage name, error, when the plan is shown, saved result), preferences (role and level required), resume step (PDF/DOCX up to 10 MB, upload disabled offline). The polling in `App` is covered only by the browser tests |
 | Browser | `tests/e2e/test_user_flow.py`: continue is blocked until a resume is chosen; offline banner shown; role and level are required; the sample resume produces job cards with a valid action badge and job link; the plan across jobs (or its empty state) appears when matching is complete; going back keeps preferences |
 | Pipelines | `src/job-pipeline/tests/` (including Workday source retrieval and lifecycle/quality-gate regression), `cloud/line_classifier_train/test_steps.py`, `src/skill-factor/tests/`, plus compiling both Vertex AI pipeline definitions |
 | Classifier serving | `cloud/line_classifier_serve/test_server.py` (real local HTTP server with a fake model; request validation and prediction response; no model weights or cloud calls) |
-| Classifier client | `src/job-pipeline/tests/test_classifier.py` (real fake HTTP endpoints, bounded retries, complete source validation, model-aware cache, optional backup, concurrent cache writes); [client guide](src/job-pipeline/CLASSIFIER.md) |
+| Classifier client | `src/job-pipeline/tests/test_classifier.py` (real fake HTTP endpoints, bounded retries, v5 line validation, model-aware cache, optional backup, concurrent cache writes, Cloud Run ID token) |
 | Prepared parsing (C) | `test_prepared_parsing.py` and `test_parsing_llm.py` in pipeline tests: authoritative queue, frozen versions, resume/reuse, carry-forward, mixed failures, actual worker termination/crash, level policy and real OpenAI-compatible fake HTTP; adapters are test-only, with production D intentionally absent. [Guide](src/job-pipeline/PARSING.md) |
 
 Tests that need PostgreSQL with pgvector are skipped locally unless
@@ -192,12 +191,13 @@ screenshot to `e2e-artifacts/`.
 
 ## Continuous integration and deployment (CI/CD)
 
-Two workflows in `.github/workflows/`:
+Three workflows in `.github/workflows/`:
 
 | Workflow | When | What |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | every pull request (and each new push to it), manually from any branch | checks only; no credentials, no model calls, nothing published |
 | [`cd.yml`](.github/workflows/cd.yml) | every push (merge) to `main`, manually | runs `ci.yml` on the merged code, then builds, pushes and deploys |
+| [`retrain.yml`](.github/workflows/retrain.yml) | merges to `main` that change classifier data or code, manually | the ML workflow: retrains on Vertex AI, deploys the model only if it passes the gate (see below) |
 
 **`ci.yml`** has three parallel jobs:
 
@@ -235,9 +235,14 @@ trust limited to `main` of this repository): `bash scripts/setup_cicd_gcp.sh
 <PROJECT_ID>`, then add the repository variables it prints. `main` is protected:
 changes arrive by pull request, and the `ci.yml` checks must pass before merging.
 
-The separate `.github/workflows/preprocess.yml` publishes preprocessing images
-and pipeline specs on `ms4-jasper`. Its tests retain the Workday and lifecycle
-coverage; the general CI above remains offline and does not publish resources.
+[`retrain.yml`](.github/workflows/retrain.yml) is the ML workflow: when new
+training data or classifier code is merged into `main` (or by hand), it builds
+the training image and runs the Vertex pipeline prepare → baseline → train →
+evaluate (gate) → register → deploy. Only a model that passes the gate is
+deployed, and the live classifier service is checked afterwards. Details:
+[cloud/line_classifier_train/README.md](cloud/line_classifier_train/README.md).
+Its cloud steps use a separate GitHub identity in the pipeline's project; `ci.yml`
+stays offline and publishes nothing.
 
 The lifecycle suite covers closure confirmation, failed-source text retention,
 old-run migration, complete queues for missing jobs, quality-gate pointer

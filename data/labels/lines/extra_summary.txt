@@ -1,9 +1,0 @@
-extra-export-v2: pool 3802 jobs -> 2834 after cleaning -> sampled 300
-HTML cleaned in 2318 pool descriptions; lines still containing tags: 0
-dropped: title outside data / ML / analytics roles 639, duplicate text 200, overlap: same ATS id as snapshot 94, overlap: near-duplicate text of a snapshot job 27, overlap: same company + title as snapshot 4, longer than 120 lines 4
-eligible early-career titles: 120; other: 2714
-sampled early-career 93, other 207; companies 129
-lines 11833 (median per job 38)
-providers: {'greenhouse': 201, 'ashby': 70, 'lever': 18, 'smartrecruiters': 11}
-example early-career titles: Business Development Associate, AI Labs; Machine Learning Engineering Intern; 2027 Summer Intern, MS/PhD, Software Engineer, ML Frameworks and Efficiency; Machine Learning Intern (PhD) - Summer 2027; 2027 Summer Intern, MS/PhD, ML Systems & Behavior Discovery; Machine Learning Intern 2027 (Dublin); PhD Machine Learning Software Engineer Intern (Summer 2027); Data Scientist, Intern
-example other titles: ML Software Engineer, Routing; Senior Machine Learning Engineer, Trust; Integrated Marketing Manager, AI Impact ; Senior Machine Learning Programmer; WFM Resource Management & Analytics; Software Engineer, AI/ML Infrastructure; Staff Machine Learning Engineer(TLM), Driver Understanding and Evaluation; Sr. Product Manager, Databricks AI

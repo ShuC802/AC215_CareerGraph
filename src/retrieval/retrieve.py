@@ -45,7 +45,7 @@ def load_catalog(jobs_path: Path | None = None, jds_path: Path | None = None) ->
     jobs_path = jobs_path or JOBS
     jds_path = jds_path or JDS
     jobs = json.loads(jobs_path.read_text(encoding="utf-8-sig"))
-    jds = {j["job_id"]: j for line in jds_path.read_text(encoding="utf-8-sig").splitlines()
+    jds = {j["job_id"]: j for line in jds_path.read_text(encoding="utf-8-sig").split("\n")
            if line.strip() for j in [json.loads(line)]}
     if len(jobs) != len(jds) or len({j["job_id"] for j in jobs}) != len(jobs):
         raise ValueError("Job and parsed-JD snapshots have different or duplicate IDs")
@@ -112,7 +112,7 @@ def embed(value: str, task: str, project: str, title: str | None = None) -> tupl
 def load_index(path: Path = INDEX) -> dict[str, dict]:
     if not path.exists():
         raise FileNotFoundError(f"No job vectors at {path}; run retrieve.py prepare first")
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").split("\n") if line.strip()]
     index = {row["job_id"]: row for row in rows}
     if len(index) != len(rows):
         raise ValueError("Duplicate job vector IDs")

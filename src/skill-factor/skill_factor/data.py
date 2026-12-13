@@ -112,7 +112,7 @@ def load_deduplicated_records(
 
     raw_jobs = json.loads(jobs_path.read_text(encoding="utf-8"))
     jds_by_id: dict[str, dict[str, Any]] = {}
-    for line in jds_path.read_text(encoding="utf-8").splitlines():
+    for line in jds_path.read_text(encoding="utf-8").split("\n"):
         if line.strip():
             row = json.loads(line)
             jds_by_id[row["job_id"]] = row

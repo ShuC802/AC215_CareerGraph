@@ -16,7 +16,7 @@ from .parse_level import infer_level
 from .parse_storage import ParseStore, optional_json, put_once
 
 from models import JDRequirements
-from union_parser import parse_union
+import v6_pipeline
 from llm_client import _vertex_token, parse_json
 
 
@@ -108,8 +108,9 @@ class BoundedLLM:
         from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 
         kwargs = {"response_format": {"type": "json_object"}} if os.getenv("LLM_JSON_MODE", "0") == "1" else {}
-        if os.getenv("LLM_REASONING_EFFORT"):
-            kwargs["reasoning_effort"] = os.environ["LLM_REASONING_EFFORT"]
+        # Per call: the middle band uses the model's default effort, the parser "low".
+        if config.get("reasoning_effort"):
+            kwargs["reasoning_effort"] = config["reasoning_effort"]
         for index in range(self.config.max_attempts):
             remaining = self.deadline - time.monotonic()
             if remaining <= 0:
@@ -169,25 +170,44 @@ def materialize(attempt, job, record, *, status, key):
     result = rebound(job, record)
     result_key = attempt.save(_result_name(result), result.model_dump())
     level_key = attempt.save("level", infer_level(job["title"], result))
+    facts_key = attempt.save("job_facts", record.get("extras") or {"job_facts": []})
     attempt.save("provenance", {"origin_attempt_key": record.get("origin_attempt_key"),
                                "score_cache_key": record.get("score_cache_key"),
                                "selection_key": record.get("selection_key")})
     return {"status": status, "cache_key": key, "result_key": result_key, "level_key": level_key,
+            "facts_key": facts_key,
             "format": record_format(record), "classifier_model": record["classifier_model"],
             "result_identity": record["identity"], **review(result)}
 
 
+def make_ask(llm, model: str, effort: str | None, tries: int = 2):
+    """messages -> dict for select_v5 / parser_v6: one JSON object from the model's reply."""
+    def ask(messages):
+        system, user = messages[0]["content"], messages[1]["content"]
+        for attempt in range(tries):
+            response = llm.generate_content(model=model, contents=user,
+                                            config={"system_instruction": system, "reasoning_effort": effort})
+            try:
+                value = parse_json(response.text)
+            except ValueError:
+                value = None
+            if isinstance(value, dict):
+                return value
+        raise ValueError("LLM reply was not a JSON object")
+    return ask
+
+
 def _parse_fresh(job, config, attempt, deadline, scored):
-    """Run the configured parser; returns (result, format, selection trace)."""
+    """v5 selection + parser v6.3; returns (JDRequirements, extras saved next to the result)."""
     llm = BoundedLLM(config, attempt, deadline)
-    source = SimpleNamespace(**job)
     attempt.event("parser")
-    result, trace = parse_union(source, llm, model=config.model,
-                                predictions=None if scored is None else scored.predictions,
-                                threshold=config.threshold, rescue_reasons=config.rescue_reasons)
-    attempt.save("selection", {"parser": config.parser, "threshold": config.threshold,
-                               "rescue_reasons": list(config.rescue_reasons), "lines": trace})
-    return result, "jd_requirements"
+    out = v6_pipeline.run(job, scored.predictions,
+                          make_ask(llm, config.model, v6_pipeline.SELECT_EFFORT),
+                          make_ask(llm, config.model, v6_pipeline.PARSER_EFFORT))
+    attempt.save("selection", {"parser": config.parser, "bands": out["bands"], "lines": out["selection"]})
+    extras = {"job_facts": out["job_facts"], "new_names": out["new_names"],
+              "parser_calls": out["parser_calls"], "quotes_mapped": out["quotes_mapped"]}
+    return out["jdreq"], extras
 
 
 def process_job(store, job, config, identity, models, attempt):
@@ -215,13 +235,15 @@ def process_job(store, job, config, identity, models, attempt):
         if cached is not None:
             return materialize(attempt, job, cached, status="reused", key=cache_key(job, identity, model))
     attempt.event("selection")
-    result, output_format = _parse_fresh(job, config, attempt, deadline, scored)
+    result, extras = _parse_fresh(job, config, attempt, deadline, scored)
+    output_format = "jd_requirements"
     attempt.save(_result_name(result), result.model_dump())
+    facts_key = attempt.save("job_facts", extras)
     attempt.event("validation")
     validate_result(job, result.model_dump())
     record = {"schema_version": 2, "format": output_format, "job_id": job["job_id"],
               "content_hash": job["content_hash"], "identity": identity, "classifier_model": model,
-              "result": result.model_dump(),
+              "result": result.model_dump(), "extras": extras,
               "created_at": datetime.now(timezone.utc).isoformat()}
     record.update(origin_attempt_key=attempt.prefix,
                   score_cache_key=None if scored is None else scored.cache_key,
@@ -237,6 +259,7 @@ def process_job(store, job, config, identity, models, attempt):
     return {"status": "parsed", "cache_key": key,
             "result_key": f"{attempt.prefix}/{_result_name(result)}.json",
             "level_key": attempt.save("level", infer_level(job["title"], result)),
+            "facts_key": facts_key,
             "format": output_format, "classifier_model": model, "result_identity": identity,
             **review(result)}
 

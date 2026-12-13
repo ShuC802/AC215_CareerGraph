@@ -325,15 +325,11 @@ Known limitations:
 * Jobs without an explicit level are published as `new_grad`; the original basis
   is kept in the release's `job_levels.jsonl`, and those job cards say that the
   experience level was not confirmed.
-* Employer boilerplate kept by the parser (equal-opportunity and accommodation
-  notices, pay ranges, benefits; about 37% of postings, already in the MS2
-  parser) is removed by a phrase filter in the API before matching
-  (`src/api-service/boilerplate.py`; removals are saved per run in
-  `boilerplate_removed.json`). This is a temporary safety net. The line
-  classifier alone admits far less noise (19 noise lines versus 233 for the MS2
-  rules on the 36 reviewed test postings), but the union parser never lets it
-  veto lines the rules keep, to avoid losing requirements. Letting the classifier
-  veto very low-scoring lines, after measuring the recall cost, is planned for MS5.
+* Employer boilerplate (equal-opportunity notices, pay ranges, benefits) was
+  removed in MS4 by a temporary phrase filter in the API. In MS5 the v6 parser in
+  the daily pipeline decides which lines are requirements, and the API filter was
+  removed. For reference, the line classifier alone admitted far less noise than
+  the MS2 rules (19 noise lines versus 233 on the 36 reviewed test postings).
 * Recommendation quality depends on JD parsing; postings with no extractable
   required requirements are shown as *Needs review* with a warning.
 

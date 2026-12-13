@@ -3,3 +3,8 @@
 # not formatting preferences. Line length is not enforced.
 target-version = "py311"
 extend-exclude = ["src/frontend-app/vendor"]
+
+[lint.per-file-ignores]
+# Copied byte for byte from the notebooks that produced the v6 benchmark; kept unedited on purpose.
+"src/jd-parser/cg_v5.py" = ["E401"]
+"src/jd-parser/parser_v6.py" = ["E402", "E702"]

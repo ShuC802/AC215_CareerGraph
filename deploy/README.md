@@ -13,7 +13,7 @@ Internet ──► https://<global IP with dashes>.sslip.io ──► Ingress (G
                      Service "api" (internal only, port 8000)
                               │
                      api pods ×1+ ──► Vertex AI (LLM, embeddings)
-                         │      ──► gs://ms3_data_ingestion/careergraph   job releases (read only)
+                         │      ──► gs://ms3-run-513900-careergraph/careergraph-v6   job releases (read only)
                          └──────► gs://<project>-careergraph-runs/runs    run status + results, shared by all api pods
 ```
 
@@ -28,7 +28,7 @@ Internet ──► https://<global IP with dashes>.sslip.io ──► Ingress (G
 
 **Live deployment:** project `careergraph-511700`, cluster `careergraph` in
 `us-central1`, public URL **https://8-232-64-172.sslip.io** (HTTPS, see [HTTPS address](#https-address)). Job data is read from the
-pipeline's bucket in another project (`ms3_data_ingestion`, read-only grant).
+pipeline's bucket in another project (`ms3-run-513900-careergraph`, read-only grant).
 
 **Cost.** One api pod (1 CPU, 2 GB) and one frontend pod cost about $1.6 a day,
 plus about $0.6 for the load balancer; the cluster fee is covered by Google's
