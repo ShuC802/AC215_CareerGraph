@@ -63,6 +63,24 @@ def check_inputs(match: dict, jd: dict, resume: dict) -> list[str]:
 
 # ---------------------------------------------------------------- per job notes
 
+def resume_lines(resume: dict) -> dict[str, str]:
+    """Text of every citable resume line by id: bullets, job headers, education."""
+    text_of = {e["id"]: e["source_text"] for e in resume["evidence"]}
+    text_of.update({e["id"]: e["source_text"] for e in resume["experience"]})
+    text_of.update({e["id"]: e["source_text"] for e in resume["education"]})
+    return text_of
+
+
+def already_named(names: list[str], ids: list[str], text_of: dict[str, str]) -> bool:
+    """True when a cited resume line already uses one of the names ("deploy" in "deployed it").
+
+    Then "use the word ..." would ask for a word that is already there. Matching starts at a
+    word boundary, so "ML" is not found in "HTML" but "deploy" is found in "deployed"."""
+    lines = [text_of[i].lower() for i in ids if i in text_of]
+    return any(re.search(r"(?<![a-z0-9])" + re.escape(name.lower()), line)
+               for name in names if name for line in lines)
+
+
 def label(quote: str, words: int = 12) -> str:
     """Short name for a requirement; the full JD text stays in the cited requirement."""
     w = quote.replace("Bonus:", "").split()
@@ -77,9 +95,7 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
     norm = normalizer or Normalizer()
     req = {q["id"]: q for q in jd["requirements"]}
     ev_by_id = {e["id"]: e for e in resume["evidence"]}
-    text_of = {e["id"]: e["source_text"] for e in resume["evidence"]}
-    text_of.update({e["id"]: e["source_text"] for e in resume["experience"]})
-    text_of.update({e["id"]: e["source_text"] for e in resume["education"]})
+    text_of = resume_lines(resume)
     notes = []
     duties, has_req = duty_ids(jd), has_required(jd)
 
@@ -159,13 +175,20 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
                     unchecked.append(r)
                     continue
                 if unnamed(r) and st in ("supported", "partial"):
-                    # The work is there under another name: say so in the posting's words.
-                    kinds.add("reframe")
-                    word = " or ".join(x["raw"] for x in req[rid]["skills_any_of"])
-                    parts.append(f"you show this in {quoted(ids)} ({r['reason'].rstrip('.')}) → "
-                                 f"use the word \"{word}\" in that bullet")
-                    cites += [rid] + ids
-                    continue
+                    names = [x["raw"] for x in req[rid]["skills_any_of"]]
+                    if not already_named(names, ids, text_of):
+                        # The work is there under another name: say so in the posting's words
+                        # (one word; for "ETL or ELT or Apache Airflow" the first one).
+                        kinds.add("reframe")
+                        parts.append(f"you show this in {quoted(ids)} ({r['reason'].rstrip('.')}) → "
+                                     f"use the word \"{names[0]}\" in that bullet")
+                        cites += [rid] + ids
+                        continue
+                    if st == "supported":           # the line already names it: nothing to change
+                        parts.append(f"{names[0]} ✓ ({', '.join(ids[:2])})")
+                        cites += [rid] + ids
+                        continue
+                    # partial and already named: the usual "partly shown" note below
                 if unnamed(r) and st == "insufficient":
                     kinds.add("build")
                     word = " or ".join(x["raw"] for x in req[rid]["skills_any_of"])
@@ -303,6 +326,7 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
     Most JD lines reach the LLM as free text with no skills_any_of. For a line the LLM did not find
     supported, the skills are read from its text, so "Proficiency in SQL" counts as SQL in every job."""
     idx = SkillIndex(resume, normalizer)
+    text_of = resume_lines(resume)
     fixes, skills, caps, shared = {}, {}, {}, {}
     # Names are shown as the resume spells them, else as the first posting does ("SQL", not the table's "sql").
     spelling = {normalizer.canonical(s["raw"]): s["raw"] for s in resume["skills_listed"]}
@@ -322,7 +346,8 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
                 for x in q["skills_any_of"]:
                     spelling.setdefault(normalizer.canonical(x["raw"]), x["raw"])
                 if r["method"] == "llm" and r["status"] in ("supported", "partial") and r["reason"] != NO_JUDGMENT:
-                    fixes.setdefault(name, []).append(where)        # done under another name: use the word
+                    if not already_named([x["raw"] for x in q["skills_any_of"]], r["evidence_ids"], text_of):
+                        fixes.setdefault(name, []).append(where)    # done under another name: use the word
                 elif r["status"] == "insufficient":
                     skills.setdefault(name, []).append(where)       # nowhere, or only in the Skills section
                 continue
