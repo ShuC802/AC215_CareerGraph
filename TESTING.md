@@ -196,7 +196,7 @@ Two workflows in `.github/workflows/`:
 
 | Workflow | When | What |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | every pull request, every push to a branch other than `main`, manually | checks only; no credentials, no model calls, nothing published |
+| [`ci.yml`](.github/workflows/ci.yml) | every pull request (and each new push to it), manually from any branch | checks only; no credentials, no model calls, nothing published |
 | [`cd.yml`](.github/workflows/cd.yml) | every push (merge) to `main`, manually | runs `ci.yml` on the merged code, then builds, pushes and deploys |
 
 **`ci.yml`** has three parallel jobs:
