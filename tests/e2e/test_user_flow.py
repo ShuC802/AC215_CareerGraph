@@ -136,6 +136,24 @@ def open_sample_result(home: Page, jobs: list[dict], plan: dict, skills: list[st
     home.get_by_role("button", name="View matches").click()
 
 
+def test_guided_practice_for_all_jobs_includes_skills_beyond_the_plan(home: Page):
+    jobs = [{"job_id": "a", "title": "Analyst", "company": "Acme", "action": "build", "notes": []}]
+    skills = ["PyTorch", "TensorFlow", "XGBoost", "LightGBM", "visualization", "SQL", "Git"]
+    items = [{"label": skill, "kind": "skill", "required_in": 1, "jobs": jobs} for skill in skills[:5]]
+    open_sample_result(home, jobs, {"within_reach": 1, "to_build": items, "show_on_resume": []}, skills)
+    home.route("**/practice", lambda route: route.fulfill(json={"question": "How do you create a branch?"}))
+    home.get_by_role("tab", name="Learn & practice").click()
+    skill = home.get_by_role("combobox", name="Skill")
+    expect(skill.locator('optgroup[label="From your plan"] option')).to_have_text(skills[:5])
+    expect(skill.locator('optgroup[label="More skills from your matches"] option')).to_have_text(["Git", "SQL"])
+    skill.select_option(value="Git")
+    with home.expect_request("**/practice") as sent:
+        home.get_by_role("button", name="Start practice").click()
+    body = sent.value.post_data_json
+    assert body["mode"] == "learn" and body["topic"] == "Git"
+    assert "job_id" not in body
+
+
 def test_guided_practice_keeps_teaching_until_the_learner_wraps_up(home: Page):
     jobs = [{"job_id": "a", "title": "Analyst", "company": "Acme", "action": "build", "notes": []}]
     open_sample_result(home, jobs, {"within_reach": 1, "to_build": [], "show_on_resume": []}, ["Git"])

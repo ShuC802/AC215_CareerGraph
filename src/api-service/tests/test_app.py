@@ -214,8 +214,11 @@ def test_plan_uses_only_trusted_jobs_within_reach(monkeypatch):
                            gap("rust", where("e")), gap("airflow", where("b")), gap("spark", where("b"), where("a")),
                            {"name": "Build dashboards", "kind": "capability",
                             "jobs": [where("a"), where("a", "preferred")]}]}
-    result = api.plan(report, ["a", "b"], {job["job_id"]: job for job in jobs})
-    assert api.view(report)["plan"] == result
+    full = api.plan(report, ["a", "b"], {job["job_id"]: job for job in jobs})
+    result = api.plan_preview(full)
+    overview = api.view(report)
+    assert overview["plan"] == result
+    assert overview["practice_skills"] == ["spark", "airflow", "dbt", "aws", "go", "scala", "sql"]
     assert result["within_reach"] == 2
     assert result["show_on_resume"] == [{"label": "sql", "required_in": 1, "jobs": [
         {"job_id": "a", "company": "Co a", "title": "Data Scientist", "priority": "required"},
@@ -348,6 +351,7 @@ def test_job_plan_keeps_its_own_skills_and_ids_beyond_overview_limit(monkeypatch
     report["jobs"][2]["notes"] = [{"type": "reframe", "text": "Describe the scale.", "cites": ["R3", "E1.1"]}]
     result = api.view(report)
     assert result["plan"]["more_to_build"] == 1
+    assert result["practice_skills"] == ["AWS", "Excel", "Git", "Java", "Python", "SQL", "Spark"]
     first, second, outside = result["jobs"]
     assert len(first["plan"]["to_build"]) == 6
     assert first["plan"]["to_build"][-1]["label"] == "SQL"
@@ -357,6 +361,16 @@ def test_job_plan_keeps_its_own_skills_and_ids_beyond_overview_limit(monkeypatch
     assert outside["plan"]["to_build"] == []
     assert outside["notes"] == report["jobs"][2]["notes"]
     assert "Spark" in outside["listed_skills"]
+
+
+def test_overview_practice_includes_postings_beyond_displayed_cards(monkeypatch):
+    report = _catalog(monkeypatch, ["Alpha", "Alpha"])
+    monkeypatch.setattr(api, "related", lambda jd, catalog=None: {
+        "listed": ["SQL"] if jd["job_id"] == "j0" else ["sql", "Python"],
+        "often_also": [{"skill": "Git"}]})
+    result = api.view(report)
+    assert result["showing"] == 1
+    assert result["practice_skills"] == ["SQL", "Python"]
 
 
 def test_older_saved_plan_preserves_each_jobs_priority(client, monkeypatch):

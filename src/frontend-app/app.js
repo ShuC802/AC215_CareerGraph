@@ -422,7 +422,19 @@ function Exchange({ turn, speaker }) {
     turn.answer && h('div', { className:'user-message' }, h('strong', null, 'You'), h('p', null, turn.answer)));
 }
 
-function PracticePanel({ skills, roles, mode, topic, jobId, onChoice, runId, offline }) {
+function skillOptions(skills, overviewPlan) {
+  const option = label => h('option', { key:label }, label);
+  if (!overviewPlan) return skills.map(option);
+  const visible = new Set([...overviewPlan.to_build, ...overviewPlan.show_on_resume].map(item => item.label));
+  const first = skills.filter(skill => visible.has(skill));
+  const more = skills.filter(skill => !visible.has(skill)).sort((a, b) => a.localeCompare(b));
+  if (!first.length || !more.length) return [...first, ...more].map(option);
+  return h(React.Fragment, null,
+    h('optgroup', { label:'From your plan' }, first.map(option)),
+    h('optgroup', { label:'More skills from your matches' }, more.map(option)));
+}
+
+function PracticePanel({ skills, overviewPlan, roles, mode, topic, jobId, onChoice, runId, offline }) {
   const [history, setHistory] = useState([]);
   const [reply, setReply] = useState(null);
   const [recap, setRecap] = useState(null);
@@ -492,7 +504,7 @@ function PracticePanel({ skills, roles, mode, topic, jobId, onChoice, runId, off
         roles.map(job => h('option', { key:job.job_id, value:job.job_id }, job.company + ' · ' + job.title)))) :
       h('label', { className:'topic' }, 'Skill',
         h('select', { value:topic, disabled:busy, onChange:e => onChoice({ mode, skill:e.target.value }) },
-          skills.map(label => h('option', { key:label }, label)))),
+          skillOptions(skills, overviewPlan))),
     demo || h('p', { className:'note' }, 'The AI coach receives your topic and recent messages',
       jobId && ', plus the job title and listed skills', '. Leave out personal details.'),
     alert,
@@ -623,7 +635,8 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
             onResume:resumeReady && (job => navigate('resume', job)) })),
       canPractice && h('div', { id:'panel-practice', role:'tabpanel', 'aria-labelledby':'tab-practice',
         hidden:shown !== 'practice' }, h(PracticePanel, { key:JSON.stringify([selectedId, mode, jobId, topic]),
-          skills, roles, mode, topic, jobId, onChoice:next => setChoice({ ...choice, ...next }), runId:run?.run_id, offline })),
+          skills, overviewPlan:selected ? null : result.plan, roles, mode, topic, jobId,
+          onChoice:next => setChoice({ ...choice, ...next }), runId:run?.run_id, offline })),
       resumeReady && h('div', { id:'panel-resume', role:'tabpanel', 'aria-labelledby':'tab-resume',
         hidden:shown !== 'resume' }, h(ResumePanel, { key:selectedId, resume:result.resume, offline, jobs:result.jobs, selected })),
       h('div', { id:'panel-jobs', role:showTabs ? 'tabpanel' : null, 'aria-labelledby':showTabs ? 'tab-jobs' : null,

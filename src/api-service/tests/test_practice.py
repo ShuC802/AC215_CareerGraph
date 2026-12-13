@@ -36,6 +36,7 @@ def test_practice_skills_prioritize_named_plan_skills_and_skip_sentences():
             "show_on_resume": [{"label": "Git"}, {"label": "SQL"}, {"kind": "capability", "label": "Lead teams"}]}
     jobs = [{"title": "Data Analyst", "related_skills": {"listed": ["SQL", "Python"]}}, {"title": "Data Analyst"}]
     assert api.practice_skills(plan, jobs) == ["SQL", "Git"]
+    assert api.practice_skills(plan, jobs, overview=True) == ["SQL", "Git", "Python"]
     assert api.practice_skills({}, jobs[1:]) == []
 
 
@@ -50,12 +51,13 @@ def test_practice_uses_listed_skills_when_only_prose_is_saved(monkeypatch, model
     monkeypatch.setattr(api, "read_result", lambda run_id: {"phase": "complete", "jobs": jobs, "plan": plan})
     monkeypatch.setenv("CAREERGRAPH_OFFLINE", "1")
     result = client.get(URL.replace("/practice", "/result")).json()
-    assert result["practice_skills"] == ["Python", "SQL", "C++", "Spark", "R"]
+    assert result["practice_skills"] == ["Python", "SQL", "C++", "Spark", "R", "Excel"]
     assert result["jobs"][0]["practice_skills"] == []
     assert result["jobs"][1]["practice_skills"] == ["SQL", "Python"]
-    for label in labels + ["Git", "Excel", "ML Intern", "Engineer"]:
+    for label in labels + ["Git", "ML Intern", "Engineer"]:
         assert client.post(URL, json={**START, "topic": label}).status_code == 422
     assert client.post(URL, json={**START, "topic": "Python"}).status_code == 200
+    assert client.post(URL, json={**START, "topic": "Excel"}).status_code == 200
     model.assert_not_called()
 
 

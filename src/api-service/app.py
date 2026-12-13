@@ -222,10 +222,17 @@ def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = 
         return sorted(found, key=lambda entry: (-entry["required_in"], -len(entry["jobs"]),
                                                 entry.get("kind") == "capability", entry["label"]))
 
-    show, build = items("show_on_resume"), items("to_build")
-    limit = max(len(show), len(build)) if focused else PLAN_SIZE
-    return {"within_reach": len(reach), "show_on_resume": show[:limit], "to_build": build[:limit],
-            "more_show_on_resume": max(0, len(show) - limit), "more_to_build": max(0, len(build) - limit)}
+    return {"within_reach": len(reach), "show_on_resume": items("show_on_resume"), "to_build": items("to_build"),
+            "more_show_on_resume": 0, "more_to_build": 0}
+
+
+def plan_preview(full: dict) -> dict:
+    """Keep the overview checklist short without limiting the skills available for practice."""
+    preview = full.copy()
+    for section in ("show_on_resume", "to_build"):
+        preview[section] = full[section][:PLAN_SIZE]
+        preview["more_" + section] = len(full[section]) - len(preview[section])
+    return preview
 
 
 def resume_lines(report: dict, cards: list[dict], duties: set) -> dict | None:
@@ -304,14 +311,19 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "match_score": advice.get("match_score") if assessable else None,
                       "notes": [note for note in advice["notes"] if pay.isdisjoint(note.get("cites", []))],
                       "more_notes": advice["more_notes"],
+                      "listed_skills": list(dict.fromkeys(
+                          skill["raw"] for req in jd["requirements"] if req.get("kind") == "skill"
+                          for skill in req.get("skills_any_of") or [])),
                       "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
     # Jobs judged on stated requirements first; a posting with no requirements is scored on its
     # duties, which reads higher than it is, so it follows them (same action, lower place).
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["job_id"] in duty_only, item["rank"]))
     resume = resume_lines(report, cards, duties)
-    cards = one_per_company(cards)
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
+    full = plan(report, reach, by_id, duties)
+    skills = practice_skills(full, cards, overview=True)
+    cards = one_per_company(cards)
     for card in cards:
         job_id = card["job_id"]
         card["plan"] = plan(report, [job_id] if job_id in reach else [], by_id, duties, focused=True)
@@ -321,12 +333,10 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
             quotes = list(dict.fromkeys(requirements[c] for c in note.get("cites", []) if c in requirements))
             if quotes and note.get("text"):
                 card["notes"][i] = {**note, "quotes": quotes}
-        card["listed_skills"] = list(dict.fromkeys(
-            skill["raw"] for req in jds[job_id]["requirements"] if req.get("kind") == "skill"
-            for skill in req.get("skills_any_of") or []))
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
-            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id, duties),
+            "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan_preview(full),
+            "practice_skills": skills,
             "skill_model": skill_model(catalog) if cards else None, "resume": resume}
 
 
@@ -620,7 +630,8 @@ def get_run(run_id: str) -> dict:
 def get_result(run_id: str) -> dict:
     result = read_result(run_id)
     if result.get("phase") == "complete" and result.get("plan"):
-        result["practice_skills"] = practice_skills(result["plan"], result["jobs"])
+        if "practice_skills" not in result:  # Older cloud results only have the displayed cards and plan.
+            result["practice_skills"] = practice_skills(result["plan"], result["jobs"], overview=True)
         for job in result["jobs"]:
             # Cloud results saved before per-job plans still have card notes and listed skills.
             if "plan" not in job:

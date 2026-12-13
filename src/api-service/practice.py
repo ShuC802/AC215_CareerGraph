@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 import llm_client
 
 
-def listed_skills(jobs: list[dict]) -> list[str]:
+def listed_skills(jobs: list[dict], limit: int | None = 5) -> list[str]:
     """Count each listed skill once per posting, keeping the spelling in the posting."""
     counts = Counter()
     labels = {}
@@ -19,20 +19,28 @@ def listed_skills(jobs: list[dict]) -> list[str]:
         listed = job.get("listed_skills", []) + (job.get("related_skills") or {}).get("listed", [])
         seen = set()
         for skill in listed:
+            skill = skill.strip()
             key = skill.casefold()
-            if key not in seen and skill.strip() and len(skill) <= 500:
+            if key not in seen and skill and len(skill) <= 500:
                 labels.setdefault(key, skill)
                 counts[key] += 1
                 seen.add(key)
-    return [labels[key] for key, _ in counts.most_common(5)]
+    return [labels[key] for key, _ in counts.most_common(limit)]
 
 
-def practice_skills(plan: dict, jobs: list[dict]) -> list[str]:
-    """Prefer named plan skills. A capability can contain an entire job description sentence."""
+def practice_skills(plan: dict, jobs: list[dict], *, overview: bool = False) -> list[str]:
+    """Use named skills, never capability sentences. All jobs also includes skills already demonstrated."""
     skills = [item["label"] for item in plan.get("to_build", []) if item.get("kind") == "skill"]
     # Earlier reports omitted kind for show_on_resume, which contained only named skills.
     skills.extend(item["label"] for item in plan.get("show_on_resume", []) if item.get("kind", "skill") == "skill")
-    return list(dict.fromkeys(skill for skill in skills if skill.strip() and len(skill) <= 500)) or listed_skills(jobs)
+    if overview:
+        skills.extend(listed_skills(jobs, limit=None))
+    labels = {}
+    for skill in skills:
+        skill = skill.strip()
+        if skill and len(skill) <= 500:
+            labels.setdefault(skill.casefold(), skill)
+    return list(labels.values()) or listed_skills(jobs)
 
 
 class Turn(BaseModel):
