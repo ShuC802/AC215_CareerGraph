@@ -135,6 +135,16 @@ Autopilot adds machines for new pods by itself, so a new pod can take 1–3
 minutes to start. To keep a new count after the next `pulumi up`, also run
 `pulumi config set apiReplicas 3`.
 
+## Rollouts without errors
+
+Behind the Google load balancer, a new pod is "ready" for Kubernetes some
+seconds before the load balancer sends it traffic, and a stopping pod is
+removed from the load balancer some seconds late. The first HTTPS deploy hit
+this gap and the smoke test got HTTP 502. Three things close it: frontend pods
+wait 20 s before stopping and count as available only after 15 s
+(`preStop`, `minReadySeconds`), api pods wait 10 s before stopping, and CD
+waits for five good answers in a row from the public URL before its smoke test.
+
 ## Changing the setup
 
 Edit `__main__.py`, then `pulumi preview` (shows what would change) and `pulumi up`.

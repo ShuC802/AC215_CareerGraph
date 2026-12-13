@@ -30,9 +30,14 @@ def call(method: str, url: str, body: bytes | None = None, headers: dict | None 
     request = urllib.request.Request(url, data=body, method=method, headers=headers or {})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.status, json.loads(response.read() or b"{}")
+            status, raw = response.status, response.read()
     except urllib.error.HTTPError as error:
-        return error.code, json.loads(error.read() or b"{}")
+        status, raw = error.code, error.read()
+    try:
+        return status, json.loads(raw or b"{}")
+    except json.JSONDecodeError:
+        # e.g. a load balancer's HTML error page: fail with the status, not a JSON error
+        pytest.fail(f"{method} {url} -> HTTP {status}, not JSON: {raw[:120]!r}")
 
 
 def form(fields: dict) -> tuple[bytes, dict]:
