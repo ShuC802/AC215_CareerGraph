@@ -40,6 +40,12 @@ ROLES = {"DA", "DS", "MLE", "DE"}
 LEVELS = {"intern", "campus", "new_grad"}
 # Runs processed at the same time in one API process (each run calls the LLM; keep this small).
 POOL = ThreadPoolExecutor(max_workers=int(os.getenv("CAREERGRAPH_RUN_WORKERS", "1")))
+
+
+def match_workers() -> int:
+    """Jobs judged by the LLM at the same time within one run (CAREERGRAPH_MATCH_WORKERS, default 6).
+    Higher is faster until Vertex answers 429 (too many requests); llm_client then waits and retries."""
+    return max(1, int(os.getenv("CAREERGRAPH_MATCH_WORKERS", "6")))
 RUN_STORE_ROOT = os.getenv("CAREERGRAPH_RUN_STORE")
 RUN_STORE = ObjectStore(RUN_STORE_ROOT) if RUN_STORE_ROOT else None
 
@@ -192,6 +198,10 @@ def one_per_company(cards: list[dict], n: int = CARDS) -> list[dict]:
     return out
 
 
+def has_required_lines(jd: dict) -> bool:
+    return any(req["priority"] == "required" for req in jd["requirements"])
+
+
 def view(report: dict, catalog: Catalog | None = None) -> dict:
     """Join internal report IDs with job metadata and guard uncertain recommendations."""
     jobs, jds = catalog_rows(catalog)
@@ -225,7 +235,10 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "notes": advice["notes"], "more_notes": advice["more_notes"],
                       "related_skills": related(jd, catalog),
                       "quality_warning": " ".join(warnings) or None})
-    cards.sort(key=lambda item: (item["action"] == "needs_review", item["rank"]))
+    # Jobs judged on stated requirements first; a posting with no requirements is scored on its
+    # duties, which reads higher than it is, so it follows them (same action, lower place).
+    duty_only = {job_id for job_id, jd in jds.items() if not has_required_lines(jd) and duty_ids(jd)}
+    cards.sort(key=lambda item: (item["action"] == "needs_review", item["job_id"] in duty_only, item["rank"]))
     cards = one_per_company(cards)
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
@@ -362,7 +375,7 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
                       "--resume", str(profile_dir / "resume_profile.json"),
                       "--preferences", str(folder / "preferences.json"),
                       "--jobs", str(catalog.jobs), "--jd", str(shortlist_path),
-                      "--out", str(matches), "--workers", "2"]
+                      "--out", str(matches), "--workers", str(match_workers())]
         if offline:
             match_args.append("--offline")  # LLM-routed requirements are reported as not checked
         if "context" in retrieval:
