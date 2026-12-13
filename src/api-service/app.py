@@ -28,7 +28,7 @@ from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
 from jd_sections import duty_ids  # noqa: E402  (on the path via recommender)
 from role_concepts import role_of  # noqa: E402
 from skill_predictions import model_summary, related_skills, router as skill_predictions_router  # noqa: E402
-from practice import PracticeRequest, practice_topics, practice_turn  # noqa: E402
+from practice import PracticeRequest, practice_skills, practice_turn  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
@@ -182,13 +182,15 @@ def display_priority(entry: dict, duties: set) -> str:
     return "duty" if (entry["job_id"], entry["requirement_id"]) in duties else entry["priority"]
 
 
-def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = frozenset()) -> dict:
+def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = frozenset(), *,
+         focused: bool = False) -> dict:
     """The recommender's cross-job lists, limited to `reach`: jobs within reach that the cards also trust.
 
     One entry per job (required wins over preferred, then duty), jobs in rank order, most-required items first.
     A job entry has "action" and "if_closed" when the recommender found that showing this item on the
     resume would change the job's action (recommender.mark_if_closed). Reports without these lists
-    give an empty plan."""
+    give an empty plan. For a single card keep all items and their IDs so the UI can link
+    a skill to the exact note without searching the text of the job description."""
     now = {job["job_id"]: job["action"] for job in report["jobs"]}
 
     def items(section: str) -> list[dict]:
@@ -197,7 +199,12 @@ def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = 
             if item.get("kind") == "capability" and PAY_DISCLOSURE.search(item["name"]):
                 continue  # Reports saved before the shortlist was cleaned.
             priority, then = {}, {}
+            ids = []
             for where in item["jobs"]:
+                if focused:
+                    if where["job_id"] not in reach:
+                        continue
+                    ids.append(where["requirement_id"])
                 if priority.get(where["job_id"], "duty") == "duty" or where["priority"] == "required":
                     priority[where["job_id"]] = display_priority(where, duties)
                 if where.get("if_closed"):
@@ -208,6 +215,7 @@ def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = 
                     for job_id in reach if job_id in priority]
             if jobs:
                 found.append({"label": item.get("skill") or item["name"],
+                              **({"requirement_ids": ids} if focused else {}),
                               **({"kind": item["kind"]} if "kind" in item else {}),
                               "required_in": sum(job["priority"] == "required" for job in jobs), "jobs": jobs})
         # Equally important items: a named skill before a JD sentence, because it is the more concrete advice.
@@ -215,8 +223,9 @@ def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = 
                                                 entry.get("kind") == "capability", entry["label"]))
 
     show, build = items("show_on_resume"), items("to_build")
-    return {"within_reach": len(reach), "show_on_resume": show[:PLAN_SIZE], "to_build": build[:PLAN_SIZE],
-            "more_show_on_resume": max(0, len(show) - PLAN_SIZE), "more_to_build": max(0, len(build) - PLAN_SIZE)}
+    limit = max(len(show), len(build)) if focused else PLAN_SIZE
+    return {"within_reach": len(reach), "show_on_resume": show[:limit], "to_build": build[:limit],
+            "more_show_on_resume": max(0, len(show) - limit), "more_to_build": max(0, len(build) - limit)}
 
 
 def resume_lines(report: dict, cards: list[dict], duties: set) -> dict | None:
@@ -303,6 +312,12 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     resume = resume_lines(report, cards, duties)
     cards = one_per_company(cards)
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
+    for card in cards:
+        job_id = card["job_id"]
+        card["plan"] = plan(report, [job_id] if job_id in reach else [], by_id, duties, focused=True)
+        card["listed_skills"] = list(dict.fromkeys(
+            skill["raw"] for req in jds[job_id]["requirements"] if req.get("kind") == "skill"
+            for skill in req.get("skills_any_of") or []))
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
             "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan(report, reach, by_id, duties),
@@ -599,7 +614,17 @@ def get_run(run_id: str) -> dict:
 def get_result(run_id: str) -> dict:
     result = read_result(run_id)
     if result.get("phase") == "complete" and result.get("plan"):
-        result["practice_topics"] = practice_topics(result)
+        result["practice_skills"] = practice_skills(result["plan"], result["jobs"])
+        for job in result["jobs"]:
+            # Cloud results saved before per-job plans still have card notes and listed skills.
+            if "plan" not in job:
+                job["plan"] = {
+                    section: [{**item, "jobs": [where], "required_in": int(where["priority"] == "required")}
+                              for item in result["plan"].get(section, []) for where in item.get("jobs", [])
+                              if where["job_id"] == job["job_id"]]
+                    for section in ("show_on_resume", "to_build")
+                }
+            job["practice_skills"] = practice_skills(job["plan"], [job])
     return result
 
 

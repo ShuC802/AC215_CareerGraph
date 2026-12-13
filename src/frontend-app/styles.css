@@ -47,8 +47,31 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #285e
 .job-notes ul { margin: 0 0 12px; padding-left: 20px; }
 .job-notes li { margin: 7px 0; font-size: 13px; line-height: 1.55; }
 .job-notes li strong { font-weight: 600; }
-.job-link { display: inline-block; margin-top: 16px; color: #285e43; font-size: 13px; text-decoration: none; }
+.job-link { display: inline-block; color: #285e43; font-size: 13px; text-decoration: none; }
 .job-link:hover { text-decoration: underline; }
+.selectable { cursor: pointer; }
+.selectable:hover { border-color: #adc7b7; }
+.selectable.selected { border-color: #367855; }
+.selectable details { cursor: auto; }
+.job-title { padding: 0; background: none; border: 0; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.job-title:hover { color: #285e43; background: none; text-decoration: underline; }
+.job-actions, .step-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 18px; }
+.job-actions .text-button, .step-links button { font-size: 13px; padding: 6px 0; font-weight: 600; }
+.step-links { margin: 2px 0 0 26px; }
+.plan-link { padding: 8px 14px; font-size: 13px; font-weight: 600; color: #285e43; border-color: #adc7b7; }
+.job-focus { display: flex; align-items: center; gap: 16px; justify-content: space-between;
+  padding: 14px 18px; margin: 0 0 12px; background: #edf4ee; border-radius: 8px; }
+.job-focus strong { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.job-focus span { display: block; font-size: 13px; color: #45614e; margin-top: 4px; }
+.job-focus button { flex: none; font-size: 13px; padding: 8px 12px; color: #285e43; }
+.job-plan .job-notes > .text-button { padding: 0 0 10px; font-size: 13px; }
+.reframes { margin-bottom: 24px; }
+.reframes details { border-top: 1px solid #e4e8e2; }
+.reframes summary { padding: 10px 0; font-weight: 600; line-height: 1.5; }
+.reframes blockquote { margin: 8px 0; padding: 8px 12px; background: #f4f7f4; border-left: 2px solid #adc7b7; }
+.reframes ul { margin: 0; }
+.reframes li { font-size: 14px; line-height: 1.55; }
+.reframes li p { margin: 0; }
 .warning { color: #795a1a; background: #faf6e9; padding: 9px 11px; border-radius: 5px; font-size: 13px; line-height: 1.5; }
 details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 @media (max-width: 600px) { main { margin-top: 36px; } h1 { font-size: 24px; } }
@@ -68,16 +91,16 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 .lines { list-style: none; margin: 14px 0 0; padding: 0; }
 .lines > li { padding: 14px 0; border-top: 1px solid #e4e8e2; }
 .lines p { margin: 0; font-size: 14px; line-height: 1.5; }
-.strip { display: flex; align-items: flex-start; gap: 3px; margin: 8px 0 2px; }
-.strip span { flex: 0 1 14px; aspect-ratio: 1; border-radius: 3px; background: #e4e8e2; }
-.strip .cited { background: #285e43; }
+.coverage { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.meter { width: min(28%, 130px); height: 6px; background: #e4e8e2; border-radius: 4px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: #367855; border-radius: inherit; }
 .lines details ul { margin: 4px 0 0; padding-left: 20px; }
 .lines details li { margin: 7px 0; line-height: 1.55; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .filters button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 20px; font-size: 13px; }
 .filters button span { font-variant-numeric: tabular-nums; font-weight: 600; }
 .filters button[aria-pressed=true] { color: white; background: #285e43; border-color: #285e43; }
-.job-notes .checklist { padding: 0; list-style: none; }
+.job-notes .checklist, .reframes .checklist { padding: 0; list-style: none; }
 .checklist > li { padding: 12px 0; border-top: 1px solid #e4e8e2; }
 .task { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
 .task label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
@@ -87,7 +110,7 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 .checklist details, .checklist .then { margin: 5px 0 0 26px; }
 .practice { padding: 28px; }
 .practice .topic { display: block; font-size: 14px; font-weight: 600; margin-top: 20px; }
-.practice select, .practice textarea { display: block; width: 100%; border: 1px solid #bbcabe; background: #fff;
+.practice select, .practice textarea { display: block; width: 100%; min-width: 0; border: 1px solid #bbcabe; background: #fff;
   font: 15px/1.55 Arial, sans-serif; color: inherit; border-radius: 6px; margin-top: 8px; padding: 12px; }
 .practice textarea { resize: vertical; min-height: 94px; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
@@ -105,6 +128,8 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 @media (max-width: 600px) {
   .tabs { gap: 0; justify-content: space-between; }
   .tabs button { padding: 12px 4px; font-size: 13px; }
+  .job-focus { padding: 12px; gap: 10px; }
+  .job-focus strong { font-size: 14px; }
   .modes { grid-template-columns: 1fr; gap: 8px; }
   .modes button, .practice { padding: 14px; }
   .practice select, .practice textarea { font-size: 16px; }

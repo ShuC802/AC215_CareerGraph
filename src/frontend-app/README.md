@@ -7,11 +7,11 @@ No installation or build step is needed. React 18.3.1 is included locally.
 1. Upload one PDF/DOCX (up to 10 MB), or select the server-side synthetic sample resume.
 2. Select one or more roles and experience levels.
 3. Click **View matches**. After matching finishes, filter the displayed jobs by action.
-4. Use **Plan** to check off next steps. Each item separates required skills, preferences and responsibilities.
-5. Choose **Practice** beside a skill in **Plan** or open **Learn & practice** to choose a skill or matched job title. If the plan names no skills, the coach offers skills listed in your matched postings. Guided practice and mock interviews each ask three questions. The online coach uses your answers for follow-ups and suggests a final exercise. Offline mode offers fixed prompts and self-review.
-6. Use **Your resume** to see which checked jobs cite each bullet.
+4. Open **Plan** for resume edits by job and common priorities across jobs within reach. Select a job card or **View plan** for that posting's checklist. The selected job stays in effect across Plan, Learn & practice and Your resume. Select **All jobs** to return to the overview.
+5. Open **Learn & practice**. **Guided practice** asks about a named skill. If the plan names none, the picker uses skills from the postings. **Mock interview** asks about a role at a specific employer. Both modes ask three questions and suggest an exercise. Offline mode uses fixed prompts and self-review.
+6. Open **Your resume** to check suggested edits against the original bullets. The overview counts jobs that cite each bullet for a requirement you meet. A partial match alone does not add to that count.
 
-Switching tabs preserves filters, checked items and draft answers. Starting a new match or leaving the results resets them. A new practice topic starts a new session.
+Switching tabs preserves filters, checked items and draft answers. Changing jobs or practice topics starts a new practice session. Starting a new match or leaving the results resets all three.
 Back navigation preserves selections in memory. Refresh resets them.
 The sample control asks the API to use its saved synthetic resume. A real file is uploaded to the local API and saved under ignored `runtime/runs/`. Start the FastAPI service described in the root README before clicking View matches.
 

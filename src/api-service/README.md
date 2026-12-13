@@ -12,11 +12,16 @@ Each display card also carries `related_skills` (experimental): the known skills
 
 ## Practice
 
-`GET /runs/{run_id}/result` returns `practice_topics` with the completed plan. The list starts with named skills in the plan. When there are none, it uses up to five skills listed most often in the displayed postings. These are practice ideas and do not imply a skill gap. Matched job titles follow the skills.
+`GET /runs/{run_id}/result` returns `practice_skills` for the overview and for each displayed job. Each list uses named skills from its plan. If the plan names none, the API suggests up to five skills listed most often by those postings. A suggestion alone does not imply a skill gap.
 
-`POST /runs/{run_id}/practice` accepts a `topic` from `practice_topics`, a `mode` of `learn` or `interview`, and a `history` of up to three question and answer pairs. Start with an empty list. Each response includes `question`, `feedback` and `offline`. After three answers the question is empty and the response includes an `exercise`.
+`POST /runs/{run_id}/practice` accepts `mode`, `topic`, an optional `job_id` and a `history` of up to three question and answer pairs.
 
-The browser holds the conversation. The API sends the selected topic and question and answer pairs to the configured model. It does not attach the resume, cache practice replies or change the match report. Practice uses the existing model settings with a 20-second request timeout and no automatic retries. Offline mode uses fixed questions without calling the model.
+* For guided practice, use `learn` and a skill from the overview. When you send a `job_id`, choose a skill from that job’s `practice_skills` instead.
+* For a mock interview, use `interview` with the selected job’s exact title as `topic` and its `job_id`. Older clients may omit the ID only when the title identifies a single job.
+
+Start with an empty history. Each response includes `question`, `feedback` and `offline`. After three answers the question is empty and the response includes an `exercise`.
+
+The browser holds the conversation. The API sends the topic and prior questions and answers to the model. For a selected job it also sends the role title and up to five skills listed in the posting. It does not attach resume text or match notes, cache practice replies or change the report. Practice uses the existing model settings with a 20-second timeout and no automatic retries. Offline mode uses fixed questions without calling the model.
 
 ## Run locally
 From the repository root:

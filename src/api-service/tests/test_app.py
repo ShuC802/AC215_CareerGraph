@@ -336,6 +336,42 @@ def test_pay_disclosures_are_not_requirements_or_gaps_in_old_reports(monkeypatch
     assert result["plan"]["more_to_build"] == 0
 
 
+def test_job_plan_keeps_its_own_skills_and_ids_beyond_overview_limit(monkeypatch):
+    requirements = [{"id": f"R{i}", "kind": "skill", "priority": "required", "skills_any_of": [{"raw": name}]}
+                    for i, name in enumerate(["AWS", "Excel", "Git", "Java", "Python", "SQL", "Spark"])]
+    report = _catalog(monkeypatch, ["Alpha", "Beta", "Outside"], requirements)
+    report["jobs_within_reach"] = ["j0", "j1"]
+    report["to_build"] = [{"kind": "skill", "name": req["skills_any_of"][0]["raw"],
+                           "jobs": [{"job_id": "j0", "requirement_id": req["id"], "priority": "required"}]}
+                          for req in requirements[:6]]
+    report["to_build"][0]["jobs"].append({"job_id": "j1", "requirement_id": "R6", "priority": "preferred"})
+    report["jobs"][2]["notes"] = [{"type": "reframe", "text": "Describe the scale.", "cites": ["R3", "E1.1"]}]
+    result = api.view(report)
+    assert result["plan"]["more_to_build"] == 1
+    first, second, outside = result["jobs"]
+    assert len(first["plan"]["to_build"]) == 6
+    assert first["plan"]["to_build"][-1]["label"] == "SQL"
+    assert first["plan"]["to_build"][0]["requirement_ids"] == ["R0"]
+    assert second["plan"]["to_build"][0]["requirement_ids"] == ["R6"]
+    assert second["plan"]["to_build"][0]["required_in"] == 0
+    assert outside["plan"]["to_build"] == []
+    assert outside["notes"] == report["jobs"][2]["notes"]
+    assert "Spark" in outside["listed_skills"]
+
+
+def test_older_saved_plan_preserves_each_jobs_priority(client, monkeypatch):
+    where = [{"job_id": "a", "priority": "preferred"}, {"job_id": "b", "priority": "required"}]
+    plan = {"to_build": [{"label": "SQL", "kind": "skill", "required_in": 1, "jobs": where}]}
+    jobs = [{"job_id": key, "title": "Analyst"} for key in ("a", "b", "c")]
+    monkeypatch.setattr(api, "read_result", lambda run_id: {"phase": "complete", "plan": plan, "jobs": jobs})
+    result = client.get("/runs/" + "a" * 32 + "/result").json()
+    first, second, other = result["jobs"]
+    assert first["plan"]["to_build"][0]["required_in"] == 0
+    assert second["plan"]["to_build"][0]["jobs"] == [where[1]]
+    assert other["practice_skills"] == []
+    assert result["plan"] == plan
+
+
 def test_top_cards_show_one_posting_per_company(monkeypatch):
     companies = ["CapTech", "Captech ", "Stripe", "CAPTECH", "Lyft", "Stripe", "Braze", "Hive", "Ramp", "Plaid",
                  "Notion", "Figma", "Rippling"]

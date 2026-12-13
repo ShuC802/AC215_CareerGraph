@@ -1,5 +1,6 @@
 """Practice turns use a completed match and never need a real model in tests."""
 
+import json
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, Mock
@@ -20,7 +21,9 @@ TURN = {"question": "How would you keep one row per customer?", "answer": "Group
 @pytest.fixture
 def model(monkeypatch):
     result = {"phase": "complete", "plan": {"to_build": [{"kind": "skill", "label": "SQL"}], "show_on_resume": []},
-              "jobs": [{"title": "Data Analyst"}], "resume": {"lines": [{"text": "PRIVATE RESUME LINE"}]}}
+              "jobs": [{"job_id": "job-a", "title": "Data Analyst", "listed_skills": ["Python"]},
+                       {"job_id": "job-b", "title": "Data Engineer", "listed_skills": ["Spark"]}],
+              "resume": {"lines": [{"text": "PRIVATE RESUME LINE"}]}}
     monkeypatch.setattr(api, "read_result", lambda run_id: result)
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
     factory = MagicMock()
@@ -28,29 +31,51 @@ def model(monkeypatch):
     return factory
 
 
-def test_topics_prioritize_named_plan_skills_and_skip_sentences():
+def test_practice_skills_prioritize_named_plan_skills_and_skip_sentences():
     plan = {"to_build": [{"kind": "skill", "label": "SQL"}, {"kind": "capability", "label": "Build dashboards"}],
-            "show_on_resume": [{"label": "Git"}, {"label": "SQL"}]}
+            "show_on_resume": [{"label": "Git"}, {"label": "SQL"}, {"kind": "capability", "label": "Lead teams"}]}
     jobs = [{"title": "Data Analyst", "related_skills": {"listed": ["SQL", "Python"]}}, {"title": "Data Analyst"}]
-    assert api.practice_topics({"plan": plan, "jobs": jobs}) == ["SQL", "Git", "Data Analyst"]
-    assert api.practice_topics({"plan": {}, "jobs": jobs[1:]}) == ["Data Analyst"]
+    assert api.practice_skills(plan, jobs) == ["SQL", "Git"]
+    assert api.practice_skills({}, jobs[1:]) == []
 
 
 def test_practice_uses_listed_skills_when_only_prose_is_saved(monkeypatch, model):
     labels = ["$35/Hr USD", "California Hourly Rate:", "Expected Compensation:",
               "The anticipated hourly rate for this position is listed below.", "Experience analyzing data"]
     plan = {"to_build": [{"kind": "capability", "label": label} for label in labels], "show_on_resume": []}
-    jobs = [{"title": "ML Intern", "related_skills": None},
-            {"title": "Engineer", "related_skills": {"listed": ["SQL", "Python"], "often_also": [{"skill": "Git"}]}},
-            {"title": "ML Intern", "related_skills": {"listed": ["Python", "C++", "Spark", "R", "Excel"]}}]
+    jobs = [{"job_id": "a", "title": "ML Intern", "related_skills": None},
+            {"job_id": "b", "title": "Engineer", "listed_skills": ["SQL", "SQL"],
+             "related_skills": {"listed": ["sql", "Python"], "often_also": [{"skill": "Git"}]}},
+            {"job_id": "c", "title": "ML Intern", "listed_skills": ["python", "C++", "Spark", "R", "Excel"]}]
     monkeypatch.setattr(api, "read_result", lambda run_id: {"phase": "complete", "jobs": jobs, "plan": plan})
     monkeypatch.setenv("CAREERGRAPH_OFFLINE", "1")
-    topics = client.get(URL.replace("/practice", "/result")).json()["practice_topics"]
-    assert topics == ["Python", "SQL", "C++", "Spark", "R", "ML Intern", "Engineer"]
-    for label in labels + ["Git", "Excel"]:
+    result = client.get(URL.replace("/practice", "/result")).json()
+    assert result["practice_skills"] == ["Python", "SQL", "C++", "Spark", "R"]
+    assert result["jobs"][0]["practice_skills"] == []
+    assert result["jobs"][1]["practice_skills"] == ["SQL", "Python"]
+    for label in labels + ["Git", "Excel", "ML Intern", "Engineer"]:
         assert client.post(URL, json={**START, "topic": label}).status_code == 422
     assert client.post(URL, json={**START, "topic": "Python"}).status_code == 200
     model.assert_not_called()
+
+
+@pytest.mark.parametrize("mode, topic", [("learn", "Spark"), ("interview", "Engineer")])
+def test_scoped_practice_uses_only_the_selected_posting(monkeypatch, model, mode, topic):
+    jobs = [{"job_id": "a", "title": "Engineer", "listed_skills": ["Java"]},
+            {"job_id": "b", "title": "Engineer", "company": "PRIVATE COMPANY", "notes": [{"text": "PRIVATE NOTE"}],
+             "listed_skills": ["Spark", "SQL"], "plan": {"to_build": [{"kind": "skill", "label": "Spark"}]}}]
+    result = {"phase": "complete", "plan": {"to_build": []}, "jobs": jobs, "resume": {"lines": ["PRIVATE RESUME"]}}
+    monkeypatch.setattr(api, "read_result", lambda run_id: result)
+    create = model.return_value.__enter__.return_value.chat.completions.create
+    create.return_value.choices = [Mock(message=Mock(content='{"question":"How would you test this?"}'), finish_reason="stop")]
+    # SQL is a posting skill but this job has a specific plan. Its only practice skill is Spark.
+    assert client.post(URL, json={**START, "job_id": "b"}).status_code == 422
+    assert client.post(URL, json={"mode": "interview", "topic": "Engineer"}).status_code == 422
+    model.assert_not_called()
+    assert client.post(URL, json={"mode": mode, "topic": topic, "job_id": "b"}).status_code == 200
+    messages = create.call_args.kwargs["messages"]
+    assert json.loads(messages[1]["content"]) == {"topic": topic, "role": "Engineer", "listed_skills": ["Spark", "SQL"]}
+    assert "PRIVATE" not in str(messages) and "Java" not in str(messages)
 
 
 @pytest.mark.parametrize("mode, topic", [("learn", "SQL"), ("interview", "Data Analyst")])
@@ -108,6 +133,9 @@ def test_provider_errors_are_private(model):
 
 @pytest.mark.parametrize("change", [
     {"topic": "not in these results"}, {"mode": "other"}, {"history": [TURN] * 4},
+    {"mode": "interview"}, {"topic": "Data Analyst"}, {"job_id": "missing"}, {"job_id": ""},
+    {"job_id": "job-b", "topic": "Python"}, {"job_id": "job-a", "mode": "interview", "topic": "Data Engineer"},
+    {"mode": "interview", "topic": "Data Analyst", "job_id": "missing"},
     {"history": [{**TURN, "answer": "  "}]}, {"history": [{**TURN, "answer": "x" * 1201}]},
 ])
 def test_invalid_practice_never_calls_model(model, change):

@@ -125,6 +125,17 @@ def test_practice_round_offline(home: Page):
     expect(home.get_by_role("button", name="Start practice")).to_be_visible()
 
 
+def open_sample_result(home: Page, jobs: list[dict], plan: dict, skills: list[str], resume: dict | None = None):
+    run = {"run_id": "a" * 32, "status": "complete"}
+    result = {"phase": "complete", "showing": len(jobs), "total_matched": len(jobs), "jobs": jobs,
+              "plan": plan, "practice_skills": skills, "resume": resume}
+    home.route("**/runs", lambda route: route.fulfill(json=run))
+    home.route("**/runs/" + run["run_id"], lambda route: route.fulfill(json=run))
+    home.route("**/result", lambda route: route.fulfill(json=result))
+    choose_sample_and_preferences(home, ["Data Scientist"], ["Internship"])
+    home.get_by_role("button", name="View matches").click()
+
+
 def test_filter_plan_and_practice_link(home: Page):
     # Fixed cards let us exercise mixed priorities and a nonempty plan even with the offline matcher.
     jobs = [{"job_id": str(i), "title": title, "action": action, "company": "Example", "notes": []}
@@ -132,22 +143,72 @@ def test_filter_plan_and_practice_link(home: Page):
     item = {"label": "SQL", "kind": "skill", "required_in": 1, "jobs": [
         {**jobs[0], "priority": "required"}, {**jobs[1], "priority": "preferred"}]}
     plan = {"within_reach": 2, "to_build": [item], "show_on_resume": []}
-    run = {"run_id": "a" * 32, "status": "complete"}
-    home.route("**/runs", lambda route: route.fulfill(json=run))
-    home.route("**/runs/" + run["run_id"], lambda route: route.fulfill(json=run))
-    home.route("**/result", lambda route: route.fulfill(json={"phase": "complete", "showing": 2,
-                                                              "total_matched": 2, "jobs": jobs, "plan": plan,
-                                                              "practice_topics": ["SQL", "Analyst", "Engineer"]}))
-    choose_sample_and_preferences(home, ["Data Scientist"], ["Internship"])
-    home.get_by_role("button", name="View matches").click()
+    open_sample_result(home, jobs, plan, ["SQL"])
     home.get_by_role("button", name="Build 1").click()
     expect(home.locator("article.job-card")).to_have_count(1)
     expect(home.locator("article.job-card")).to_contain_text("Engineer")
     home.get_by_role("tab", name="Jobs").press("ArrowRight")
     home.get_by_role("checkbox", name="SQL · required in 1, nice to have in 1").check()
     home.get_by_role("button", name="Practice SQL").click()
-    expect(home.get_by_label("Practice topic")).to_have_value("SQL")
+    expect(home.get_by_role("combobox", name="Skill")).to_have_value("SQL")
     home.get_by_role("tab", name="Plan").click()
     expect(home.get_by_role("checkbox")).to_be_checked()
     home.get_by_role("tab", name="Jobs").click()
     expect(home.get_by_role("button", name="Build 1")).to_have_attribute("aria-pressed", "true")
+
+
+def test_job_focus_carries_over_to_plan_resume_and_practice(home: Page):
+    # The two postings share a title. The first has a partial match but no supported citation.
+    plan = {"within_reach": 1, "to_build": [], "show_on_resume": []}
+    jobs = [{"job_id": company, "title": "Analyst", "company": company, "action": action, "plan": plan,
+             "practice_skills": [skill], "notes": [{"type": "reframe", "text": note, "cites": ["R1", line]}]}
+            for company, action, skill, note, line in [
+                ("Acme", "apply", "SQL", "Describe the query volume.", "P1.1"),
+                ("Beta", "reframe", "Python", "Explain the model choice.", "P2.1")]]
+    resume = {"jobs": jobs, "lines": [{"id": "P1.1", "text": "Wrote queries."}, {"id": "P2.1", "text": "Trained a model."}],
+              "cites": [{"job_id": "Beta", "quote": "Fit a classifier", "priority": "required", "lines": ["P2.1"]}]}
+    open_sample_result(home, jobs, {**plan, "within_reach": 2}, ["SQL", "Python"], resume)
+    home.route("**/practice", lambda route: route.fulfill(json={"question": "What would you test?", "offline": True}))
+    panel = home.get_by_role("tabpanel")
+    cards = home.locator("article.job-card")
+    practice = home.get_by_role("tab", name="Learn & practice")
+    skill = home.get_by_role("combobox", name="Skill")
+    role = home.get_by_role("combobox", name="Role")
+    home.get_by_role("tab", name="Plan").click()
+    expect(panel).to_contain_text("Describe the query volume.")
+    expect(panel).to_contain_text("Explain the model choice.")
+    home.get_by_role("tab", name="Jobs").click()
+    cards.first.get_by_role("button", name="View plan").click()
+    expect(home.get_by_role("tab", name="Plan")).to_have_attribute("aria-selected", "true")
+    expect(panel).to_contain_text("Describe the query volume.")
+    expect(panel).not_to_contain_text("Explain the model choice.")
+    home.get_by_role("tab", name="Your resume").click()
+    expect(panel).to_contain_text("Describe the query volume.")
+    expect(panel).to_contain_text("Wrote queries.")
+    expect(panel).not_to_contain_text("Fit a classifier")
+    practice.click()
+    home.get_by_role("button", name="Guided practice").click()
+    expect(skill.locator("option")).to_have_text(["SQL"])
+    expect(role).to_be_hidden()
+    with home.expect_request("**/practice") as sent:
+        home.get_by_role("button", name="Start practice").click()
+    assert sent.value.post_data_json == {"mode": "learn", "topic": "SQL", "job_id": "Acme", "history": []}
+    home.get_by_role("textbox", name="Your answer").fill("Acme draft")
+    home.get_by_role("tab", name="Jobs").click()
+    cards.last.get_by_text("Analyst", exact=True).click()
+    expect(panel).to_contain_text("Explain the model choice.")
+    expect(panel).not_to_contain_text("Describe the query volume.")
+    practice.click()
+    expect(home.get_by_role("textbox", name="Your answer")).to_be_hidden()
+    home.get_by_role("button", name="Guided practice").click()
+    expect(skill.locator("option")).to_have_text(["Python"])
+    home.get_by_role("button", name="Mock interview").click()
+    expect(skill).to_be_hidden()
+    expect(role.locator("option")).to_have_text([re.compile("Beta")])
+    home.get_by_role("button", name="All jobs").click()
+    home.get_by_role("button", name="Mock interview").click()
+    expect(role.locator("option")).to_have_text([re.compile("Acme"), re.compile("Beta")])
+    role.select_option(value="Beta")
+    with home.expect_request("**/practice") as sent:
+        home.get_by_role("button", name="Start practice").click()
+    assert sent.value.post_data_json == {"mode": "interview", "topic": "Analyst", "job_id": "Beta", "history": []}

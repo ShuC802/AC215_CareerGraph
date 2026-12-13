@@ -55,16 +55,14 @@ Stop with `docker compose down`.
 3. Click **View matches**. Early candidates appear while the matcher checks
    each posting. The **Jobs** tab shows up to eight cards, one per company.
    Filter by action to focus on a group. Counts refer to the displayed cards.
-4. Open **Plan** when matching finishes. The checklist distinguishes required
-   skills, preferences and job responsibilities across jobs within reach.
-   For some requirements it shows how the recommendation would change if
-   work experience fully demonstrated that requirement.
-5. Choose **Practice** on a checklist item or open **Learn & practice**.
-   Pick a plan topic or job title. Guided practice asks questions about one
-   example. A mock interview asks you to explain decisions. After three
-   answers, try the suggested exercise. Offline mode uses fixed questions.
-6. Open **Your resume** to see which requirements cite each bullet.
-   Expand the job names, card notes or related skills for details.
+4. Open **Plan** for common priorities and resume edits by job. Select a
+   job card or **View plan** to focus Plan, Learn & practice and Your resume
+   on that posting. **All jobs** returns to the overview.
+5. Open **Learn & practice**. For **Guided practice**, choose a skill. For
+   **Mock interview**, choose a role and employer. Answer three questions
+   and try the suggested exercise. Offline mode uses fixed questions.
+6. Open **Your resume** to review what to reframe and which requirements
+   each bullet supports. The overview counts every checked job once per bullet.
 
 | Action | Meaning |
 |---|---|

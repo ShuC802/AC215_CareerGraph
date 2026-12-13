@@ -20,7 +20,7 @@ vm.runInContext(read('vendor/react.production.min.js'), context);
 // only by the browser tests (tests/e2e); use a DOM test library if component state needs unit tests.
 context.React.useState = initial => [initial, value => state.push(value)];
 vm.runInContext(read('app.js'), context);
-const { JobCard, JobList, MatchesPage, PlanPanel, PreferencesStep, ResumePanel, ResumeStep } = context;
+const { JobCard, JobList, JobPlan, MatchesPage, PlanPanel, PreferencesStep, ResumePanel, ResumeStep } = context;
 
 /** Every HTML element under a node, with function components called. */
 function elements(node, found = []) {
@@ -138,12 +138,12 @@ test('practice links and options use only API topics, even if a saved plan inclu
     'The anticipated hourly rate for this position is listed below.', 'Build dashboards'];
   const to_build = labels.map(label => ({ label, kind:'capability', required_in:0, jobs:[where('Acme', 'preferred')] }));
   const result = { phase:'complete', jobs:[job], plan:{ ...plan, to_build, show_on_resume:[plan.to_build[0]] },
-    practice_topics:['spark', 'Data Scientist'] };
+    practice_skills:['spark'] };
   const page = elements(matches({ result }));
-  assert.deepEqual(page.filter(el => el.type === 'option').map(text), result.practice_topics);
+  assert.deepEqual(page.filter(el => el.type === 'option').map(text), result.practice_skills);
   assert.deepEqual(page.filter(el => el.type === 'button' && text(el) === 'Practice →')
     .map(el => el.props['aria-label']), ['Practice spark']);
-  const older = matches({ result:{ ...result, practice_topics:undefined } });
+  const older = matches({ result:{ ...result, practice_skills:undefined } });
   assert.doesNotMatch(text(older), /Learn & practice|Practice →/);
 });
 
@@ -154,7 +154,7 @@ test('plan panel counts each item over the jobs within reach', () => {
   assert.match(panel, /Which jobsAcme – Data ScientistBeta – Data Scientist/);   // job names sit in a closed <details>
   assert.match(panel, /dbt · nice to have in 2 of 3 jobs within reach/);
   assert.match(panel, /Acme – Data Scientist \(nice to have\)/);
-  assert.match(panel, /Nothing to add for the jobs within reach\./);   // the empty "show" list
+  assert.doesNotMatch(panel, /Skills to name explicitly|Nothing to add/);
   assert.match(panel, /4 more not shown\./);
   assert.match(text(PlanPanel({ plan: { ...plan, within_reach: 1 }, offline: false })),
     /Based on your 1 job within reach\./);
@@ -184,6 +184,37 @@ test('plan panel explains an empty plan, and why in offline mode', () => {
   assert.match(text(PlanPanel({ plan: empty, offline: true })), /This is an offline run/);
 });
 
+test('job plan links real gaps to their notes and emphasizes the next action', () => {
+  const card = { ...job, eligibility:'met', practice_skills:['SQL'], notes:[{ type:'build', text:'Demonstrate joins.', cites:['R4'] }],
+    plan:{ to_build:[{ label:'SQL', kind:'skill', requirement_ids:['R4'] }] } };
+  const view = action => JobPlan({ job:{ ...card, action }, onResume() {}, onInterview() {},
+    onPractice:skill => state.push(skill) });
+  const next = action => text(find(view(action), el => el.props.className === 'plan-link'));
+  assert.equal(next('apply'), 'Mock interview →');
+  assert.equal(next('reframe'), 'Review resume →');
+  assert.equal(next('build'), 'Practice a skill →');
+  assert.equal(elements(view('build')).filter(el => el.props.type === 'checkbox').length, 1);
+  button(view('build'), 'Practice SQL →').props.onClick();
+  assert.equal(state.at(-1), 'SQL');
+});
+
+test('a named reframe beyond the card preview also appears on the focused resume', () => {
+  const selected = { ...job, plan:{ show_on_resume:[{ label:'SQL', jobs:[
+    { job_id:'other', priority:'preferred' }, { job_id:job.job_id, priority:'required' }] }] } };
+  for (const panel of [JobPlan({ job:selected }), ResumePanel({ resume, selected })]) {
+    assert.match(text(panel), /Name “SQL” in a bullet/);
+    assert.doesNotMatch(text(panel), /nice to have/);
+  }
+});
+
+test('53 jobs still need only one meter for each resume bullet', () => {
+  const jobs = Array.from({ length:53 }, (_, i) => ({ ...job, job_id:String(i) }));
+  const cites = jobs.slice(0, 32).map(j => ({ job_id:j.job_id, lines:['E1.1'], quote:'Use Tableau' }));
+  const panel = ResumePanel({ resume:{ jobs, cites, lines:[resume.lines[0]] } });
+  assert.match(text(panel), /Cited in 32 of 53 jobs/);
+  assert.equal(elements(panel).filter(el => el.props.className === 'meter').length, 1);
+});
+
 test('matches page names the running stage until a result arrives, or shows the error', () => {
   assert.match(text(matches({ run: { stage: 'matching' } })), /Checking job requirements/);
   assert.match(text(matches({})), /Starting your match/);
@@ -211,7 +242,7 @@ test('matches page shows the plan only for a complete result that has jobs', () 
 
 test('jobs and plan are separate tabs, and the plan tab waits for a complete result', () => {
   const result = { phase: 'complete', total_matched: 5, candidate_count: 9, showing: 1, jobs: [job], plan,
-    practice_topics: ['spark', 'dbt', job.title] };
+    practice_skills: ['spark', 'dbt'] };
   const tabs = page => elements(page).filter(el => el.props.role === 'tab');
   const panels = page => elements(page).filter(el => el.props.role === 'tabpanel');
   const done = matches({ result });
@@ -231,17 +262,17 @@ test('jobs and plan are separate tabs, and the plan tab waits for a complete res
   assert.equal(tabs(matches({ result: { ...result, plan: null } })).length, 0);
 });
 
-test('resume panel puts the most-cited line first, with one square per checked job', () => {
+test('resume panel puts the most-cited line first and uses a single meter per line', () => {
   const panel = ResumePanel({ resume, offline: false });
   const lines = find(panel, el => el.props.className === 'lines').props.children;
   assert.deepEqual(lines.map(line => line.key), ['E1.2', 'E1.1', 'P1.1']);
   assert.match(text(lines[0]), /Wrote Spark pipelines\.Cited in 2 of 3 jobs/);
   assert.match(text(lines[1]), /Cited in 1 of 3 jobs/);
   assert.match(text(lines[2]), /Co-authored a poster\.Not cited in these 3 jobs/);
-  const squares = line => find(line, el => el.props.className === 'strip').props.children;
-  assert.deepEqual(squares(lines[0]).map(el => el.props.className), ['cited', 'cited', null]);
-  assert.deepEqual(squares(lines[1]).map(el => el.props.className), [null, 'cited', null]);
-  assert.equal(squares(lines[0])[1].props.title, 'Beta – Analyst');
+  const meter = line => find(line, el => el.props.className === 'meter').props.children;
+  assert.equal(meter(lines[0]).props.style.width, `${200 / 3}%`);
+  assert.equal(meter(lines[1]).props.style.width, `${100 / 3}%`);
+  assert.equal(meter(lines[2]).props.style.width, '0%');
   // The requirements stay closed; a requirement names the other lines the judge cited with this one.
   const details = find(lines[1], el => el.type === 'details');
   assert.equal(details.props.open, undefined);
@@ -264,7 +295,7 @@ test('resume panel explains an empty result, and why in offline mode', () => {
 
 test('a complete result with resume lines adds the resume tab and names the most-cited line', () => {
   const result = { phase: 'complete', total_matched: 3, showing: 1, jobs: [job], plan, resume,
-    practice_topics: ['spark', 'dbt', job.title] };
+    practice_skills: ['spark', 'dbt'] };
   const tabs = page => elements(page).filter(el => el.props.role === 'tab');
   const headline = page => find(page, el => el.props.className === 'headline');
   const done = matches({ result });
