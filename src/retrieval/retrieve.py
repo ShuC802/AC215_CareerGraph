@@ -1,7 +1,17 @@
 """Versioned job vectors and per-request embedding + lexical retrieval.
 
-Job embeddings are prepared offline. A request embeds only the new resume, then
-reranks the hard-filtered jobs. Raw JD quotes and resume evidence are preserved.
+Job embeddings are prepared offline. A request embeds only the new resume. Within each chosen
+role family and level, every hard-filtered job is ranked twice and the two ranks are fused (RRF, k=60):
+  * embedding: cosine between the resume (education, bullets, skills section; not the job title
+    lines, whose words such as "Intern" say nothing about fit) and the job vector;
+  * BM25 on skills: the resume's skills against each job's skills (named in a requirement or
+    written in its text; required lines count twice), with canonical names from data/aliases.json.
+A role's slots (30% of its pool, at most 20) are shared between the chosen levels in proportion
+to their jobs in the pool, so retrieval does not favour interns or new grads; each level fills its
+slots from its own ranking. A posting repeated by the same company under the same title (often
+one per city) takes one slot. Retrieval only decides which jobs the matcher reads; the final
+order comes from the matcher.
+Raw JD quotes and resume evidence are preserved.
 """
 
 from __future__ import annotations
@@ -25,7 +35,8 @@ MODEL = "gemini-embedding-001"
 REGION = "us-central1"
 DIMENSIONS = 768
 TEXT_VERSION = "raw-requirement-text-v1"
-RERANK_VERSION = "embedding-bm25-rrf-v1-k60"
+RERANK_VERSION = "embedding-skillbm25-rrf-v3-k60-levelshare-dedupe"
+RRF_K = 60
 INDEX = REPO / "data" / "processed" / "job_embeddings.jsonl"
 JOBS = REPO / "data" / "jobs" / "job.json"
 JDS = REPO / "data" / "processed" / "jd_requirements.jsonl"
@@ -69,6 +80,64 @@ def job_text(job: dict, jd: dict) -> str:
 def resume_text(resume: dict) -> str:
     return "\n".join(x["source_text"] for section in ("education", "experience", "projects", "evidence")
                      for x in resume.get(section, []) if x.get("source_text"))[:6000]
+
+
+def query_text(resume: dict) -> str:
+    """What the resume embedding reads: education, bullets, then the skills section.
+    Experience header lines (company, title, dates) are left out: "Data Science Intern" three times
+    made every internship look closer. A resume with no bullets falls back to resume_text."""
+    body = "\n".join(x["source_text"] for section in ("education", "evidence")
+                     for x in resume.get(section, []) if x.get("source_text"))
+    if not resume.get("evidence"):
+        body = resume_text(resume)
+    listed = [s["raw"] for s in resume.get("skills_listed", []) if s.get("raw")]
+    return (body + ("\nSkills: " + ", ".join(listed) if listed else ""))[:6000]
+
+
+_SKILLS: tuple | None = None
+
+
+def _skills():
+    """(normalizer, spelling -> canonical, one regex for every spelling safe to look for in text)."""
+    global _SKILLS
+    if _SKILLS is None:
+        from normalize import Normalizer
+        sys.path.insert(0, str(REPO / "src" / "matcher"))
+        from rules import NO_TEXT_SEARCH   # the matcher's list of names too ambiguous to find in text
+
+        norm = Normalizer()
+        names = {k: c for k, c in norm._lookup.items() if k not in NO_TEXT_SEARCH and len(k) > 2}
+        alternatives = "|".join(re.escape(k).replace(r"\ ", r"\s+") for k in sorted(names, key=len, reverse=True))
+        _SKILLS = (norm, names, re.compile(r"(?<![\w+#])(" + alternatives + r")(?![\w+#])", re.I))
+    return _SKILLS
+
+
+def skills_in_text(text: str) -> set[str]:
+    _, names, pattern = _skills()
+    return {names[re.sub(r"\s+", " ", m.group(1).lower())] for m in pattern.finditer(text or "")}
+
+
+def _canonical(raw: str) -> str:
+    return _skills()[0].canonical(raw)
+
+
+def resume_skills(resume: dict) -> set[str]:
+    """Canonical skills: the skills section, skills the extractor tagged on bullets, names in bullet text."""
+    found = {_canonical(s["raw"]) for s in resume.get("skills_listed", []) if s.get("raw", "").strip()}
+    for ev in resume.get("evidence", []):
+        found |= {_canonical(s["raw"]) for s in ev.get("skills", []) if s.get("raw", "").strip()}
+        found |= skills_in_text(ev.get("source_text", ""))
+    return found
+
+
+def job_skill_terms(jd: dict) -> list[str]:
+    """BM25 terms of one job: each skill of each requirement, twice for a required line."""
+    out = []
+    for req in jd.get("requirements", []):
+        found = {_canonical(s["raw"]) for s in req.get("skills_any_of") or [] if s.get("raw", "").strip()}
+        found |= skills_in_text(req.get("source_quote", ""))
+        out += sorted(found) * (2 if req.get("priority") == "required" else 1)
+    return out
 
 
 def text_hash(value: str) -> str:
@@ -162,12 +231,15 @@ def terms(value: str) -> list[str]:
 
 
 def bm25(query: str, documents: list[str]) -> list[float]:
-    tokens = [terms(value) for value in documents]
-    words = set(terms(query))
+    return bm25_terms(set(terms(query)), [terms(value) for value in documents])
+
+
+def bm25_terms(words: set[str], tokens: list[list[str]]) -> list[float]:
+    """BM25 (k1=1.2, b=0.75) of each tokenized document for the query terms; IDF over these documents."""
     lengths = [len(value) for value in tokens]
-    average = sum(lengths) / len(lengths) if lengths else 1
+    average = (sum(lengths) / len(lengths) if lengths else 1) or 1
     df = Counter(word for value in tokens for word in set(value) & words)
-    count = len(documents)
+    count = len(tokens)
     scores = []
     for value in tokens:
         frequencies = Counter(value)
@@ -179,6 +251,41 @@ def bm25(query: str, documents: list[str]) -> list[float]:
                 score += idf * (frequency * 2.2) / (frequency + 1.2 * (.25 + .75 * len(value) / average))
         scores.append(score)
     return scores
+
+
+def ranks(scores: list[float]) -> list[int]:
+    """1 = best; equal scores share a rank (so jobs with no shared skill are not ordered at random)."""
+    order = sorted(range(len(scores)), key=lambda i: -scores[i])
+    out, prev, rank = [0] * len(scores), None, 0
+    for position, i in enumerate(order, 1):
+        if scores[i] != prev:
+            rank, prev = position, scores[i]
+        out[i] = rank
+    return out
+
+
+def posting_key(job: dict) -> tuple[str, str]:
+    """Same company + same title (case, punctuation and spacing ignored) = the same opening."""
+    def norm(value):
+        return " ".join(re.findall(r"[a-z0-9]+", (value or "").casefold()))
+    return norm(job.get("company")), norm(job.get("title"))
+
+
+def level_slots(counts: dict[str, int], k: int) -> dict[str, int]:
+    """Share k slots between levels in proportion to their jobs (largest remainder), at least one each."""
+    levels = [lv for lv, n in counts.items() if n]
+    if len(levels) <= 1:
+        return {lv: k for lv in levels}
+    total = sum(counts[lv] for lv in levels)
+    raw = {lv: k * counts[lv] / total for lv in levels}
+    slots = {lv: max(1, math.floor(raw[lv])) for lv in levels}
+    for lv in sorted(levels, key=lambda lv: -(raw[lv] - math.floor(raw[lv]))):
+        if sum(slots.values()) >= k:
+            break
+        slots[lv] += 1
+    while sum(slots.values()) > k:                       # the "at least one" floor overshot
+        slots[max(levels, key=lambda lv: slots[lv])] -= 1
+    return slots
 
 
 def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX,
@@ -204,31 +311,61 @@ def shortlist(resume: dict, preferences: dict, *, index_path: Path = INDEX,
                 or row.get("model") != MODEL or row.get("dimensions") != DIMENSIONS \
                 or row.get("text_version") != TEXT_VERSION or len(row.get("vector", [])) != DIMENSIONS:
             raise ValueError(f"Missing or stale job vector for {job['job_id']}; run retrieve.py prepare")
-    query = resume_text(resume)
-    if not query.strip():
+    if not resume_text(resume).strip():
         raise ValueError("Resume profile has no evidence text to embed")
+    query = query_text(resume)
     vector, stats = embed(query, "RETRIEVAL_QUERY", project)
+    skills = resume_skills(resume)
     groups, selected = [], []
     for role in preferences["role_families"]:
         pool = [job for job in chosen if job["role_family"] == role]
         if not pool:
             continue
         k = min(20, max(1, math.ceil(len(pool) * .30)))
-        ranked = sorted(({"job_id": job["job_id"], "similarity": cosine(vector, index[job["job_id"]]["vector"])}
-                         for job in pool), key=lambda row: (-row["similarity"], row["job_id"]))
-        top = ranked[:min(len(ranked), 2 * k)]
-        lexical = bm25(query, [job_text(next(j for j in pool if j["job_id"] == row["job_id"]),
-                                            jds[row["job_id"]]) for row in top])
-        lexical_order = sorted(range(len(top)), key=lambda i: (-lexical[i], top[i]["job_id"]))
-        lexical_rank = {i: rank for rank, i in enumerate(lexical_order, 1)}
-        reranked = sorted(({**row, "embedding_rank": i + 1, "bm25_rank": lexical_rank[i],
-                            "rrf_score": 1 / (60 + i + 1) + 1 / (60 + lexical_rank[i])}
-                           for i, row in enumerate(top)), key=lambda row: (-row["rrf_score"], row["job_id"]))
-        winners = reranked[:k]
+        similarity = [cosine(vector, index[job["job_id"]]["vector"]) for job in pool]
+        job_terms = [job_skill_terms(jds[job["job_id"]]) for job in pool]
+        lexical = bm25_terms(skills, job_terms) if skills else [0.0] * len(pool)   # IDF over the whole role pool
+        counts = {lv: sum(job["level"] == lv for job in pool) for lv in preferences["levels"]}
+        slots = level_slots(counts, k)
+        ranked = {}
+        for lv in slots:
+            members = [i for i, job in enumerate(pool) if job["level"] == lv]
+            by_embedding = ranks([similarity[i] for i in members])
+            # A job sharing no skill with the resume ranks last on skills, not tied near the top.
+            by_skills = [r if lexical[i] > 0 else len(members)
+                         for i, r in zip(members, ranks([lexical[i] for i in members]))]
+            rows = []
+            for position, i in enumerate(members):
+                score = 1 / (RRF_K + by_embedding[position]) + (1 / (RRF_K + by_skills[position]) if skills else 0.0)
+                rows.append({"job_id": pool[i]["job_id"], "level": lv, "similarity": similarity[i],
+                             "embedding_rank": by_embedding[position],
+                             "bm25_rank": by_skills[position] if skills else None, "bm25_score": round(lexical[i], 6),
+                             "rrf_score": score, "shared_skills": sorted(skills & set(job_terms[i]))[:10],
+                             "_key": posting_key(pool[i])})
+            ranked[lv] = sorted(rows, key=lambda row: (-row["rrf_score"], row["job_id"]))
+        winners, seen, repeats, spare = [], set(), [], 0
+        # Fill the larger level last, so slots a small level cannot fill (too few distinct postings) move to it.
+        for lv in sorted(slots, key=lambda lv: counts[lv]):
+            want, taken = slots[lv] + spare, 0
+            for row in ranked[lv]:
+                if taken == want:
+                    break
+                if row["_key"] in seen:
+                    repeats.append(row["job_id"])
+                    continue
+                seen.add(row["_key"])
+                winners.append(row)
+                taken += 1
+            spare = want - taken
+        for row in winners:
+            del row["_key"]
+        winners.sort(key=lambda row: (-row["rrf_score"], row["job_id"]))
         selected.extend(row["job_id"] for row in winners)
-        groups.append({"role_family": role, "pool_count": len(pool), "rerank_count": len(top),
-                       "candidate_count": k, "candidates": winners})
-    result = {"job_ids": selected, "pool_count": len(chosen), "groups": groups,
+        groups.append({"role_family": role, "pool_count": len(pool), "rerank_count": len(pool),
+                       "candidate_count": len(winners), "level_pool": counts, "level_slots": slots,
+                       "repeated_postings_skipped": repeats, "candidates": winners})
+    result = {"job_ids": selected, "pool_count": len(chosen), "groups": groups, "rerank_version": RERANK_VERSION,
+              "query_skills": sorted(skills),
               "embedding": {"model": MODEL, "region": REGION, "dimensions": DIMENSIONS,
                             "text_version": TEXT_VERSION, "query_sha256": text_hash(query), **stats}}
     database_url = database_url or os.environ.get("RETRIEVAL_DATABASE_URL")

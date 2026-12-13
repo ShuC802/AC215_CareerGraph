@@ -102,7 +102,7 @@ def review(out: Path, catalog, resumes: list[str]) -> None:
             star = "★ " if advice["job_id"] in shown else ""
             head = (f"{star}#{advice['rank']} {e(job['company'])} — {e(job['title'])} "
                     f"<small>({job['level']}, {job['role_family']}) action <b>{advice['action']}</b>, "
-                    f"eligibility <b>{advice['eligibility']}</b>, required coverage "
+                    f"eligibility <b>{advice['eligibility']}</b>, match score <b>{advice.get('match_score')}</b>, required coverage "
                     f"<b>{'—' if cov is None else f'{cov:.0%}'}</b></small>")
             body = ["<table><tr><th>priority</th><th>kind</th><th>requirement (JD quote)</th><th>verdict</th>"
                     "<th>reason</th><th>resume evidence</th></tr>"]
@@ -127,6 +127,7 @@ def review(out: Path, catalog, resumes: list[str]) -> None:
                          "company": job["company"], "title": job["title"], "level": job["level"],
                          "action": advice["action"], "eligibility": advice["eligibility"],
                          "required_coverage": "" if cov is None else round(cov, 2),
+                         "match_score": "" if advice.get("match_score") is None else advice["match_score"],
                          "verdicts": json.dumps(counts), "url": job["source"]["url"],
                          "should_rank (higher/ok/lower/drop)": "", "wrong_verdicts (req ids)": "", "notes": ""})
     style = ("body{font:14px system-ui;margin:24px;max-width:1400px}details{border:1px solid #ddd;border-radius:6px;"

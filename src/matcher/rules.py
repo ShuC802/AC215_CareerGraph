@@ -47,6 +47,16 @@ def contains(haystack: str, needle: str) -> bool:
     return re.search(pattern, haystack, re.I) is not None
 
 
+# Matching-side only (the shared alias table is frozen with the parser): a code host in the Skills
+# section stands for the version-control skill.
+LISTED_ALSO = {"github": "git", "gitlab": "git", "bitbucket": "git"}
+
+# A line the parser filed as eligibility that only informs (benefits, pay, PTO): nothing to confirm.
+INFO_ONLY = re.compile(r"\bbenefits?\b|\bPTO\b|paid time off|salary range|pay range|compensation range|"
+                       r"base salary|\b401\(k\)|equal opportunity employer", re.I)
+INFO_REASON = "Information about the job, not a condition on who can apply; nothing to check."
+
+
 class SkillIndex:
     """Which canonical skills each resume bullet shows, re-normalized with the CURRENT alias table."""
 
@@ -62,6 +72,7 @@ class SkillIndex:
             self.bullet_skills[ev["id"]] = found
             self.bullet_text[ev["id"]] = ev["source_text"]
         self.listed = {normalizer.canonical(s["raw"]) for s in resume["skills_listed"]}
+        self.listed |= {LISTED_ALSO[c] for c in self.listed if c in LISTED_ALSO}
 
     def bullets_with(self, canonical: str) -> list[str]:
         """Bullets that name the skill: extracted by the LLM, or written in the text (backup)."""
@@ -92,7 +103,11 @@ def match_skill(req: dict, idx: SkillIndex, experience_years_for, depth_evidence
         if bullets:
             r = Result(req["id"], req["priority"], "alias", "supported", bullets[:3], "bullet",
                        f"{name} is used in {', '.join(bullets[:3])}.")
-            if years_needed:
+            if years_needed and int(years_needed.group(1)) <= ENTRY_YEARS:
+                need = int(years_needed.group(1))
+                r.reason = (f"{name} is used in {', '.join(bullets[:3])}; {need} year{'s' if need > 1 else ''} is an "
+                            f"entry-level ask, so internship and project use counts.")
+            elif years_needed:
                 need = int(years_needed.group(1))
                 have = experience_years_for(bullets)
                 if have is None or have < need:
@@ -110,12 +125,15 @@ def match_skill(req: dict, idx: SkillIndex, experience_years_for, depth_evidence
                     r.reason = (f"{name} is used in {', '.join(bullets[:3])}, but the job asks for '{word}' and no work "
                                 f"bullet with it shows scale or results, nor 2+ years of full-time use.")
         elif canonical in idx.listed:
-            r = Result(req["id"], req["priority"], "alias", "partial", [], "listed_only",
+            # The Skills section is a keyword list, not proof of use (docs/MATCHING_POLICY.md): a gap.
+            r = Result(req["id"], req["priority"], "alias", "insufficient", [], "listed_only",
                        f"{name} appears only in the skills section; no bullet shows it being used.")
         else:
             r = Result(req["id"], req["priority"], "alias", "insufficient", [], "none",
                        f"{name} does not appear in the resume.")
-        if best is None or rank[r.status] > rank[best.status]:
+        better = best is None or rank[r.status] > rank[best.status] or (
+            r.status == best.status == "insufficient" and r.evidence_type == "listed_only")
+        if better:
             best = r
     if len(req["skills_any_of"]) > 1 and best.status != "supported":
         names = " or ".join(s["raw"] for s in req["skills_any_of"])
@@ -170,6 +188,10 @@ def duration_years(exp: dict, as_of: date):
     return max(months, 0) / 12
 
 
+# Up to 2 years is an entry-level ask: new grads apply with internships, research and projects
+# (team decision, Dec 2026). Above that only full-time years count (decision 2A); the daily pipeline
+# already leaves out postings that ask for more than 2 years.
+ENTRY_YEARS = 2
 COUNTS = {"full_time", "contract"}                      # decision 2A
 NEVER_COUNTS = {"internship", "research", "part_time"}
 NON_JOB_TITLE = re.compile(r"\b(intern|internship|assistant|student|fellow|volunteer|TA)\b", re.I)
@@ -184,6 +206,18 @@ def classify_experience(exp: dict) -> str:
     if NON_JOB_TITLE.search(exp.get("title") or exp.get("source_text", "")):
         return "excluded"
     return "maybe"
+
+
+def early_experience(resume: dict) -> list[str]:
+    """Ids that show work below full-time level: internships, research and other non-full-time roles,
+    then the first bullet of each project."""
+    ids = [e["id"] for e in resume["experience"] if classify_experience(e) != "counts"]
+    seen = set()
+    for ev in resume["evidence"]:
+        if ev.get("section") == "project" and ev["parent_id"] not in seen:
+            seen.add(ev["parent_id"])
+            ids.append(ev["id"])
+    return ids
 
 
 def work_years(resume: dict, as_of: date, only_ids: set[str] | None = None):
@@ -267,12 +301,15 @@ def match_degree_years(req: dict, resume: dict, as_of: date) -> Result:
     def title(i):
         return f'{i} "{exp_by_id[i].get("title") or "role"}"'
 
+    early = early_experience(resume)
     found = []          # (status, closeness, sentence); closeness: smaller = closer to being met
     for path in req["qualification_any_of"]:
         need_rank, need_years = DEGREE_RANK[path["degree"]], path["min_years"] or 0
         deg = DEGREE_NAME[path["degree"]]
-        need = f"a {deg} degree" + (f" plus {need_years:g} years of full-time {kind}experience (internships do not count)"
-                                    if need_years else "")
+        a_degree = "a degree" if path["degree"] in ("any", "other") else f"a {deg} degree"
+        entry = 0 < need_years <= ENTRY_YEARS
+        need = a_degree + (f" plus {need_years:g} years of {kind}experience" + (
+            "" if entry else " (full-time; internships do not count)") if need_years else "")
         if best_possible < need_rank:
             found.append(("not_met", 100 + need_rank, f"Needs {need}; you have no completed {deg} degree."))
         elif best_degree < need_rank:
@@ -281,8 +318,12 @@ def match_degree_years(req: dict, resume: dict, as_of: date) -> Result:
                           f"Needs {need}; your {deg} degree ends this year, so it may not be finished yet"
                           + ("." if ok_years else f", and you have {confirmed + maybe:.1f} years of full-time work.")))
         elif rel_confirmed >= need_years:
-            found.append(("met", 0, f"Meets: {deg} degree" + (f" and {rel_confirmed:.1f} years of full-time {kind}experience."
-                                                               if need_years else ".")))
+            found.append(("met", 0, f"Meets: {a_degree}" + (f" and {rel_confirmed:.1f} years of full-time {kind}experience."
+                                                             if need_years else ".")))
+        elif entry and early:
+            found.append(("met", 1, f"Meets: {a_degree}; {need_years:g} year{'s' if need_years > 1 else ''} is an "
+                                    f"entry-level ask, and your internships, research and projects count "
+                                    f"({', '.join(early[:3])})."))
         elif confirmed + maybe >= need_years or unknown:
             why = []
             if other and confirmed >= need_years:
@@ -298,9 +339,13 @@ def match_degree_years(req: dict, resume: dict, as_of: date) -> Result:
             found.append(("not_met", 20 + need_years - (confirmed + maybe),
                           f"Needs {need}; you have {confirmed + maybe:.1f} years of full-time work."))
     order = {"met": 0, "unknown": 1, "not_met": 2}
-    status, _, reason = min(found, key=lambda f: (order[f[0]], f[1]))
-    ev = ([e["id"] for e in eds] + used) if status != "not_met" else []
-    return Result(req["id"], req["priority"], "rule", status, ev, "record" if ev else "none", reason)
+    status, closeness, reason = min(found, key=lambda f: (order[f[0]], f[1]))
+    ev = ([e["id"] for e in eds] + used + (early[:3] if closeness == 1 else [])) if status != "not_met" else []
+    if status == "met" and ENROLLED.search(req["source_quote"]) and not NEGATED.search(req["source_quote"]):
+        # "Enrolled in a Bachelor's or Master's program": the degree level is met; whether the user will
+        # still be enrolled is theirs to judge (show conditions, do not rule on them).
+        status, reason = "unknown", f'{reason.rstrip(".")}. Please confirm the enrollment condition: "{clip(req["source_quote"])}"'
+    return Result(req["id"], req["priority"], "rule", status, list(dict.fromkeys(ev)), "record" if ev else "none", reason)
 
 
 # ---------------------------------------------------------------- unresolved eligibility
@@ -465,6 +510,10 @@ def graduation_check(quote: str, eds: list[dict], as_of: date) -> tuple[str, str
     return "out", f'The posting requires "{clip(clause, 100)}", but your {degree_name(e)} ends {e.get("end_date")}.'
 
 
+NUMBER_WORDS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+                "nine": 9, "ten": 10}
+
+
 def match_degree_text(req: dict, resume: dict, as_of: date, extra: list[str]) -> Result:
     """A degree or years line the parser left unresolved ("Bachelor's in Statistics or CS", "0-3 years").
     Decided only when the line is about degree level and field alone; anything else is quoted for the user.
@@ -472,6 +521,8 @@ def match_degree_text(req: dict, resume: dict, as_of: date, extra: list[str]) ->
     quote = req["source_quote"]
     base = dict(requirement_id=req["id"], priority=req["priority"], method="rule")
     open_ = Result(**base, status="unknown", reason=f'"{clip(quote)}"')
+    if INFO_ONLY.search(quote) and not re.search(r"sponsor|authoriz|eligib", quote, re.I):
+        return Result(**base, status="met", reason=INFO_REASON)
     levels = degree_levels(quote)
     wants_degree = bool(levels) or re.search(r"\bdegree\b(?!\s+of\b)", quote, re.I) is not None
     years = [m.group(1).lower() for m in YEARS.finditer(ALTERNATIVE.sub(" ", quote))]   # "or 1+ year" is a way in
@@ -480,6 +531,13 @@ def match_degree_text(req: dict, resume: dict, as_of: date, extra: list[str]) ->
         if years and all(y in ("0", "zero") for y in years) and not extra and records:
             return Result(**base, status="met", evidence_ids=records, evidence_type="record",
                           reason="No minimum years of experience.")
+        early = early_experience(resume)
+        if years and max(NUMBER_WORDS.get(y, int(y) if y.isdigit() else 99) for y in years) <= ENTRY_YEARS \
+                and not extra and early:
+            most = max(NUMBER_WORDS.get(y, int(y) if y.isdigit() else 99) for y in years)
+            return Result(**base, status="met", evidence_ids=early[:3], evidence_type="record",
+                          reason=f"{most} year{'s' if most > 1 else ''} is an entry-level ask: your internships, "
+                                 f"research and projects count.")
         return open_
     if any(y not in ("0", "zero") for y in years) or OTHER_CONDITION.search(ALTERNATIVE.sub(" ", quote)) \
             or STUDENTISH.search(quote):
@@ -508,6 +566,8 @@ def match_unresolved_eligibility(req: dict, resume: dict, as_of: date) -> Result
     quote = req["source_quote"]
     base = dict(requirement_id=req["id"], priority=req["priority"], method="rule")
     open_ = Result(**base, status="unknown", reason=f'"{clip(quote)}"')
+    if INFO_ONLY.search(quote) and not re.search(r"sponsor|authoriz|eligib", quote, re.I):
+        return Result(**base, status="met", reason=INFO_REASON)
     extra = sorted({m.group(0).lower() for m in UNCHECKABLE.finditer(quote)})
     levels = degree_levels(quote)
     if NEGATED.search(quote):                           # "students who graduate before June are not eligible"
@@ -530,7 +590,8 @@ def match_unresolved_eligibility(req: dict, resume: dict, as_of: date) -> Result
 
     state, why = graduation_check(quote, in_progress_ok or unclear_ok, as_of)
     if state == "out" and not escape:
-        return Result(**base, status="not_met", reason=why)
+        # Graduation timing is shown, not ruled on (team decision, Dec 2026): the user decides.
+        return Result(**base, status="unknown", reason=f"Check the graduation window: {why}")
     if state == "in":
         extra = [x for x in extra if not x.startswith(("graduat", "class of"))]   # graduation window is met
     if in_progress_ok:
@@ -559,5 +620,6 @@ def match_unresolved_eligibility(req: dict, resume: dict, as_of: date) -> Result
         e = in_progress[0]
         return Result(**base, status="not_met",
                       reason=f"Requires a current {need} program, but you are enrolled in a {DEGREE_NAME[e['degree']]} program.")
-    return Result(**base, status="not_met",
-                  reason=f"Requires a current {need} program, and you are not enrolled in one (as of {as_of.isoformat()}).")
+    return Result(**base, status="unknown",
+                  reason=f'Your resume shows no current {need} program (as of {as_of.isoformat()}); please confirm '
+                         f'"{clip(quote)}"')

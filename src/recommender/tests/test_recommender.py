@@ -6,6 +6,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
@@ -72,15 +74,17 @@ def test_one_jd_line_gives_one_note_with_bullet_text():
     line = [n for n in notes if "R2" in n["cites"]]
     assert len(line) == 1                                                # R1-R4 share one JD sentence
     n = line[0]
-    assert n["type"] == "reframe" and {"R1", "R2", "R3", "R4", "E2.1", "E1.2"} <= set(n["cites"])
+    # Python is only in the Skills section: a gap to build (docs/MATCHING_POLICY.md), so the line is "build"
+    assert n["type"] == "build" and {"R1", "R2", "R3", "R4", "E2.1", "E1.2"} <= set(n["cites"])
     assert '"wrote ad-hoc SQL for finance"' in n["text"]                 # quotes the resume line
-    assert "Python is only in your skills list" in n["text"]
+    assert "Python is only in your skills list, no bullet shows it" in n["text"]
     assert "dbt ✓ (E1.2)" in n["text"]                                  # names the alternative actually used
     assert n["text"].startswith("Proven experience in data engineering, with strong knowledge of SQL, Python, and…")
 
 
 def test_eligibility_notes_come_first():
-    notes = notes_for("01_wrapped_bullets", "lyft_de_intern")
+    # Wrong degree level is still ruled on (enrollment and graduation timing are only "please confirm").
+    notes = notes_for("13_cs_undergrad", "pinterest_ms_ds_intern")
     assert notes[0]["text"].startswith("Not eligible")
     # A blocker is the only note: conditions to confirm and gap advice are moot for this job.
     assert len(notes) == 1
@@ -152,19 +156,22 @@ def jobs_of(item):
 
 
 def test_show_on_resume_vs_to_build():
-    report, problems = R.build_report(PROFILES["07_messy_format"], pairs_for("07_messy_format", make_judge()))
+    # A skill not found by name now goes to the LLM too; this fake LLM finds no Spark (07 has none).
+    report, problems = R.build_report(PROFILES["07_messy_format"], pairs_for("07_messy_format", make_judge(["Spark"])))
     assert problems == []
     show = {g["skill"]: g for g in report["show_on_resume"]}
     build = {g["name"]: g for g in report["to_build"]}
     # Python is in 07's skills list but no bullet uses it -> a resume fix, not something to learn
     assert "python" in show and "python" not in build
-    assert jobs_of(show["python"]) == {"old:4569", "old:9746", "src:1787486aa4792c7cab27"}
+    # old:43303 asks for a current master's; 07 has graduated, which is now "please confirm", so it is in reach.
+    assert jobs_of(show["python"]) == {"old:4569", "old:9746", "old:43303", "src:1787486aa4792c7cab27"}
     # Spark is nowhere -> to build; "Spark or Hadoop" (Stripe DS) is folded into Spark.
     # Names are spelled as the resume lists them ("python"), else as the posting does ("Spark").
     assert not {"spark or hadoop", "Spark or Hadoop", "spark"} & set(build) and build["Spark"]["kind"] == "skill"
     assert jobs_of(build["Spark"]) == {"old:9746", "src:1787486aa4792c7cab27"}
-    # jobs 07 is not eligible for (Lyft, Pinterest) are not within reach and not counted
-    assert not set(report["jobs_within_reach"]) & {"old:16873", "old:43303"}
+    # Lyft and Pinterest ask for current enrollment; 07 has graduated. That is "please confirm", not a ruling,
+    # so they stay in reach (Dec 2026 policy). Jobs ruled out are covered by test_not_eligible_jobs_are_out_of_reach.
+    assert {"old:16873", "old:43303"} <= set(report["jobs_within_reach"])
     for item in report["show_on_resume"] + report["to_build"]:
         assert jobs_of(item) <= set(report["jobs_within_reach"])
 
@@ -177,7 +184,8 @@ def test_skills_named_in_a_free_text_line_fill_the_lists():
     assert problems == []
     show = {g["skill"]: g for g in report["show_on_resume"]}
     build = {g["name"]: g for g in report["to_build"]}
-    assert where in show["python"]["jobs"]                               # listed, but no bullet uses it -> show it
+    assert where not in show.get("python", {"jobs": []})["jobs"]        # only in Skills is a gap, not a fix
+    assert where in build["python"]["jobs"]
     assert build["Fivetran"] == {"name": "Fivetran", "kind": "skill", "jobs": [where]}    # nowhere -> learn it
     assert not {"sql", "dbt", "snowflake"} & {n.lower() for n in build}  # a bullet already uses these
     assert not any(n.startswith("Proven experience") for n in build)     # the skill stands for the sentence
@@ -191,10 +199,16 @@ def test_skills_named_in_a_free_text_line_fill_the_lists():
 
 
 def test_jobs_out_of_reach_do_not_fill_the_lists():
-    # without the LLM, every capability is "uncertain": no job reaches 50% required coverage
-    report, problems = R.build_report(PROFILES["09_ms_stats_student"], pairs_for("09_ms_stats_student"))
-    assert problems == [] and report["jobs_within_reach"] == []
-    assert report["show_on_resume"] == [] and report["to_build"] == []
+    name = "09_ms_stats_student"
+    pairs = pairs_for(name, make_judge(["Spark", "dashboards", "SQL"]))
+    report, problems = R.build_report(PROFILES[name], pairs)
+    assert problems == []
+    scores = {m["job_id"]: R.job_score(m, jd) for m, jd in pairs}
+    reach = set(report["jobs_within_reach"])
+    assert reach == {j for j, sc in scores.items() if sc is not None and sc >= R.MIN_REACH} - {
+        m["job_id"] for m, _ in pairs if m["summary"]["eligibility"] == "not_met"}
+    for item in report["show_on_resume"] + report["to_build"]:
+        assert {j["job_id"] for j in item["jobs"]} <= reach
 
 
 def test_capability_gaps_merge_identical_jd_text_and_skip_soft_skills():
@@ -257,3 +271,77 @@ def test_all_fixture_reports_pass_checks():
         report, problems = R.build_report(PROFILES[name], pairs_for(name))
         assert problems == [], (name, problems)
         assert len(report["jobs"]) == len(JOBS)
+
+
+def test_not_eligible_jobs_are_out_of_reach():
+    name = "13_cs_undergrad"                     # wrong degree level for Pinterest; 3 full-time years elsewhere
+    report, problems = R.build_report(PROFILES[name], pairs_for(name, make_judge(["Spark"])))
+    assert problems == []
+    assert not set(report["jobs_within_reach"]) & {"old:43303", "old:9746", "src:1787486aa4792c7cab27"}
+    for item in report["show_on_resume"] + report["to_build"]:
+        assert jobs_of(item) <= set(report["jobs_within_reach"])
+
+
+def _duty_jd(with_required):
+    reqs = [{"id": "R2", "priority": "preferred", "kind": "capability", "status": "resolved", "section": "What you'll do",
+             "source_quote": "Build forecasting models for marketplace demand", "skills_any_of": [],
+             "qualification_any_of": None, "parsed_by": "llm"}]
+    if with_required:
+        reqs.insert(0, {"id": "R1", "priority": "required", "kind": "capability", "status": "resolved",
+                        "section": "Requirements", "source_quote": "Strong statistics background",
+                        "skills_any_of": [], "qualification_any_of": None, "parsed_by": "llm"})
+    return {"job_id": "dj", "snapshot_id": "snap_2026-12-11", "parser_version": "t", "requirements": reqs}
+
+
+@pytest.mark.parametrize("with_required", [True, False])
+def test_duties_count_only_when_nothing_is_required(with_required):
+    jd, prof = _duty_jd(with_required), PROFILES["07_messy_format"]
+    m, _ = M.match_one(prof, jd, normalizer=NORM, as_of=AS_OF, judge_call=make_judge(["forecasting"]), model="m")
+    notes = R.job_notes(m, jd, prof)
+    duty_notes = [n for n in notes if "R2" in n["cites"]]
+    if with_required:                    # a duty is what the job does: no note, no coverage, no "to build"
+        assert duty_notes == [] and R.required_coverage(m, jd) == 1.0
+    else:                                # nothing required: the duty is the measure
+        assert any(n["type"] == "build" and "nice to have" not in n["text"] for n in duty_notes)
+        assert R.required_coverage(m, jd) == 0.0
+
+
+@pytest.mark.parametrize("missing", [[], ["forecasting"]])
+def test_a_duty_only_posting_passes_the_report_checks(missing):
+    """Regression (Dec 12 run): every duty supported must still give a valid report."""
+    jd, prof = _duty_jd(False), PROFILES["07_messy_format"]
+    m, _ = M.match_one(prof, jd, normalizer=NORM, as_of=AS_OF, judge_call=make_judge(missing), model="m")
+    report, problems = R.build_report(prof, [(m, jd)])
+    assert problems == []
+    assert report["jobs"][0]["required_coverage"] == (0.0 if missing else 1.0)
+
+
+def test_work_under_another_name_is_a_keyword_fix_and_skills_only_is_a_gap():
+    prof = {"resume_id": "dl", "extractor_version": "t", "education": [],
+            "experience": [{"id": "E2", "title": "ML Intern", "organization": "X", "employment_type": "internship",
+                            "start_date": "Jun 2026", "end_date": "Aug 2026", "stated_duration_years": None,
+                            "source_text": "ML Intern, X"}],
+            "evidence": [{"id": "E2.1", "section": "experience", "parent_id": "E2", "source_ref": "",
+                          "source_text": "Built a YOLOv8 image classification pipeline", "skills": [{"raw": "YOLOv8"}]}],
+            "skills_listed": [{"raw": "Deep Learning"}, {"raw": "Git"}]}
+    row = {"kind": "skill", "status": "resolved", "section": "Requirements", "qualification_any_of": None,
+           "parsed_by": "llm", "priority": "required"}
+    jd = {"job_id": "dl", "snapshot_id": "snap_2026-12-11", "parser_version": "t", "requirements": [
+        {**row, "id": "R1", "source_quote": "Trained a deep learning model", "skills_any_of": [{"raw": "Deep Learning"}]},
+        {**row, "id": "R2", "source_quote": "Familiarity with Git", "skills_any_of": [{"raw": "Git"}]}]}
+
+    def call(messages, model):
+        return {"judgments": [{"requirement_id": "R1", "status": "supported", "evidence_ids": ["E2.1"],
+                               "reason": "YOLOv8 is a deep learning model."},
+                              {"requirement_id": "R2", "status": "insufficient", "evidence_ids": [],
+                               "reason": "Git is listed in Skills, but no bullet shows it."}]}
+    m, _ = M.match_one(prof, jd, normalizer=NORM, as_of=AS_OF, judge_call=call, model="m")
+    notes = R.job_notes(m, jd, prof)
+    assert any(n["type"] == "reframe" and 'use the word "Deep Learning"' in n["text"] for n in notes)
+    assert any(n["type"] == "build" and "Git is only in your skills list" in n["text"] for n in notes)
+    report, problems = R.build_report(prof, [(m, jd)])
+    assert problems == []
+    assert [g["skill"] for g in report["show_on_resume"]] == ["Deep Learning"]
+    assert [g["name"] for g in report["to_build"]] == ["Git"]
+    assert report["jobs"][0]["action"] == "reframe"                # one Skills-only gap; score 0.625
+    assert report["jobs"][0]["match_score"] == round((1.0 + 0.25) / 2, 3)
