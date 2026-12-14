@@ -346,6 +346,32 @@ def test_shared_line_capability_says_what_it_excludes():
     assert not any(name.strip().lower() == "sql" for name in names)
 
 
+@pytest.mark.parametrize("status", ["supported", "partial"])
+def test_pipeline_evidence_survives_missing_optimization_in_the_same_sentence(status):
+    profile = PROFILES["07_messy_format"]  # E1.1 describes a nightly ETL job without using "data pipelines".
+    row = {"kind": "skill", "section": "Qualifications", "status": "resolved", "priority": "preferred",
+           "parsed_by": "rule", "qualification_any_of": None,
+           "source_quote": "Support the design and optimization of data pipelines."}
+    jd = {"job_id": "mixed", "snapshot_id": "snap_2026-12-14", "parser_version": "t", "requirements": [
+        {**row, "id": "R1", "priority": "required", "source_quote": "SQL", "skills_any_of": [{"raw": "SQL"}]},
+        {**row, "id": "R13", "skills_any_of": [{"raw": "Data Pipelines"}]},
+        {**row, "id": "R14", "skills_any_of": [{"raw": "optimization"}]},
+        {**row, "id": "R16", "kind": "capability", "skills_any_of": []}]}
+
+    def judge(messages, model):
+        return {"judgments": [{"requirement_id": "R13", "status": status, "evidence_ids": ["E1.1"],
+                               "reason": "Nightly ETL shows pipeline work."},
+                              *[{"requirement_id": rid, "status": "insufficient", "evidence_ids": [],
+                                 "reason": "No optimization shown."} for rid in ["R14", "R16"]]]}
+
+    match, _ = M.match_one(profile, jd, normalizer=NORM, as_of=AS_OF, judge_call=judge, model="m")
+    report, problems = R.build_report(profile, [(match, jd)])
+    assert problems == []
+    assert [g["name"] for g in report["to_build"]] == ["optimization"]
+    assert [g["skill"] for g in report["show_on_resume"]] == (["Data Pipelines"] if status == "supported" else [])
+    assert "E1.1" in report["jobs"][0]["notes"][0]["cites"]
+
+
 def test_coverage_ignores_soft_skills():
     from judge import is_soft
     m, jd = run("07_messy_format", "stripe_data_analyst"), JOBS["stripe_data_analyst"]

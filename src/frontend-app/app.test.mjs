@@ -274,6 +274,33 @@ test('alternative skills have individual practice links and the posting still sa
   }
 });
 
+test('a mixed requirement keeps the resume edit separate from the skill to practice', () => {
+  const quote = 'Support the design and optimization of data pipelines.';
+  const note = { type:'build', cites:['R13','E1.2','R14','R16'], quotes:[quote],
+    text:'Data pipelines — If accurate, use the word "Data Pipelines" in that bullet; optimization is not shown.' };
+  const edit = { label:'Data Pipelines', requirement_ids:['R13'] };
+  const gap = { label:'optimization', requirement_ids:['R14', 'R16'] };
+  // In older reports a separate clause on the same sentence also named the pipeline as missing.
+  for (const to_build of [[gap], [{ ...edit, requirement_ids:['R16'] }, gap]]) {
+    const selected = { ...job, action:'build', eligibility:'met', notes:[note], practice_skills:['Data Pipelines', 'optimization'],
+      plan:{ show_on_resume:[edit], to_build } };
+    const panel = JobPlan({ job:selected, checks:{ values:{} }, lines:resume.lines, onPractice:skill => state.push(skill) });
+    for (const view of [panel, JobCard({ job:selected, lines:resume.lines })]) {
+      assert.match(text(view), /Practice optimization\./);
+      assert.doesNotMatch(text(view), /Practice Data Pipelines/);
+      assert.ok(text(view).includes(quote));
+    }
+    for (const view of [panel, ResumePanel({ resume, selected })]) {
+      assert.match(text(view), /Name “Data Pipelines” in a bullet/);
+      assert.match(text(view), /Wrote Spark pipelines/);
+    }
+    for (const action of ['Practice a skill →', 'Practice optimization →']) {
+      button(panel, action).props.onClick();
+      assert.equal(state.at(-1), 'optimization');
+    }
+  }
+});
+
 test('matches page names the running stage until a result arrives, or shows the error', () => {
   assert.match(text(matches({ run: { stage: 'matching' } })), /Checking job requirements/);
   assert.match(text(matches({})), /Starting your match/);

@@ -28,7 +28,7 @@ from recommend import ACTION_ORDER, decide, match_score  # noqa: E402  (same act
 from rules import NO_TEXT_SEARCH, SkillIndex, skill_pattern  # noqa: E402
 from jd_sections import duty_ids, has_required  # noqa: E402
 
-RECOMMENDER_VERSION = "recommender-v0.10"
+RECOMMENDER_VERSION = "recommender-v0.11"
 MAX_NOTES = 6
 
 # Lower number = shown first.
@@ -367,6 +367,13 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
             continue
         req = {q["id"]: q for q in jd["requirements"]}
         skip = duty_ids(jd) if has_required(jd) else set()   # duties count only when nothing is required
+        # A gap in the rest of a sentence must not erase evidence the judge found
+        # for a skill under another name. The text lookup below handles direct names.
+        evidenced = set()
+        for result in match["results"]:
+            q = req[result["requirement_id"]]
+            if result["method"] == "llm" and q.get("kind") == "skill" and result["status"] in ("supported", "partial"):
+                evidenced.update((q["source_quote"], normalizer.canonical(s["raw"])) for s in q["skills_any_of"] or [])
         for r in match["results"]:
             if r["priority"] == "eligibility" or r["requirement_id"] in skip:
                 continue
@@ -383,12 +390,12 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
                 elif r["status"] == "insufficient":
                     skills.setdefault(name, []).append(where)       # nowhere, or only in the Skills section
                 continue
-            if r["method"] == "llm" and r["status"] != "supported" and not is_soft(q["source_quote"]):
+            if r["method"] == "llm" and r["status"] == "insufficient" and not is_soft(q["source_quote"]):
                 # ponytail: text search over the alias table, so a skill named only as an example
                 # ("e.g. Pandas") counts as asked for. A parser that fills skills_any_of replaces this.
                 named = named_in(q["source_quote"], idx)
                 # Only in the Skills section is a gap too (docs/MATCHING_POLICY.md).
-                missing = [s for s in named if not idx.bullets_with(s)] if r["status"] == "insufficient" else []
+                missing = [s for s in named if (q["source_quote"], s) not in evidenced and not idx.bullets_with(s)]
                 for name in missing:
                     skills.setdefault(name, []).append(where)
                     spelling.setdefault(name, named[name])
