@@ -38,8 +38,27 @@ from rules import (INFO_REASON, Result, SkillIndex, classify_experience, duratio
                    match_skill, match_unresolved_eligibility)
 from source_context import validate_source_context  # noqa: E402
 
-MATCHER_VERSION = "matcher-v0.4"
+MATCHER_VERSION = "matcher-v0.5"
 QUAL_TO_SKILL_STATUS = {"met": "supported", "not_met": "insufficient", "unknown": "uncertain"}
+# A guessed implementation detail is not evidence for a skill absent from the bullets.
+SPECULATIVE = re.compile(r"\b(likely|probably|presumably|assum(?:e[ds]?|ing)|(?:may|might|could) (?:have|use|be))\b", re.I)
+
+
+def check_named_evidence(names: list[str], evidence: str, reason: str) -> tuple[str, str] | None:
+    """Reject unsupported inferences when the judge evaluated a skill absent by name."""
+    if SPECULATIVE.search(reason):
+        return "insufficient", "No bullet confirms use of " + " or ".join(names) + "."
+    if len(names) != 1:  # A different alternative can satisfy the requirement.
+        return None
+    name = names[0].casefold()
+    if name == "sql" and re.search(r"\b(postgres(?:ql)?|mysql|sqlite|database|bigquery|snowflake)\b", evidence, re.I):
+        if not re.search(r"\b(sql|quer(?:y|ies|ied|ying)|joins?|ctes?|stored procedures?|window functions?)\b", evidence, re.I):
+            return "partial", "The bullet shows database work. If you wrote SQL queries, give an example."
+    if "econometric" in name and re.search(r"\b(scrap(?:e[ds]?|ing)|crawl\w*|collect\w*|ingest\w*)\b", evidence, re.I):
+        if not re.search(r"\b(econometric\w*|regression|causal|fixed effects?|instrumental variables?|"
+                         r"difference.in.differences|panel data|time.series|forecast\w*)\b", evidence, re.I):
+            return "insufficient", "Data collection alone does not show an econometric method."
+    return None
 
 
 def route(req: dict) -> str:
@@ -143,9 +162,14 @@ def match_one(resume: dict, jd: dict, *, normalizer: Normalizer, as_of: date, ju
             if req["id"] in only:
                 # A named skill is either shown in a bullet or it is a gap: never "uncertain".
                 listed = [n for n in only[req["id"]] if normalizer.canonical(n) in idx.listed]
+                if status in ("supported", "partial"):
+                    check = check_named_evidence(only[req["id"]], " ".join(text_of.get(i, "") for i in ids), reason)
+                    if check:
+                        status, reason = check
                 if status == "uncertain" and reason != NO_JUDGMENT:      # a failed call is no gap
-                    status, ids = "insufficient", []
+                    status = "insufficient"
                 if status == "insufficient":
+                    ids = []
                     ev_type = "listed_only" if listed else "none"
                     if listed and "skills" not in reason.lower():
                         reason = f"{' or '.join(listed)} is only in the skills section. " + reason

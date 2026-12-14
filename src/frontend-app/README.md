@@ -11,7 +11,7 @@ No installation or build step is needed. React 18.3.1 is included locally.
 5. Open **Learn & practice**. For **Guided practice**, pick a skill and ask the tutor questions at your own pace. Use **Hint** or **Example** for help. **Wrap up** gives a recap, and **Keep practicing** returns to the same lesson. For **Mock interview**, choose a posting and respond to the interviewer. Select **End interview** for feedback. Offline mode uses preset prompts and self-review.
 6. Open **Your resume** to review suggested edits. Expand **Details** to check the supporting quotes. The overview counts jobs that cite each bullet for a requirement you meet. A partial match alone does not add to that count.
 
-Press Enter to send a message or Shift+Enter for a new line. The browser keeps the conversation for this session and sends the ten most recent exchanges with each request. Switching tabs preserves filters, checked items and draft answers. Changing jobs or practice topics starts a new practice session. Starting a new match or leaving the results resets all three.
+Press Enter to send a message or Shift+Enter for a new line. The browser keeps a separate conversation for each job, mode and topic and sends the ten most recent exchanges with each request. Return to a job to resume the conversation or retry a failed answer. Switching tabs preserves filters, checked items and drafts. Leaving the results or starting a new search clears them.
 Back navigation preserves selections in memory. Refresh resets them.
 The sample control asks the API to use its saved synthetic resume. A real file is uploaded to the local API and saved under ignored `runtime/runs/`. Start the FastAPI service described in the root README before clicking View matches.
 

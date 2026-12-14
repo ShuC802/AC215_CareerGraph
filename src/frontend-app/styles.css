@@ -64,6 +64,7 @@ input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #285e
 .job-focus strong { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .job-focus span { display: block; font-size: 13px; color: #45614e; margin-top: 4px; }
 .job-focus button { flex: none; font-size: 13px; padding: 8px 12px; color: #285e43; }
+.job-focus > div, .headline { min-width: 0; overflow-wrap: anywhere; }
 .job-plan .job-notes > .text-button { padding: 0 0 10px; font-size: 13px; }
 .reframes { margin-bottom: 24px; }
 .reframes > details { border-top: 1px solid #e4e8e2; }
@@ -105,7 +106,8 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
 .task label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .task input { flex: none; margin-top: 2px; }
 .task input:checked + span { text-decoration: line-through; color: #59685d; }
-.task button { flex: none; font-size: 13px; padding: 4px 0; font-weight: 600; }
+.task button { flex: none; max-width: 100%; overflow-wrap: anywhere; font-size: 13px; padding: 4px 0; font-weight: 600; }
+.checklist > li > .task { flex-wrap: wrap; }
 .checklist details, .checklist .then { margin: 5px 0 0 26px; }
 .job-notes .card-advice { padding: 0; list-style: none; }
 .job-notes .advice, .reframes .advice { position: relative; padding: 13px 0; margin: 0; font-size: 14px; }
@@ -160,7 +162,7 @@ details summary { cursor: pointer; font-size: 13px; color: #285e43; }
   .chat-actions .primary { padding-inline: 12px; }
   .conversation > div { max-width: 96%; }
   .task { flex-wrap: wrap; gap: 0; }
-  .task button { margin-left: 26px; }
+  .task button { margin-left: 26px; max-width: calc(100% - 26px); }
   .filters { gap: 6px; }
   .filters button { padding: 8px 10px; }
 }

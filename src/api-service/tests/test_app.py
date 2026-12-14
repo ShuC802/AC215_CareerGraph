@@ -363,6 +363,42 @@ def test_job_plan_keeps_its_own_skills_and_ids_beyond_overview_limit(monkeypatch
     assert "Spark" in outside["listed_skills"]
 
 
+def test_employer_notices_are_not_candidate_skills(monkeypatch):
+    quotes = ["Why Example", "Free lunches", "You must be authorized to work here.",
+              "Experience in AI recruiting", "Our use of AI in recruiting: We may use AI tools.",
+              "Recording & AI transcription: Candidates cannot record interviews.",
+              "What you'll learn more about after you're hired:", "Meet our team on Slack.",
+              "Required:", "Experience with SQL", "In-Office Requirement Statement:",
+              "We share the base salary range for this position. The position is also eligible for equity."]
+    reqs = [{"id": f"R{i}", "kind": "capability", "source_quote": quote,
+             "priority": "eligibility" if i in (2, 10, 11) else "required",
+             "section": "Overview" if i < 3 else "Qualifications"} for i, quote in enumerate(quotes)]
+    assert api.excluded_ids({"requirements": reqs}, "Example") == {
+        "R0", "R1", "R4", "R5", "R6", "R7", "R8", "R10", "R11"}
+    report = _catalog(monkeypatch, ["Example"], reqs)
+    report["jobs_within_reach"] = ["j0"]
+    report["to_build"] = [{"kind": "skill", "name": "AI tools",
+                           "jobs": [{"job_id": "j0", "priority": "required", "requirement_id": "R4"}]}]
+    result = api.view(report)
+    assert not result["plan"]["to_build"] and not result["jobs"][0]["plan"]["to_build"]
+    assert "AI tools" not in result["practice_skills"]
+
+
+def test_full_plan_keeps_evidence_beyond_card_preview_and_deduplicates_citations(monkeypatch):
+    reqs = [{"id": rid, "priority": "required", "source_quote": "Use SQL and Python."}
+            for rid in ("R1", "R2")]
+    report = _catalog(monkeypatch, ["Example"], reqs)
+    note = {"text": "Show scale.", "type": "reframe", "cites": ["R2", "P1.1"]}
+    report["jobs"][0].update(more_notes=1, additional_notes=[note])
+    report["resume_lines"] = [{"id": "P1.1", "text": "Queried data."}]
+    report["citations"] = [{"job_id": "j0", "requirement_id": r["id"], "quote": r["source_quote"],
+                            "priority": r["priority"], "evidence_ids": ["P1.1"]} for r in reqs]
+    result = api.view(report)
+    assert result["jobs"][0]["additional_notes"] == [{**note, "quotes": ["Use SQL and Python."]}]
+    assert "quotes" not in note
+    assert len(result["resume"]["cites"]) == 1
+
+
 def test_overview_practice_includes_postings_beyond_displayed_cards(monkeypatch):
     report = _catalog(monkeypatch, ["Alpha", "Alpha"])
     monkeypatch.setattr(api, "related", lambda jd, catalog=None: {

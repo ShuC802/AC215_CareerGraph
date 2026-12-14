@@ -17,13 +17,12 @@ Each requirement gets a status, reason, and resume evidence where applicable.
 
 **Skills**
 
-- Used in a bullet → `supported`; listed only → `partial`; absent → `insufficient`.
+- Direct use in a bullet → `supported`. A skill listed only in Skills gets `insufficient` with `listed_only` credit. No evidence → `insufficient`.
 - Depth (e.g. “expert”) requires quantified job/internship use or 2+ years of full-time use. Otherwise: `partial`. Projects do not prove depth.
-- “N+ years of X” counts only full-time/contract roles with bullets using X.
+- For up to two years of experience with a skill, internships and projects count. Longer requirements count only full-time or contract roles with bullets using the skill.
 - For “Python or R,” the best match wins.
-- Alias matching follows `aliases-v0.5-conservative`: “Apache Spark” matches
-  “Spark”; “PySpark” matches itself but is not treated as a spelling alias for
-  “Spark.” Related-tool inference would require a separate matching policy.
+- Alias matching uses `data/aliases.json` and whole phrases. “Apache Spark” matches “Spark”. The matcher keeps “PySpark” separate and recognizes common singular and plural forms such as “data pipeline” and “data pipelines”.
+- When a skill is absent by name, the judge checks for equivalent work. Database storage alone can show related experience but does not establish SQL query skills. Data collection alone does not establish econometrics experience.
 
 **Eligibility**
 
@@ -36,7 +35,7 @@ Each requirement gets a status, reason, and resume evidence where applicable.
 
 **LLM safeguards**
 
-Up to 3 evidence IDs per judgment. Invalid IDs are removed; `supported`/`partial` without valid evidence becomes `uncertain`. Missing/duplicate judgments get one retry; remaining gaps become `uncertain` (the recommender counts them in one "could not be checked automatically" note instead of quoting the failure). A model answer that is cut off at the token limit, empty, or not valid JSON is handled the same way, so one job cannot stop the whole run; other errors (for example a wrong model name) still stop it. The judge also sees the Skills section: a skill listed only there is `uncertain`, never "not mentioned". Skills checked by code are marked separately. Resume and job text are treated as data.
+Each judgment can cite up to three evidence IDs. The matcher removes invalid IDs and flags unsupported claims. Missing or duplicate judgments get one retry. The recommender groups remaining failures in one “could not be checked automatically” note. The judge sees a separate list of Skills entries and the skills already checked by code. It treats resume and job text as data.
 
 ## Recommended action
 

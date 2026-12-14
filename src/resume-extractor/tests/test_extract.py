@@ -170,6 +170,65 @@ def test_wrapped_bullet_and_multiline_header():
     assert profile["experience"][0]["end_date"] == "Present"
 
 
+def test_repair_split_bullets_before_assigning_evidence_ids():
+    raw = ("Analytics project\n•Built a data pipeline in Python and\n"
+           "  SQL for\n  40 stores\n\uf0b7\ntrained a new model.")
+    lines = number_lines(raw)
+    bullets = [{"line": "L2", "skills": ["Python"]}, {"lines": ["L3"], "skills": ["SQL", "R"]},
+               {"line": "L4"}, {"line": "L5"}]
+    layout = {"projects": [{"header_lines": ["L1"], "bullets": bullets}]}
+    profile, rep = build_profile(layout, lines, "t", "test", strict=True)
+    ResumeProfile.model_validate(profile)
+    assert [(e["id"], e["source_text"]) for e in profile["evidence"]] == [
+        ("P1.1", "Built a data pipeline in Python and SQL for 40 stores"),
+        ("P1.2", "trained a new model."),
+    ]
+    assert find(profile, "P1.1")["skills"] == [{"raw": "Python"}, {"raw": "SQL"}]
+    assert len(rep.dropped) == 1 and "skill 'R'" in rep.dropped[0]
+    assert bullets[0]["skills"] == ["Python"]
+
+
+def test_never_rejoin_across_a_break_a_sentence_or_another_entry():
+    raw = "• Built models\n\nreviewed results\n• Wrote docs.\nshared notes\n• Ran tests\non the app"
+    lines = number_lines(raw)
+    layout = {"experience": [{"bullets": [{"line": line.id} for line in lines[:-1]]},
+                             {"bullets": [{"line": lines[-1].id}]}]}
+    profile, _ = build_profile(layout, lines, "t", "test", strict=True)
+    assert [e["source_text"] for e in profile["evidence"]] == [line.text for line in lines]
+
+
+def test_pdf_wraps_are_kept_together_even_when_the_model_splits_them(monkeypatch, tmp_path):
+    import extract
+    import llm
+    import pymupdf
+
+    path = tmp_path / "resume.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((72, 72), "Tutor\nI Held review sessions through\nthe final project\n"
+                         "I Led weekly study groups and guided\nacademic transitions.\nI taught math.")
+        pdf.save(path)
+
+    def split_every_line(messages, model):
+        assert "L2 [bullet]: Held review sessions through" in messages[-1]["content"]
+        return {"experience": [{"header_lines": ["L1"], "bullets": [
+            {"line": f"L{i}"} for i in range(2, 7)
+        ]}]}
+
+    monkeypatch.setattr(llm, "call_json", split_every_line)
+    monkeypatch.setenv("OPENAI_MODEL", "fake-model")
+    monkeypatch.setattr(sys, "argv", ["extract.py", str(path), "--out", str(tmp_path)])
+    assert extract.main() == 0
+    profile = json.loads((tmp_path / "resume_profile.json").read_text(encoding="utf-8"))
+    assert [e["source_text"] for e in profile["evidence"]] == [
+        "Held review sessions through the final project",
+        "Led weekly study groups and guided academic transitions.",
+        "I taught math.",
+    ]
+    assert number_lines("I Held office hours", pdf=True)[0].text == "I Held office hours"
+    assert not any(line.is_bullet for line in number_lines("I Held office hours\nI Led meetings"))
+
+
 @pytest.mark.parametrize("text,want", [
     ("A.B. in Government; Second Major in Economics with a Minor in Statistics", "Government; Economics"),
     ("B.A. in English; Second Major in Economics Aug 2022 - May 2026", "English; Economics"),

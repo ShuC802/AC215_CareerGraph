@@ -32,7 +32,7 @@ from models import ResumeProfile  # noqa: E402
 from preprocess import number_lines, read_text_with_methods, render_for_prompt  # noqa: E402
 from prompt import PROMPT_VERSION, SYSTEM, retry_message, user_message  # noqa: E402
 
-EXTRACTOR_VERSION = "resume-extractor-v0.4-raw"
+EXTRACTOR_VERSION = "resume-extractor-v0.5-raw"
 MAX_ATTEMPTS = 2
 
 
@@ -61,7 +61,7 @@ def main() -> int:
         sys.exit("Set RESUME_MODEL or OPENAI_MODEL, or pass --layout for an offline run.")
 
     text, reading_methods = read_text_with_methods(args.resume)
-    lines = number_lines(text)
+    lines = number_lines(text, pdf=any(method in {"pdf_text", "ocr"} for method in reading_methods))
     resume_id = args.resume_id or args.resume.stem
 
     layout, messages = get_layout(lines, args, model)

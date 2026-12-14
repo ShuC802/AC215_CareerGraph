@@ -12,6 +12,8 @@ Each display card also carries `related_skills` (experimental): the known skills
 
 ## Practice
 
+Job cards preview up to six notes. Plan and Your resume use both `notes` and `additional_notes`, including their supporting quotes. A plan item can include `practice_topics` when there are alternative skills or the menu uses a different spelling. Each entry matches one menu option.
+
 `GET /runs/{run_id}/result` returns `practice_skills` for the overview and for each displayed job. The overview includes named skills from the full plan and skills listed across all checked postings, including jobs beyond the displayed cards. A selected job uses its own plan skills or, if there are none, up to five skills listed in that posting. A practice option alone does not imply a skill gap.
 
 `POST /runs/{run_id}/practice` accepts `mode`, `topic`, an optional `job_id`, `history` and an optional `finish` flag.
