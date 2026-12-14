@@ -337,13 +337,24 @@ function PlanPanel({ plan, offline, topics = [], onPractice, jobs = [], onResume
 
 // The card explains individual requirements. The plan can name several skills for one of them.
 function jobSteps(job) {
-  const steps = [...job.notes, ...(job.additional_notes || [])].map(note => ({ ...note, skills:[], labels:[] }));
+  const notes = [...job.notes, ...(job.additional_notes || [])].map(note => ({ ...note, skills:[], labels:[] }));
+  const steps = [...notes];
+  const linked = (note, item) => item.requirement_ids?.some(id => note.cites?.includes(id));
   for (const [key, type] of [['show_on_resume','reframe'], ['to_build','build']]) {
     for (const item of job.plan?.[key] || []) {
-      let step = steps.find(s => s.type === type && item.requirement_ids?.some(id => s.cites?.includes(id)));
+      let step = notes.find(s => s.type === type && linked(s, item));
+      // Older reports can list the same skill twice when one sentence combines a
+      // supported skill and a gap. Keep the edit, and practice only the missing part.
+      if (type === 'build' && step && job.plan.show_on_resume?.some(edit =>
+        edit.label === item.label && linked(step, edit))) continue;
       if (!step) {
         const where = item.jobs?.find(entry => entry.job_id === job.job_id);
         const label = type === 'reframe' ? `Name “${item.label}” in a bullet if it describes your work.` : item.label;
+        const mixed = type === 'reframe' && notes.find(s => s.type === 'build' && linked(s, item));
+        if (mixed) {
+          steps.push({ type, text:label, task:label, cites:mixed.cites, quotes:mixed.quotes });
+          continue;
+        }
         step = { type, text:label + priorityNote(where?.priority), skills:[], labels:[] };
         steps.push(step);
       }
@@ -359,6 +370,7 @@ function jobSteps(job) {
 
 function JobPlan({ job, onResume, onPractice, onInterview, checks, lines }) {
   const steps = jobSteps(job);
+  const practiceSkill = steps.find(s => s.type === 'build' && s.skills?.length)?.skills[0] || job.practice_skills?.[0];
   const action = job.eligibility === 'not_met' ? 'needs_review' : job.action;
   const advice = {
     apply:'Your experience looks like a match. Confirm any open questions before applying.',
@@ -373,8 +385,8 @@ function JobPlan({ job, onResume, onPractice, onInterview, checks, lines }) {
     h('div', { className:'job-actions' },
       action === 'apply' && onInterview && h('button', { className:'plan-link', onClick:onInterview }, 'Mock interview →'),
       action === 'reframe' && onResume && h('button', { className:'plan-link', onClick:onResume }, 'Review resume →'),
-      action === 'build' && onPractice && job.practice_skills?.length > 0 && h('button', { className:'plan-link',
-        onClick:() => onPractice(job.practice_skills[0]) }, 'Practice a skill →'),
+      action === 'build' && onPractice && practiceSkill && h('button', { className:'plan-link',
+        onClick:() => onPractice(practiceSkill) }, 'Practice a skill →'),
       h(PostingLink, { job })),
     [['review','Check before applying'], ['reframe','Show more on your resume'], ['build','Build experience']]
       .map(([type, title]) => {
