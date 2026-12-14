@@ -40,6 +40,29 @@ def test_practice_skills_prioritize_named_plan_skills_and_skip_sentences():
     assert api.practice_skills({}, jobs[1:]) == []
 
 
+def test_practice_topics_use_one_name_per_skill_and_link_plan_alternatives():
+    plan = {"to_build": [{"kind": "skill", "label": "Pandas or scikit-learn"}, {"kind": "skill", "label": "ML"}],
+            "show_on_resume": [{"label": "machine learning"}, {"label": "sklearn"}]}
+    jobs = [{"listed_skills": ["Machine Learning", "LLM", "LLMs", "RAG", "retrieval augmented generation",
+                               "time-series", "time series", "scikit-learn", "Spark", "PySpark"]}]
+    topics = api.practice_skills(plan, jobs, overview=True)
+    assert topics == ["Pandas", "scikit-learn", "ML", "LLM", "RAG", "time-series", "Spark", "PySpark"]
+    assert plan["to_build"][0]["practice_topics"] == ["Pandas", "scikit-learn"]
+    assert [item["practice_topics"] for item in plan["show_on_resume"]] == [["ML"], ["scikit-learn"]]
+
+
+def test_scoped_practice_accepts_individual_skills_only(monkeypatch, model):
+    plan = {"to_build": [{"kind": "skill", "label": "Pandas or scikit-learn"}]}
+    job = {"job_id": "a", "title": "ML Intern", "listed_skills": ["Keras"], "plan": plan}
+    monkeypatch.setattr(api, "read_result", lambda run_id: {"phase": "complete", "jobs": [job], "plan": plan})
+    monkeypatch.setenv("CAREERGRAPH_OFFLINE", "1")
+    for topic in ("Pandas", "scikit-learn"):
+        assert client.post(URL, json={**START, "job_id": "a", "topic": topic}).status_code == 200
+    for topic in ("Pandas or scikit-learn", "Keras"):
+        assert client.post(URL, json={**START, "job_id": "a", "topic": topic}).status_code == 422
+    model.assert_not_called()
+
+
 def test_practice_uses_listed_skills_when_only_prose_is_saved(monkeypatch, model):
     labels = ["$35/Hr USD", "California Hourly Rate:", "Expected Compensation:",
               "The anticipated hourly rate for this position is listed below.", "Experience analyzing data"]
@@ -128,7 +151,18 @@ def test_follow_up_uses_the_answer_but_not_the_resume(model):
                                "feedback": "Grouping avoids duplicates."}
     prompt = str(create.call_args.kwargs["messages"])
     assert "SQL" in prompt and TURN["answer"] in prompt and "PRIVATE RESUME LINE" not in prompt
-    assert create.call_args.kwargs["messages"][-2]["content"] == turn["feedback"] + "\n" + turn["question"]
+    assert json.loads(create.call_args.kwargs["messages"][-2]["content"]) == {
+        "feedback": turn["feedback"], "question": turn["question"]}
+
+
+def test_guided_practice_shows_each_question_once(model):
+    create = model.return_value.__enter__.return_value.chat.completions.create
+    reply = {"feedback": "Equal IDs form one group. How many groups are there?", "question": "How many groups are there?"}
+    create.return_value.choices = [Mock(message=Mock(content=json.dumps(reply)), finish_reason="stop")]
+    response = client.post(URL, json=START)
+    assert response.json() == {"offline": False, "question": reply["question"], "feedback": "Equal IDs form one group."}
+    prompt = create.call_args.kwargs["messages"][0]["content"]
+    assert "No Markdown tables" in prompt and "Never put a question in feedback" in prompt
 
 
 def test_guided_lesson_can_teach_after_ten_messages(model):
@@ -151,6 +185,10 @@ def test_interview_saves_feedback_for_user_requested_debrief(model):
     response = client.post(URL, json=interview)
     assert response.json() == {"question": "Why did you choose that approach?", "feedback": "", "offline": False}
     assert "Stay in character" in create.call_args.kwargs["messages"][0]["content"]
+    assert json.loads(create.call_args.kwargs["messages"][-2]["content"]) == {"question": TURN["question"]}
+    followup = '{"question":"How did you check the result?", "feedback":null}'
+    create.return_value.choices = [Mock(message=Mock(content=followup), finish_reason="stop")]
+    assert client.post(URL, json=interview).json()["question"] == "How did you check the result?"
     debrief = '{"feedback":"You identified the grouping key. Explain how you would check for null IDs."}'
     create.return_value.choices = [Mock(message=Mock(content=debrief), finish_reason="stop")]
     summary = client.post(URL, json={**interview, "finish": True}).json()
@@ -173,13 +211,15 @@ def test_incomplete_coach_reply_allows_retry(model, content):
     create = model.return_value.__enter__.return_value.chat.completions.create
     create.return_value.choices = [Mock(message=Mock(content=content), finish_reason="stop")]
     assert client.post(URL, json=START).status_code == 503
+    create.assert_called_once()
 
 
-def test_provider_errors_are_private(model):
+def test_provider_errors_are_private(model, caplog):
     model.side_effect = RuntimeError("private provider details")
     response = client.post(URL, json=START)
     assert response.status_code == 503
     assert "private provider details" not in response.text
+    assert "RuntimeError" in caplog.text and "private provider details" not in caplog.text
 
 
 @pytest.mark.parametrize("change", [

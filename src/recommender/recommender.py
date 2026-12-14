@@ -1,8 +1,8 @@
 """Recommender: match results for one resume -> one recommendation report (all code, no LLM).
 
-Per job: the matcher's action (apply / reframe / build / needs_review) plus short, prioritized notes
-that quote the resume bullet they are about. Across jobs: a ranking, the skills to show on the
-resume (listed but never used in a bullet), and what to build (missing skills and capabilities). Every note cites requirement ids and resume ids, and code checks them.
+Per job: the matcher's action (apply / reframe / build / needs_review) plus notes with checked
+requirement and resume citations. Across jobs: a ranking, the skills shown under another name,
+and what to build (missing skills and capabilities).
 
 Note types (team decision):
     reframe - the resume shows it, but only partly (skills list only, no depth shown, part of the requirement)
@@ -25,10 +25,10 @@ from judge import NO_JUDGMENT, is_soft  # noqa: E402  (same soft-skill rule as t
 from models import JDRequirements, MatchResult, RecommendationReport, ResumeProfile  # noqa: E402
 from normalize import Normalizer  # noqa: E402
 from recommend import ACTION_ORDER, decide, match_score  # noqa: E402  (same action order and score as the matcher)
-from rules import NO_TEXT_SEARCH, SkillIndex  # noqa: E402  (same skill names as the matcher's text search)
+from rules import NO_TEXT_SEARCH, SkillIndex, skill_pattern  # noqa: E402
 from jd_sections import duty_ids, has_required  # noqa: E402
 
-RECOMMENDER_VERSION = "recommender-v0.9"
+RECOMMENDER_VERSION = "recommender-v0.10"
 MAX_NOTES = 6
 
 # Lower number = shown first.
@@ -73,12 +73,10 @@ def resume_lines(resume: dict) -> dict[str, str]:
 
 
 def already_named(names: list[str], ids: list[str], text_of: dict[str, str]) -> bool:
-    """True when a cited resume line already uses one of the names ("deploy" in "deployed it").
-
-    Then "use the word ..." would ask for a word that is already there. Matching starts at a
-    word boundary, so "ML" is not found in "HTML" but "deploy" is found in "deployed"."""
-    lines = [text_of[i].lower() for i in ids if i in text_of]
-    return any(re.search(r"(?<![a-z0-9])" + re.escape(name.lower()), line)
+    """Don't ask for a word the resume already uses. 'Deploy' can also be 'deployed'."""
+    lines = [text_of[i] for i in ids if i in text_of]
+    return any(skill_pattern(name).search(line) or
+               (len(name) >= 4 and re.search(r"\b" + re.escape(name) + r"(?:ed|ing)\b", line, re.I))
                for name in names if name for line in lines)
 
 
@@ -120,7 +118,7 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
             for i in r["evidence_ids"]:
                 ev = ev_by_id.get(i)
                 if ev and (canon in {norm.canonical(x["raw"]) for x in ev["skills"]}
-                           or alt["raw"].lower() in ev["source_text"].lower()):
+                           or skill_pattern(alt["raw"]).search(ev["source_text"])):
                     return alt["raw"]
         return " or ".join(a["raw"] for a in alts)
 
@@ -166,8 +164,10 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
                                  f"experience with it, or add the bullet if you did use it")
                 elif st == "partial":
                     kinds.add("reframe")
-                    parts.append(f"{name} is used in {quoted(ids)} → the job asks for depth: "
-                                 f"add scale or results to a work bullet")
+                    if "full-time years" in r["reason"]:
+                        parts.append(f"Include the dates you used {name} at work so the reader can check the duration")
+                    else:
+                        parts.append(f"Show how extensively you used {name} at work. Include the scale or a result")
                 elif st == "insufficient":
                     kinds.add("build")
                     parts.append(f"{name}: missing")
@@ -176,21 +176,16 @@ def job_notes(match: dict, jd: dict, resume: dict, normalizer: Normalizer | None
                 if r["reason"] == NO_JUDGMENT:                      # counted once below, never quoted
                     unchecked.append(r)
                     continue
-                if unnamed(r) and st in ("supported", "partial"):
+                if unnamed(r) and st == "supported":
                     names = [x["raw"] for x in req[rid]["skills_any_of"]]
                     if not already_named(names, ids, text_of):
-                        # The work is there under another name: say so in the posting's words
-                        # (one word; for "ETL or ELT or Apache Airflow" the first one).
+                        # A related tool alone (partial) never warrants a keyword substitution.
                         kinds.add("reframe")
-                        parts.append(f"you show this in {quoted(ids)} ({r['reason'].rstrip('.')}) → "
-                                     f"use the word \"{names[0]}\" in that bullet")
-                        cites += [rid] + ids
-                        continue
-                    if st == "supported":           # the line already names it: nothing to change
+                        parts.append(f"If accurate, use the word \"{names[0]}\" in that bullet")
+                    else:
                         parts.append(f"{names[0]} ✓ ({', '.join(ids[:2])})")
-                        cites += [rid] + ids
-                        continue
-                    # partial and already named: the usual "partly shown" note below
+                    cites += [rid] + ids
+                    continue
                 if unnamed(r) and st == "insufficient":
                     kinds.add("build")
                     word = " or ".join(x["raw"] for x in req[rid]["skills_any_of"])
@@ -303,13 +298,13 @@ FIELDS = {"machine learning", "deep learning", "nlp", "llm"}
 
 def named_in(quote: str, idx: SkillIndex) -> dict[str, str]:
     """Skills that a JD line names in its text: canonical name -> the spelling in the line.
-    Alias-table spellings, whole words only (the pattern of rules.contains)."""
+    Use the same whole-word spellings as the matcher."""
     found = {}
     for canonical, names in idx.names_of.items():
-        for n in names:
+        for n in sorted(names, key=lambda name: (-len(name), name)):
             if canonical in FIELDS or n in NO_TEXT_SEARCH or len(n) <= 2:
                 continue
-            hit = re.search(r"(?<![\w+#])" + re.escape(n) + r"(?![\w+#])", quote, re.I)
+            hit = skill_pattern(n).search(quote)
             if hit:
                 found.setdefault(canonical, hit.group(0))
     return found
@@ -382,7 +377,7 @@ def cross_job_gaps(pairs: list[tuple[dict, dict]], normalizer: Normalizer, resum
                 name = " or ".join(dict.fromkeys(normalizer.canonical(x["raw"]) for x in q["skills_any_of"]))
                 for x in q["skills_any_of"]:
                     spelling.setdefault(normalizer.canonical(x["raw"]), x["raw"])
-                if r["method"] == "llm" and r["status"] in ("supported", "partial") and r["reason"] != NO_JUDGMENT:
+                if r["method"] == "llm" and r["status"] == "supported" and r["reason"] != NO_JUDGMENT:
                     if not already_named([x["raw"] for x in q["skills_any_of"]], r["evidence_ids"], text_of):
                         fixes.setdefault(name, []).append(where)    # done under another name: use the word
                 elif r["status"] == "insufficient":
@@ -468,7 +463,7 @@ def build_report(resume: dict, pairs: list[tuple[dict, dict]], *, max_notes: int
         return (s["eligibility"] == "not_met", ACTION_ORDER[action], -(score or 0), elig_order[s["eligibility"]])
     ranked = sorted(pairs, key=rank_key)
     for rank, (match, jd) in enumerate(ranked, 1):
-        notes = job_notes(match, jd, resume, normalizer)
+        notes = [{k: v for k, v in note.items() if k != "_key"} for note in job_notes(match, jd, resume, normalizer)]
         coverage = required_coverage(match, jd)
         jobs.append({
             "job_id": match["job_id"], "rank": rank,
@@ -476,8 +471,9 @@ def build_report(resume: dict, pairs: list[tuple[dict, dict]], *, max_notes: int
             "eligibility": match["summary"]["eligibility"],
             "required_coverage": coverage,
             "match_score": job_score(match, jd),
-            "notes": [{k: v for k, v in n.items() if k != "_key"} for n in notes[:max_notes]],
-            "more_notes": max(0, len(notes) - max_notes),
+            "notes": notes[:max_notes],
+            "additional_notes": notes[max_notes:],
+            "more_notes": len(notes[max_notes:]),
         })
     show, build = cross_job_gaps(pairs, normalizer, resume)
     lines, citations = cited_lines(resume, pairs)
@@ -501,7 +497,7 @@ def validate_report(report: dict, pairs: list[tuple[dict, dict]], resume: dict) 
     problems = []
     for job in report["jobs"]:
         status = by_job[job["job_id"]]
-        for n in job["notes"]:
+        for n in job["notes"] + job.get("additional_notes", []):
             reqs = [c for c in n["cites"] if c in status]
             if not reqs:
                 problems.append(f"[{job['job_id']}] note cites no requirement: {n['text'][:50]}")
@@ -518,7 +514,7 @@ def validate_report(report: dict, pairs: list[tuple[dict, dict]], resume: dict) 
     def under_another_name(r, item, j):
         """The LLM found the work for a named skill no bullet names."""
         q = reqs[j["job_id"]][j["requirement_id"]]
-        return (r["method"] == "llm" and r["status"] in ("supported", "partial")
+        return (r["method"] == "llm" and r["status"] == "supported"
                 and q["kind"] == "skill" and bool(q["skills_any_of"]))
 
     for section, ok in (("show_on_resume", under_another_name),

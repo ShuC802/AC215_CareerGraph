@@ -8,6 +8,13 @@ const stages = { queued:'Waiting to start', resume_parsing:'Reading your resume'
   matching:'Checking job requirements', recommendation:'Preparing recommendations', complete:'Loading your results' };
 const actions = { apply:'Apply', reframe:'Reframe', build:'Build', needs_review:'Needs review', preliminary:'Candidate' };
 
+function skillName(label) {
+  const names = { sql:'SQL', python:'Python', etl:'ETL', elt:'ELT', git:'Git', github:'GitHub', excel:'Excel',
+    'power bi':'Power BI', 'bi tools':'BI tools', azure:'Azure', aws:'AWS', pandas:'pandas', numpy:'NumPy',
+    ml:'ML', llm:'LLM', llms:'LLMs', rag:'RAG', eda:'EDA', pytorch:'PyTorch', tensorflow:'TensorFlow' };
+  return Object.hasOwn(names, label) ? names[label] : label;
+}
+
 function OfflineBanner() {
   return h('p', { className:'banner', role:'note' },
     h('strong', null, 'Offline demo mode. '),
@@ -15,12 +22,14 @@ function OfflineBanner() {
     'and marks requirements that need the AI judge as “could not be checked”.');
 }
 
-function ResumeStep({ resume, onChange, onNext, offline }) {
+function ResumeStep({ resume, onChange, onNext, offline, unavailable = false }) {
   const [error, setError] = useState('');
+  const input = React.useRef(null);
   function selectFile(event) {
     const file = event.target.files[0];
     if (!file) return;
     if (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024) {
+      if (resume) onChange(null);
       setError('Choose a PDF or DOCX file, up to 10 MB.');
       event.target.value = '';
       return;
@@ -30,19 +39,20 @@ function ResumeStep({ resume, onChange, onNext, offline }) {
   return h('section', null,
     h('p', { className:'step' }, 'Step 1 of 2'),
     h('h1', null, 'Upload your resume'),
-    h('label', { className:'upload' + (offline ? ' disabled' : '') },
+    h('label', { className:'upload' + (offline || unavailable ? ' disabled' : '') },
       h('span', null, 'Choose a file'),
       h('small', null, offline ? 'Uploads need cloud credentials; use the sample resume in offline mode' :
         'PDF or DOCX · Up to 10 MB'),
-      h('input', { type:'file', accept:'.pdf,.docx', onChange:selectFile, disabled:offline })
+      h('input', { ref:input, type:'file', accept:'.pdf,.docx', onChange:selectFile, disabled:offline || unavailable })
     ),
     resume && h('p', { className:'filename' }, resume.name),
     error && h('p', { role:'alert', className:'error' }, error),
     h('button', { className:'text-button', onClick:() => {
+      if (input.current) input.current.value = '';
       setError(''); onChange({ name:'Sample resume', sample:true });
     } }, 'Use a sample resume'),
     h('div', { className:'actions' },
-      h('button', { className:'primary', disabled:!resume, onClick:onNext }, 'Continue')
+      h('button', { className:'primary', disabled:!resume || unavailable, onClick:onNext }, 'Continue')
     )
   );
 }
@@ -110,7 +120,9 @@ function JobCard({ job, levelNoteAbove, selected, onSelect, lines }) {
       h('ul', { className:'card-advice' }, jobSteps(job).slice(0, job.notes.length).map((note, i) =>
         h(AdviceItem, { key:i, job, note, lines, prefix:note.type === 'review' ? 'Check: ' :
           note.type === 'reframe' ? 'Show more: ' : 'Missing: ' }))),
-      job.more_notes > 0 && h('p', { className:'note' }, `${job.more_notes} additional notes are omitted from this preview.`)
+      job.more_notes > 0 && h('p', { className:'note' }, job.additional_notes?.length && onSelect ?
+        h('button', { className:'text-button', onClick:open }, 'See all steps in Plan →') :
+        job.more_notes + ' additional notes are omitted from this preview.')
     ),
     job.related_skills && h('details', { className:'job-notes' },
       h('summary', null, h('strong', null, 'Related skills (experimental)')),
@@ -121,11 +133,16 @@ function JobCard({ job, levelNoteAbove, selected, onSelect, lines }) {
     ),
     h('div', { className:'job-actions' },
       onSelect && h('button', { className:'plan-link', onClick:open }, 'View plan →'),
-      h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗'))
+      h(PostingLink, { job }))
   );
 }
 
-function JobList({ result, levelNoteAbove, selected, onSelect }) {
+function PostingLink({ job }) {
+  return /^https?:\/\//i.test(job.url) &&
+    h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗');
+}
+
+function JobList({ result, levelNoteAbove, selected, onSelect, onClear }) {
   const [filter, setFilter] = useState('all');
   const jobs = result.jobs;
   const filtered = filter === 'all' ? jobs : jobs.filter(job => job.action === filter);
@@ -134,7 +151,10 @@ function JobList({ result, levelNoteAbove, selected, onSelect }) {
       h('div', { className:'filters', role:'group', 'aria-label':'Filter shown jobs by action' },
         ['all', 'apply', 'reframe', 'build', 'needs_review'].map(key => {
           const count = key === 'all' ? jobs.length : jobs.filter(job => job.action === key).length;
-          return h('button', { key, 'aria-pressed':filter === key, disabled:!count, onClick:() => setFilter(key) },
+          return h('button', { key, 'aria-pressed':filter === key, disabled:!count, onClick:() => {
+            setFilter(key);
+            if (selected && key !== 'all' && key !== selected.action) onClear();
+          } },
             actions[key] || 'All', ' ', h('span', null, count));
         })),
     levelNoteAbove && h('p', { className:'note level-note' }, 'Experience level is not confirmed from any of ' +
@@ -180,8 +200,9 @@ function PlanList({ title, hint, items, more, reach, topics, onPractice, checks 
         h('div', { className:'task' },
           h('label', null, h('input', checkProps(checks, JSON.stringify([title, item.label]))),
             h('span', null, h('strong', null, item.label), ' · ', priorityCounts(item, reach))),
-          topics.includes(item.label) && h('button', { className:'text-button', onClick:() => onPractice(item.label),
-            'aria-label':`Practice ${item.label}` }, 'Practice →')),
+          (item.practice_topics || [item.label]).filter(skill => topics.includes(skill)).map(skill =>
+            h('button', { key:skill, className:'text-button', onClick:() => onPractice(skill),
+              'aria-label':'Practice ' + skill }, item.practice_topics?.length > 1 ? 'Practice ' + skill + ' →' : 'Practice →'))),
         wouldMove(item.jobs) && h('div', { className:'then' }, `If your resume fully showed this: ${wouldMove(item.jobs)}.`),
         h('details', null,
           h('summary', null, `Which job${item.jobs.length === 1 ? '' : 's'}`),
@@ -203,7 +224,9 @@ function taskTitle(note) {
   if (note.type === 'review') {
     const checks = [];
     const sources = (note.quotes || [subject]).join(' ');
-    if (/\b(degree|bachelor|master'?s|PhD)\b/i.test(sources)) checks.push('degree', 'field of study');
+    if (/\b(degree|bachelor|master['’]?s|PhD)\b/i.test(sources)) checks.push('degree', 'field of study');
+    if (/\b(graduat(?:ing|ion)|rising senior|class of)\b/i.test(sources)) checks.push('graduation date');
+    if (/\b(?:location:|must live|based out of)/i.test(sources)) checks.push('location');
     if (/work authori[sz]|sponsorship|authori[sz]ed to work/i.test(sources)) checks.push('work authorization');
     if (/available (during|from|for)|internship (dates|program|period)/i.test(sources)) checks.push('availability');
     if (checks.length) return 'Check your ' + new Intl.ListFormat('en').format(checks) + '.';
@@ -216,10 +239,10 @@ function taskTitle(note) {
   if (interest) {
     title = (interest[1].startsWith('how ') ? 'Discuss ' : 'Explain your interest in ') + interest[1].split(' and ensuring ')[0];
   } else if (note.type === 'reframe' && /^ability to /i.test(subject)) {
-    const action = subject.replace(/^ability to /i, '').split(',')[0];
+    const action = subject.replace(/^ability to /i, '').replace(/(to stakeholders),.*/i, '$1');
     title = 'Show how you ' + action.replace(/^write clearly to explain (.+)$/i, 'explain $1 in writing');
   } else if (note.skills?.length) {
-    const skills = note.skills.map(skill => skill === 'visualization' && /data visualization/i.test(subject)
+    const skills = (note.labels || note.skills).map(skill => skill === 'visualization' && /data visualization/i.test(subject)
       ? 'data visualization' : skill);
     const list = new Intl.ListFormat('en', { type:/\bor\b/i.test(subject) ? 'disjunction' : 'conjunction' });
     title = (note.type === 'build' ? 'Practice ' : 'Describe your work with ') + list.format(skills);
@@ -241,7 +264,11 @@ function AdviceItem({ job, note, lines = [], checks, onPractice, prefix }) {
   let why = note.text === title ? '' : note.text;
   if (quotes.length) {
     if (why.startsWith('Soft skill, ')) why = 'Use an example in your cover letter or interview.';
-    else if (why.startsWith('Please confirm — ') && quotes.every(q => why.includes(q))) why = '';
+    else if (why.startsWith('Please confirm — ')) {
+      // Keep any personal eligibility explanation, without repeating the posting below.
+      why = why.slice('Please confirm — '.length).split('; ').filter(part => !/^(?:please confirm )?"/i.test(part))
+        .map(part => part.replace(/: ".*$/, '.')).join(' ');
+    }
     else if (!why.startsWith('Please confirm — ')) {
       // The cited bullet and requirement are shown in full below the reason.
       why = why.replace(/^.*? — /, '').replace(/^not shown: /, '');
@@ -252,7 +279,8 @@ function AdviceItem({ job, note, lines = [], checks, onPractice, prefix }) {
   return h('li', { className:'advice' + (details ? ' expandable' : '') },
     h('div', { className:'task' }, checks ? h('label', null,
       h('input', checkProps(checks, JSON.stringify([job.job_id, note.text]))), h('span', null, title)) :
-      h('span', null, prefix && h('strong', null, prefix), title)),
+      h('span', null, prefix && h('strong', null, prefix),
+        prefix === 'Check: ' ? title.replace(/^Check your /, 'Your ') : title)),
     details && h('details', { className:'support' },
       h('summary', null, 'Details'),
       h('div', { className:'evidence' },
@@ -309,17 +337,21 @@ function PlanPanel({ plan, offline, topics = [], onPractice, jobs = [], onResume
 
 // The card explains individual requirements. The plan can name several skills for one of them.
 function jobSteps(job) {
-  const steps = job.notes.map(note => ({ ...note, skills:[] }));
+  const steps = [...job.notes, ...(job.additional_notes || [])].map(note => ({ ...note, skills:[], labels:[] }));
   for (const [key, type] of [['show_on_resume','reframe'], ['to_build','build']]) {
     for (const item of job.plan?.[key] || []) {
       let step = steps.find(s => s.type === type && item.requirement_ids?.some(id => s.cites?.includes(id)));
       if (!step) {
         const where = item.jobs?.find(entry => entry.job_id === job.job_id);
         const label = type === 'reframe' ? `Name “${item.label}” in a bullet if it describes your work.` : item.label;
-        step = { type, text:label + priorityNote(where?.priority), skills:[] };
+        step = { type, text:label + priorityNote(where?.priority), skills:[], labels:[] };
         steps.push(step);
       }
-      if (job.practice_skills?.includes(item.label)) step.skills.push(item.label);
+      for (const topic of item.practice_topics || [item.label]) {
+        if (!job.practice_skills?.includes(topic)) continue;
+        if (!step.skills.includes(topic)) step.skills.push(topic);
+        if (!step.labels.includes(item.label)) step.labels.push(item.label);
+      }
     }
   }
   return steps;
@@ -343,7 +375,7 @@ function JobPlan({ job, onResume, onPractice, onInterview, checks, lines }) {
       action === 'reframe' && onResume && h('button', { className:'plan-link', onClick:onResume }, 'Review resume →'),
       action === 'build' && onPractice && job.practice_skills?.length > 0 && h('button', { className:'plan-link',
         onClick:() => onPractice(job.practice_skills[0]) }, 'Practice a skill →'),
-      h('a', { className:'job-link', href:job.url, target:'_blank', rel:'noopener noreferrer' }, 'View original job ↗')),
+      h(PostingLink, { job })),
     [['review','Check before applying'], ['reframe','Show more on your resume'], ['build','Build experience']]
       .map(([type, title]) => {
         const items = steps.filter(step => step.type === type);
@@ -354,7 +386,7 @@ function JobPlan({ job, onResume, onPractice, onInterview, checks, lines }) {
           h('ul', { className:'checklist' }, items.map((note, i) =>
             h(AdviceItem, { key:i, job, note, lines, checks, onPractice }))));
       }),
-    job.more_notes > 0 && h('p', { className:'note' },
+    job.more_notes > 0 && !job.additional_notes?.length && h('p', { className:'note' },
       `${job.more_notes} more note${job.more_notes === 1 ? '' : 's'} omitted. Check the posting for the full requirements.`));
 }
 
@@ -380,16 +412,14 @@ function ResumePanel({ resume, offline, jobs = [], selected }) {
     cites.length === 0 ? h('p', { className:'note' },
       selected ? 'No resume lines were cited for a fully met requirement in this job.' :
         'The matcher cited none of your resume lines for these jobs.',
-      offline && ' This is an offline run: the AI judge was not called, so no line could be checked.') :
+      offline && ' In this offline run: the AI judge was not called. Only explicit skills and eligibility were checked.') :
       h(React.Fragment, null,
         !selected && h('p', { className:'note' },
           `Each bar shows how many of the ${total} checked jobs cite that line for a requirement you meet.`),
         h('details', null, h('summary', null, 'How to read this'),
-          h('p', { className:'note' }, 'The AI judge reads each requirement of a posting together with your ' +
-            'resume. When it marks a requirement as met, it names the lines it used. Those are the citations ' +
-            'counted here. Soft-skill requirements, such as communication, are not counted. A citation is the ' +
-            'judge’s reading, not a proof: open “Which requirements” to check it. A line with few citations is ' +
-            'not a bad line. It means that few of these jobs ask for what it shows.')),
+          h('p', { className:'note' }, 'We count a job once per bullet, even when several requirements cite it. ' +
+            'Only fully supported requirements count here. Partial matches appear under “What to reframe”. ' +
+            'Open “Which requirements” to check the evidence.')),
         h('ul', { className:'lines' }, citedLines({ ...resume, cites }).filter(line => !selected || line.cites.length)
           .map(line => h('li', { key:line.id },
           h('p', null, line.text),
@@ -423,9 +453,10 @@ function Exchange({ turn, speaker }) {
 }
 
 function skillOptions(skills, overviewPlan) {
-  const option = label => h('option', { key:label }, label);
+  const option = label => h('option', { key:label, value:label }, skillName(label));
   if (!overviewPlan) return skills.map(option);
-  const visible = new Set([...overviewPlan.to_build, ...overviewPlan.show_on_resume].map(item => item.label));
+  const visible = new Set([...overviewPlan.to_build, ...overviewPlan.show_on_resume]
+    .flatMap(item => item.practice_topics || [item.label]));
   const first = skills.filter(skill => visible.has(skill));
   const more = skills.filter(skill => !visible.has(skill)).sort((a, b) => a.localeCompare(b));
   if (!first.length || !more.length) return [...first, ...more].map(option);
@@ -434,33 +465,41 @@ function skillOptions(skills, overviewPlan) {
     h('optgroup', { label:'More skills from your matches' }, more.map(option)));
 }
 
-function PracticePanel({ skills, overviewPlan, roles, mode, topic, jobId, onChoice, runId, offline }) {
-  const [history, setHistory] = useState([]);
-  const [reply, setReply] = useState(null);
-  const [recap, setRecap] = useState(null);
-  const [answer, setAnswer] = useState('');
-  const [pending, setPending] = useState(null);
-  const [error, setError] = useState('');
+function PracticePanel(props) {
+  // Keep each draft and any in-flight response with its own job and topic for this search.
+  const [sessions, setSessions] = useState({});
+  const key = JSON.stringify([props.mode, props.jobId, props.topic]);
+  const update = values => setSessions(all => ({ ...all, [key]:{ ...all[key], ...values } }));
+  return h(PracticeChat, { ...props, key, session:sessions[key] || {}, update });
+}
+
+function PracticeChat({ skills, overviewPlan, roles, mode, topic, jobId, onChoice, runId, offline, session, update }) {
+  const { history = [], reply, recap, answer = '', pending, error } = session;
   const chat = React.useRef(null);
   const input = React.useRef(null);
   const interview = mode === 'interview';
   const speaker = interview ? 'Interviewer' : 'Tutor';
-  const busy = pending !== null;
+  const busy = Boolean(pending);
 
+  function scrollToLatest(log) {
+    // On phones a recap can be taller than the log. Start at its heading.
+    const recapHeight = log.querySelector('.recap')?.offsetHeight || 0;
+    log.scrollTop = log.scrollHeight - Math.max(log.clientHeight, recapHeight + 12);
+  }
   useEffect(() => {
-    if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
+    if (chat.current) scrollToLatest(chat.current);
     if (reply && !busy) input.current?.focus({ preventScroll:true });
   }, [reply, busy, recap]);
   useEffect(() => {
     if (!chat.current) return;
     const log = chat.current;
-    const resize = new ResizeObserver(() => { log.scrollTop = log.scrollHeight; });
+    const resize = new ResizeObserver(() => scrollToLatest(log));
     resize.observe(log);
     return () => resize.disconnect();
   }, [Boolean(reply)]);
 
   function reset() {
-    setReply(null); setRecap(null); setHistory([]); setAnswer(''); setError('');
+    update({ reply:null, recap:null, history:[], answer:'', error:null });
   }
 
   async function send({ shortcut, finish = false } = {}) {
@@ -468,7 +507,7 @@ function PracticePanel({ skills, overviewPlan, roles, mode, topic, jobId, onChoi
     if (busy || recap || (reply && !finish && !message) || (finish && (!history.length || message))) return;
     const turns = reply && !finish ? [...history,
       { question:reply.question, feedback:reply.feedback || '', answer:message }] : history;
-    setPending({ message, finish }); setError('');
+    update({ pending:{ message, finish }, error:null });
     try {
       const response = await fetch(API + '/runs/' + runId + '/practice', {
         method:'POST', headers:{ 'Content-Type':'application/json' },
@@ -478,19 +517,18 @@ function PracticePanel({ skills, overviewPlan, roles, mode, topic, jobId, onChoi
       });
       if (!response.ok) throw new Error();
       const next = await response.json();
-      if (finish) setRecap(next);
-      else {
-        setHistory(turns); setReply(next);
-        if (!shortcut) setAnswer('');
-      }
+      if (finish) update({ recap:next, pending:null });
+      else update({ history:turns, reply:next, answer:shortcut ? answer : '', pending:null });
     } catch {
-      setError('Could not reach the coach. Please try again.');
-    } finally { setPending(null); }
+      update({ error:{ shortcut, finish }, pending:null });
+    }
   }
 
   const demo = (reply?.offline ?? offline) && h('p', { className:'banner' },
     'Offline demo. The prompts are preset and cannot assess your replies.');
-  const alert = error && h('p', { role:'alert', className:'error' }, error);
+  const alert = error && h('p', { role:'alert', className:'error' },
+    'The coach didn’t respond. ', reply && !error.finish && !error.shortcut && 'Your draft is still here. ',
+    reply && h('button', { className:'text-button', onClick:() => send(error) }, 'Try again'));
   if (!reply) return h('section', { className:'job-card practice', 'aria-label':'Learn and practice' },
     h('h2', null, 'What would you like to practice?'),
     h('div', { className:'modes', role:'group', 'aria-label':'Practice mode' },
@@ -513,7 +551,9 @@ function PracticePanel({ skills, overviewPlan, roles, mode, topic, jobId, onChoi
 
   return h('section', { className:'job-card practice session', 'aria-label':'Learn and practice' },
     h('div', { className:'chat-title' },
-      h('div', null, h('p', { className:'step' }, interview ? 'Mock interview' : 'Guided practice'), h('h2', null, topic)),
+      h('div', null, h('p', { className:'step' }, interview ? 'Mock interview' : 'Guided practice'),
+        h('h2', null, interview ? [overviewPlan && roles.find(job => job.job_id === jobId)?.company, topic]
+          .filter(Boolean).join(' · ') : skillName(topic))),
       !recap && h('button', { className:'text-button', disabled:busy || !history.length || Boolean(answer.trim()),
         title:answer.trim() ? 'Send or clear your draft first' : undefined, onClick:() => send({ finish:true }) },
         interview ? 'End interview' : 'Wrap up')),
@@ -528,11 +568,11 @@ function PracticePanel({ skills, overviewPlan, roles, mode, topic, jobId, onChoi
         recap.exercise && h(React.Fragment, null, h('h3', null, 'Try next'), h('p', null, messageText(recap.exercise))))),
     alert,
     recap ? h('div', { className:'actions' },
-      !interview && h('button', { onClick:() => setRecap(null) }, 'Keep practicing'),
+      !interview && h('button', { onClick:() => update({ recap:null }) }, 'Keep practicing'),
       h('button', { className:'primary', onClick:reset }, 'Practice again')) :
       h('form', { className:'composer', onSubmit:event => { event.preventDefault(); send(); } },
         h('textarea', { ref:input, 'aria-label':'Message', value:busy && !pending.finish && pending.message === answer.trim() ? '' : answer,
-          rows:2, maxLength:1200, readOnly:busy, onChange:e => setAnswer(e.target.value),
+          rows:2, maxLength:1200, readOnly:busy, onChange:e => update({ answer:e.target.value, error:null }),
           placeholder:interview ? 'Reply to the interviewer or ask for clarification…' : 'Try an answer or ask about anything that’s unclear…',
           onKeyDown:e => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
@@ -544,16 +584,18 @@ function PracticePanel({ skills, overviewPlan, roles, mode, topic, jobId, onChoi
           !history.length && h('button', { className:'text-button', type:'button', onClick:reset, disabled:busy }, 'Back'),
           h('button', { className:'primary', type:'submit', disabled:busy || !answer.trim() }, 'Send'))));
 }
-function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
+function MatchesPage({ onBack, onFresh, onRetry, reused, run, result, error, offline }) {
   const [tab, setTab] = useState('jobs');
   const [selectedId, setSelectedId] = useState(null);
-  const [choice, setChoice] = useState({});
+  const [choices, setChoices] = useState({});
+  const choice = choices[selectedId] || {};
+  const setChoice = next => setChoices(old => ({ ...old, [selectedId]:next }));
   const [checked, setChecked] = useState({});
   const checks = { values:checked, toggle:key => setChecked(old => ({ ...old, [key]:!old[key] })) };
   const isPreliminary = result?.phase === 'preliminary';
   const isPartial = result?.phase === 'partial';
   // No tabs when a plan can never come: no jobs, or a complete result saved without a plan.
-  const showTabs = result?.jobs.length > 0 && (result.phase !== 'complete' || Boolean(result.plan));
+  const showTabs = !error && result?.jobs.length > 0 && (result.phase !== 'complete' || Boolean(result.plan));
   const planReady = showTabs && result.phase === 'complete';
   // The same level note on every card is noise: when it applies to all of them, it is shown once above.
   const levelNoteAbove = result?.jobs.length > 1 && result.jobs.every(job => job.level_basis === 'unspecified');
@@ -575,7 +617,7 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
   const top = resumeReady && citedLines(result.resume)[0];
   function navigate(target, job = selected) {
     const id = job?.job_id ?? null;
-    if (id !== selectedId) { setSelectedId(id); setChoice({}); }
+    if (id !== selectedId) setSelectedId(id);
     setTab(target);
     const button = document.getElementById('tab-' + target);
     if (button) window.requestAnimationFrame(() => {
@@ -600,6 +642,7 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
     h('button', { className:'text-button', onClick:onBack }, '← Back to preferences'),
     h('h1', null, 'Matches'),
     error && h('p', { role:'alert', className:'error' }, error),
+    error && onRetry && h('button', { onClick:onRetry }, 'Try again'),
     !error && !result && h('div', { className:'loading', role:'status' },
       h('p', null, stages[run?.stage] || 'Starting your match'),
       h('p', { className:'note' }, 'Candidates will appear after your resume is read.')),
@@ -609,11 +652,12 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
         h('button', { className:'text-button', onClick:onFresh }, 'Run fresh matching')),
       isPreliminary ? h('div', { className:'loading', role:'status' },
         h('strong', null, 'Preliminary candidates'),
-        h('p', { className:'note' }, `${result.candidate_count} candidates found · Showing ${result.showing}. Detailed matching is running in the background; these are not recommendations yet.`),
-        error && h('p', { className:'error' }, 'Detailed matching stopped. These candidates remain unverified.')) :
+        h('p', { className:'note' }, `${result.candidate_count} candidate${result.candidate_count === 1 ? '' : 's'} found · Showing ${result.showing}. `,
+          error ? 'We couldn’t finish checking these candidates.' : 'We’re still checking requirements. Recommendations will appear here.')) :
         shown === 'jobs' && h('p', { className:'note result-count' }, isPartial ?
-          `${result.total_matched} of ${result.candidate_count} jobs checked · Showing ${result.showing}. Recommendations may change as more jobs finish.` :
-          `${result.total_matched} jobs checked · Showing ${result.showing}`),
+          `${result.total_matched} of ${jobCount(result.candidate_count)} checked · Showing ${result.showing}. ` +
+            (error ? 'These results are incomplete.' : 'Recommendations may change as more jobs finish.') :
+          `${jobCount(result.total_matched)} checked · Showing ${result.showing}`),
       shown === 'jobs' && !selected && top && top.jobs.size > 0 && h('p', { className:'headline' }, 'Your most-cited resume line: ',
         h('strong', null, `“${top.text}”`),
         ` The matcher cites it in ${top.jobs.size} of ${jobCount(result.resume.jobs.length)} checked. `,
@@ -634,14 +678,14 @@ function MatchesPage({ onBack, onFresh, reused, run, result, error, offline }) {
           h(PlanPanel, { plan:result.plan, offline, topics:skills, onPractice:practice, jobs:result.jobs, checks, lines:result.resume?.lines,
             onResume:resumeReady && (job => navigate('resume', job)) })),
       canPractice && h('div', { id:'panel-practice', role:'tabpanel', 'aria-labelledby':'tab-practice',
-        hidden:shown !== 'practice' }, h(PracticePanel, { key:JSON.stringify([selectedId, mode, jobId, topic]),
+        hidden:shown !== 'practice' }, h(PracticePanel, {
           skills, overviewPlan:selected ? null : result.plan, roles, mode, topic, jobId,
           onChoice:next => setChoice({ ...choice, ...next }), runId:run?.run_id, offline })),
       resumeReady && h('div', { id:'panel-resume', role:'tabpanel', 'aria-labelledby':'tab-resume',
         hidden:shown !== 'resume' }, h(ResumePanel, { key:selectedId, resume:result.resume, offline, jobs:result.jobs, selected })),
       h('div', { id:'panel-jobs', role:showTabs ? 'tabpanel' : null, 'aria-labelledby':showTabs ? 'tab-jobs' : null,
         hidden:shown !== 'jobs' }, h(JobList, { result, levelNoteAbove, selected,
-          onSelect:planReady && (job => navigate('plan', job)) }))
+          onSelect:planReady && (job => navigate('plan', job)), onClear:() => navigate('jobs', null) }))
     )
   );
 }
@@ -657,20 +701,28 @@ function App() {
   const [mode,setMode] = useState(null);
   const [catalog,setCatalog] = useState(null);
 
-  useEffect(() => {
-    fetch(`${API}/health`).then(response => response.json())
-      .then(body => setMode(body.mode || 'online')).catch(() => setMode('unreachable'));
+  const search = React.useRef(0);
+  function checkService() {
+    setMode(null);
+    fetch(`${API}/health`, { signal:AbortSignal.timeout(10000) }).then(readResponse)
+      .then(body => setMode(body.ok ? body.mode || 'online' : 'unreachable')).catch(() => setMode('unreachable'));
     fetch(`${API}/catalog`).then(response => response.ok ? response.json() : null)
       .then(body => setCatalog(body)).catch(() => setCatalog(null));
-  }, []);
+  }
+  useEffect(checkService, []);
 
   async function readResponse(response) {
-    const body = await response.json();
-    if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'The request failed.');
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body) {
+      const error = new Error();
+      if (response.status === 422 && typeof body?.detail === 'string') error.detail = body.detail;
+      throw error;
+    }
     return body;
   }
 
   async function startMatching(fresh = false) {
+    const request = ++search.current;
     setPage('matches'); setRun(null); setResult(null); setError(''); setReused(false);
     const form = new FormData();
     if (fresh) form.append('fresh', 'true');
@@ -679,52 +731,72 @@ function App() {
     preferences.roles.forEach(value => form.append('role_families', value));
     preferences.levels.forEach(value => form.append('levels', value));
     try {
-      const created = await readResponse(await fetch(`${API}/runs`, { method:'POST', body:form }));
+      const created = await readResponse(await fetch(`${API}/runs`, {
+        method:'POST', body:form, signal:AbortSignal.timeout(45000)
+      }));
+      if (search.current !== request) return;
       setReused(Boolean(created.reused));
       setRun(created);
-    } catch (err) { setError(err.message || 'Could not start matching.'); }
+    } catch (err) {
+      if (search.current === request) setError(err.detail || 'We couldn’t start your search. Please try again.');
+    }
   }
 
+  const runId = run?.run_id;
   useEffect(() => {
-    if (!run?.run_id || (run.status === 'complete' && result?.phase === 'complete') ||
-        run.status === 'failed' || error || page !== 'matches') return;
-    let active = true;
+    if (!runId || error || page !== 'matches') return;
+    let active = true, timer;
     async function poll() {
       try {
-        const state = await readResponse(await fetch(`${API}/runs/${run.run_id}`));
+        const url = `${API}/runs/${runId}`;
+        const state = await readResponse(await fetch(url, { signal:AbortSignal.timeout(30000) }));
         if (!active) return;
         setRun(state);
-        if (state.status === 'failed') setError(state.message || 'Matching could not be completed.');
-        if (state.status === 'complete' || state.stage === 'matching' || state.stage === 'recommendation') {
-          const response = await fetch(`${API}/runs/${run.run_id}/result`);
+        if (['failed', 'dispatch_failed'].includes(state.status)) {
+          setError('We couldn’t finish matching. Try again or go back to change your resume.');
+          return;
+        }
+        if (state.status === 'complete' || ['matching','recommendation'].includes(state.stage)) {
+          const response = await fetch(url + '/result', { signal:AbortSignal.timeout(35000) });
           if (response.status !== 409) {
             const data = await readResponse(response);
-            if (active) setResult(data);
+            if (!active) return;
+            setResult(data);
+            if (data.phase === 'complete') return;
           }
         }
-      } catch (err) { if (active) setError(err.message || 'Could not load the result.'); }
+        if (active) timer = setTimeout(poll, 3000);
+      } catch {
+        if (active) setError('We couldn’t load your results. Try again to reconnect to this search.');
+      }
     }
     poll();
-    const timer = setInterval(poll, 3000);
-    return () => { active = false; clearInterval(timer); };
-  }, [run?.run_id, run?.status, result?.phase, error, page]);
+    return () => { active = false; clearTimeout(timer); };
+  }, [runId, error, page]);
 
+  function retry() {
+    if (runId && !['failed', 'dispatch_failed'].includes(run.status)) setError('');
+    else startMatching(true);
+  }
+
+  const updated = catalog?.release_id?.match(/^run_(\d{4}-\d{2}-\d{2})_/)?.[1];
   return h(React.Fragment, null,
     h('header', null, 'CareerGraph', h('span', null, 'Demo')),
     h('main', { className:page === 'matches' ? 'wide' : '' },
       mode === 'offline' && h(OfflineBanner),
       mode === 'unreachable' && h('p', { role:'alert', className:'error' },
-        'The CareerGraph API is not reachable. Start it with `docker compose up` and reload this page.'),
+        'We couldn’t connect to CareerGraph. ', h('button', { onClick:checkService }, 'Try again')),
       page === 'resume' && h(ResumeStep, { resume, onChange:setResume, onNext:() => setPage('preferences'),
-        offline:mode === 'offline' }),
+        offline:mode === 'offline', unavailable:!mode || mode === 'unreachable' }),
       page === 'preferences' && h(PreferencesStep, { preferences, onChange:setPreferences,
         onBack:() => setPage('resume'), onMatch:() => startMatching(false) }),
-      page === 'matches' && h(MatchesPage, { key:run?.run_id, onBack:() => setPage('preferences'),
+      page === 'matches' && h(MatchesPage, { key:runId, onRetry:retry,
+        onBack:() => { search.current++; setPage('preferences'); },
         onFresh:() => startMatching(true), reused, run, result, error, offline:mode === 'offline' })
     ),
     catalog && h('footer', { className:'catalog' },
-      `Job catalog: ${catalog.job_count} jobs · ${catalog.release_id === 'legacy_baseline'
-        ? 'development baseline' : `release ${catalog.release_id}`}`)
+      jobCount(catalog.job_count), catalog.release_id === 'legacy_baseline' ? ' in the sample catalog' : ' in the catalog',
+      updated && ' · Updated ' + updated)
   );
 }
 ReactDOM.createRoot(document.getElementById('root')).render(h(App));

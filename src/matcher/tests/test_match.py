@@ -107,6 +107,24 @@ def test_skill_found_in_text_when_extractor_missed_it():
     assert (out.status, out.evidence_ids, out.evidence_type) == ("supported", ["E1.1"], "bullet")
 
 
+@pytest.mark.parametrize("skill, line, supported", [
+    ("data pipelines", "Built a data pipeline to process events.", True),
+    ("data pipelines", "Built a data-pipeline for daily events.", True),
+    ("data pipeline", "Built data pipelines for daily events.", True),
+    ("dashboards", "Built a dashboard for risk analysts.", True),
+    ("APIs", "Maintained a REST API.", True),
+    ("data pipelines", "Managed the sales pipeline.", False),
+    ("data pipelines", "Checked data pipelined from a partner.", False),
+    ("Pandas", "Tracked a panda at the zoo.", False),
+    ("Java", "Built a JavaScript application.", False),
+])
+def test_singular_and_plural_skill_names_keep_the_full_phrase(skill, line, supported):
+    idx = SkillIndex(resume(evidence=[bullet("E1.1", "E1", line)]), NORM)
+    result = match_skill(req(skills=[skill], quote=f"Experience with {skill}"), idx, years_none)
+    assert result.status == ("supported" if supported else "insufficient")
+    assert result.evidence_ids == (["E1.1"] if supported else [])
+
+
 @pytest.mark.parametrize("skills", [[], ["PySpark"]])
 def test_pyspark_matches_itself_but_is_not_a_spark_alias(skills):
     r = resume(evidence=[bullet("E1.1", "E1", "Built pipelines in PySpark on Databricks.", skills)])
@@ -805,6 +823,41 @@ def test_a_skill_only_in_the_skills_section_is_checked_against_the_bullets():
     assert (by_id["R1"]["method"], by_id["R1"]["status"]) == ("llm", "supported")       # done, not named
     assert (by_id["R2"]["status"], by_id["R2"]["evidence_type"]) == ("insufficient", "listed_only")  # never uncertain
     assert M.validate_match(m, jd, {**DL_RESUME, "extractor_version": "t"}) == []
+
+
+@pytest.mark.parametrize("judged", ["partial", "supported"])
+@pytest.mark.parametrize("listed", [True, False])
+def test_pipeline_does_not_prove_an_assumed_implementation_language(judged, listed):
+    profile = resume(experience=[exp("E1", "internship", "Jun 2026", "Aug 2026")],
+                     evidence=[bullet("E1.1", "E1", "Built a data pipeline for daily event data.")],
+                     listed=["Python"] if listed else [])
+    call, sent = _llm({"R2": (judged, ["E1.1"], "Data pipeline built likely using Python.")})
+    jd = _jd(req("R1", skills=["data pipelines"], quote="Build data pipelines"),
+             req("R2", skills=["Python"], quote="1+ years of programming experience in Python"))
+    match, _ = M.match_one(profile, jd, normalizer=NORM, as_of=AS_OF, judge_call=call, model="m")
+    pipeline, language = match["results"]
+    assert "R1:" not in sent[0]
+    assert (pipeline["method"], pipeline["status"], pipeline["evidence_ids"]) == ("alias", "supported", ["E1.1"])
+    assert (language["status"], language["evidence_ids"]) == ("insufficient", [])
+    assert language["evidence_type"] == ("listed_only" if listed else "none")
+    assert "likely" not in language["reason"]
+    assert M.validate_match(match, jd, {**profile, "extractor_version": "t"}) == []
+
+
+@pytest.mark.parametrize("skill, line, expected", [
+    ("SQL", "Stored records in PostgreSQL.", "partial"),
+    ("SQL", "Optimized queries with joins in PostgreSQL.", "supported"),
+    ("Econometric analysis", "Scraped a public data set.", "insufficient"),
+    ("Econometrics", "Collected survey data and ran a fixed effects regression.", "supported"),
+])
+def test_judge_must_distinguish_storage_and_collection_from_analysis(skill, line, expected):
+    profile = resume(evidence=[bullet("E1.1", "E1", line)])
+    call, _ = _llm({"R1": ("supported", ["E1.1"], f"This demonstrates {skill}.")})
+    jd = _jd(req("R1", skills=[skill], quote=f"Experience with {skill}"))
+    match, _ = M.match_one(profile, jd, normalizer=NORM, as_of=AS_OF, judge_call=call, model="m")
+    result = match["results"][0]
+    assert result["status"] == expected
+    assert result["evidence_ids"] == ([] if expected == "insufficient" else ["E1.1"])
 
 
 def test_a_failed_judge_call_is_not_turned_into_a_gap():

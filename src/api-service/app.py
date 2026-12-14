@@ -28,7 +28,7 @@ from recommender import RECOMMENDER_VERSION, build_report  # noqa: E402
 from jd_sections import duty_ids  # noqa: E402  (on the path via recommender)
 from role_concepts import role_of  # noqa: E402
 from skill_predictions import model_summary, related_skills, router as skill_predictions_router  # noqa: E402
-from practice import PracticeRequest, practice_skills, practice_turn  # noqa: E402
+from practice import PracticeRequest, practice_skills, practice_turn, unique_skills  # noqa: E402
 
 RUNS = REPO / "runtime" / "runs"
 SAMPLE = REPO / "src" / "resume-extractor" / "tests" / "resumes" / "08_dense_ds.txt"
@@ -177,13 +177,53 @@ def pay_ids(jd: dict) -> set[str]:
             and r.get("kind") in {"capability", "qualification"} and PAY_DISCLOSURE.search(r.get("source_quote", ""))}
 
 
+# Some older postings put employer policies alongside skills. Only exclude clear
+# employer notices, not experience in recruiting, pay analysis or transcription.
+EMPLOYER_NOTICE = re.compile(
+    r"^(?:this posting will be used to fill\b|our use of AI in (?:hiring|recruiting)\b|"
+    r"recording (?:&|and) AI transcription\s*:|recruiting impersonation scams?\s*:|"
+    r"(?:what success looks like|skills|hours per week|required|preferred|knowledge and skills|"
+    r"our commitment to inclusion|general requirements|helpful backgrounds include)\s*:?\s*$|#LI-[\w-]+\s*$|"
+    r"at [^,]{1,80}, one of our values is\b|we may use AI tools in our recruiting process\b)", re.I)
+INFO_HEADING = re.compile(
+    r"(?:why (?:join us|this role(?: matters)?)|what you(?: will|['’]ll) (?:gain|learn(?: more about after you['’]re hired)?)|"
+    r"what we['’]ll bring (?:to|for) .{1,50}|what .{1,40} can offer you|AI policy|benefits and perks)[:?]?", re.I)
+
+
+def excluded_ids(jd: dict, company: str = "") -> set[str]:
+    """Older parses keep benefits and onboarding under the preceding qualifications heading."""
+    omitted = pay_ids(jd)
+    informational = False
+    section = None
+    for r in jd["requirements"]:
+        quote = r.get("source_quote", "").strip("\ufeff\u200b \t\n")
+        if section != r.get("section"):
+            section, informational = r.get("section"), False
+        if INFO_HEADING.fullmatch(quote) or (company and quote.rstrip(":?").casefold() == "why " + company.casefold()):
+            informational = True
+            omitted.add(r["id"])
+            continue
+        if re.fullmatch(r"(?:required|preferred|(?:minimum |required )?qualifications|requirements|skills):?", quote, re.I):
+            informational = False
+            omitted.add(r["id"])
+            continue
+        # Keep real eligibility conditions, even when they refer to a salary.
+        if (r.get("priority") != "eligibility" and (EMPLOYER_NOTICE.search(quote) or (
+                informational and r.get("kind") == "capability" and
+                not re.search(r"\b(?:must|visa|citizenship|sponsorship|work authorization|on-?site|requires?)\b", quote, re.I)))
+                or re.fullmatch(r"in-office requirement statement:\s*", quote, re.I)
+                or re.search(r"base salary range for this position\.\s+the position is (?:also )?eligible for equity", quote, re.I)):
+            omitted.add(r["id"])
+    return omitted
+
+
 def display_priority(entry: dict, duties: set) -> str:
     """The v6 parser stores responsibilities as preferred. Show them as duties, not nice-to-haves."""
     return "duty" if (entry["job_id"], entry["requirement_id"]) in duties else entry["priority"]
 
 
 def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = frozenset(), *,
-         focused: bool = False) -> dict:
+         focused: bool = False, excluded: set | frozenset = frozenset()) -> dict:
     """The recommender's cross-job lists, limited to `reach`: jobs within reach that the cards also trust.
 
     One entry per job (required wins over preferred, then duty), jobs in rank order, most-required items first.
@@ -201,6 +241,8 @@ def plan(report: dict, reach: list[str], by_id: dict, duties: set | frozenset = 
             priority, then = {}, {}
             ids = []
             for where in item["jobs"]:
+                if (where["job_id"], where.get("requirement_id")) in excluded:
+                    continue
                 if focused:
                     if where["job_id"] not in reach:
                         continue
@@ -241,11 +283,17 @@ def resume_lines(report: dict, cards: list[dict], duties: set) -> dict | None:
     if not report.get("resume_lines"):
         return None
     order = {card["job_id"]: i for i, card in enumerate(cards)}
+    # The parser can produce multiple skill checks from the same sentence.
+    # Only merge entries when their job, sentence, priority and evidence agree.
+    citations = {}
+    for c in sorted(report.get("citations", []), key=lambda c: order[c["job_id"]]):
+        priority = display_priority(c, duties)
+        key = (c["job_id"], c["quote"], priority, tuple(sorted(c["evidence_ids"])))
+        citations[key] = {"job_id": c["job_id"], "quote": c["quote"], "priority": priority,
+                          "lines": c["evidence_ids"]}
     return {"lines": report["resume_lines"],
             "jobs": [{"job_id": card["job_id"], "company": card["company"], "title": card["title"]} for card in cards],
-            "cites": [{"job_id": c["job_id"], "quote": c["quote"], "priority": display_priority(c, duties),
-                       "lines": c["evidence_ids"]}
-                      for c in sorted(report.get("citations", []), key=lambda c: order[c["job_id"]])]}
+            "cites": list(citations.values())}
 
 
 CARDS = 8
@@ -279,12 +327,14 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     bases = level_bases(catalog)
     cards, trusted = [], set()
     duties, duty_only = set(), set()
+    excluded = set()
     for advice in report["jobs"]:
         job = by_id[advice["job_id"]]
         jd = jds[advice["job_id"]]
-        pay = pay_ids(jd)
-        if pay:
-            jd = {**jd, "requirements": [r for r in jd["requirements"] if r["id"] not in pay]}
+        omitted = excluded_ids(jd, job.get("company"))
+        if omitted:
+            excluded.update((job["job_id"], rid) for rid in omitted)
+            jd = {**jd, "requirements": [r for r in jd["requirements"] if r["id"] not in omitted]}
         has_required = has_required_lines(jd)
         ids = duty_ids(jd)
         duties.update((job["job_id"], rid) for rid in ids)
@@ -296,9 +346,10 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
             duty_only.add(job["job_id"])
             warnings.append("This posting lists no explicit requirements; coverage is measured on its responsibilities.")
         if not assessable:
-            warnings.append("No assessable required requirements were extracted; coverage and readiness cannot be assessed.")
+            warnings.append("We couldn’t score the requirements. Check the original posting before applying.")
         elif not restricted:
             trusted.add(job["job_id"])
+        extra = [n for n in advice.get("additional_notes", []) if omitted.isdisjoint(n.get("cites", []))]
         cards.append({"job_id": job["job_id"], "rank": advice["rank"],
                       "snapshot_id": job["snapshot_id"],
                       "company": job["company"], "title": job["title"],
@@ -309,8 +360,9 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
                       "eligibility": "unknown" if restricted and advice["eligibility"] == "met" else advice["eligibility"],
                       "required_coverage": advice["required_coverage"] if assessable else None,
                       "match_score": advice.get("match_score") if assessable else None,
-                      "notes": [note for note in advice["notes"] if pay.isdisjoint(note.get("cites", []))],
-                      "more_notes": advice["more_notes"],
+                      "notes": [note for note in advice["notes"] if omitted.isdisjoint(note.get("cites", []))],
+                      "additional_notes": extra,
+                      "more_notes": len(extra) if "additional_notes" in advice else advice["more_notes"],
                       "listed_skills": list(dict.fromkeys(
                           skill["raw"] for req in jd["requirements"] if req.get("kind") == "skill"
                           for skill in req.get("skills_any_of") or [])),
@@ -321,18 +373,19 @@ def view(report: dict, catalog: Catalog | None = None) -> dict:
     cards.sort(key=lambda item: (item["action"] == "needs_review", item["job_id"] in duty_only, item["rank"]))
     resume = resume_lines(report, cards, duties)
     reach = [job_id for job_id in report.get("jobs_within_reach", []) if job_id in trusted]
-    full = plan(report, reach, by_id, duties)
+    full = plan(report, reach, by_id, duties, excluded=excluded)
     skills = practice_skills(full, cards, overview=True)
     cards = one_per_company(cards)
     for card in cards:
         job_id = card["job_id"]
-        card["plan"] = plan(report, [job_id] if job_id in reach else [], by_id, duties, focused=True)
+        card["plan"] = plan(report, [job_id] if job_id in reach else [], by_id, duties, focused=True, excluded=excluded)
         # A report note abbreviates the posting. Keep the exact cited requirement for its disclosure.
         requirements = {r["id"]: r["source_quote"] for r in jds[job_id]["requirements"] if r.get("source_quote")}
-        for i, note in enumerate(card["notes"]):
-            quotes = list(dict.fromkeys(requirements[c] for c in note.get("cites", []) if c in requirements))
-            if quotes and note.get("text"):
-                card["notes"][i] = {**note, "quotes": quotes}
+        for section in ("notes", "additional_notes"):
+            for i, note in enumerate(card[section]):
+                quotes = list(dict.fromkeys(requirements[c] for c in note.get("cites", []) if c in requirements))
+                if quotes and note.get("text"):
+                    card[section][i] = {**note, "quotes": quotes}
     return {"resume_id": report["resume_id"], "recommender_version": report.get("recommender_version"),
             "total_matched": len(report["jobs"]),
             "showing": len(cards), "phase": "complete", "jobs": cards, "plan": plan_preview(full),
@@ -390,10 +443,10 @@ def saved_run(content: bytes, preferences: dict) -> str | None:
                 continue
             resume_file = next(folder.glob("resume.*"))
             if hashlib.sha256(resume_file.read_bytes()).digest() == wanted:
-                # Only invalidate older scores that actually included pay as a requirement.
+                # Invalidate older scores that included employer notices as requirements.
                 shortlist_file = folder / "shortlist.jsonl"
                 if shortlist_file.exists() and any(
-                    pay_ids(json.loads(line)) for line in shortlist_file.read_text(encoding="utf-8").splitlines() if line.strip()
+                    excluded_ids(json.loads(line)) for line in shortlist_file.read_text(encoding="utf-8").splitlines() if line.strip()
                 ):
                     continue
                 return folder.name
@@ -461,8 +514,8 @@ def process(folder: Path, input_name: str, preferences: dict, catalog: Catalog |
                 jd = json.loads(line)
                 if jd["job_id"] in chosen:
                     job = job_rows.get(jd["job_id"], {})
-                    pay = pay_ids(jd)
-                    jd["requirements"] = [r for r in jd["requirements"] if r["id"] not in pay]
+                    omitted = excluded_ids(jd, job.get("company"))
+                    jd["requirements"] = [r for r in jd["requirements"] if r["id"] not in omitted]
                     # What the posting is scored as (core skills differ by role): docs/MATCHING_POLICY.md
                     jd["role"] = role_of(job.get("role_family"), job.get("title", ""), jd["requirements"])
                     selected_jds.append(jd)
@@ -632,6 +685,8 @@ def get_result(run_id: str) -> dict:
     if result.get("phase") == "complete" and result.get("plan"):
         if "practice_skills" not in result:  # Older cloud results only have the displayed cards and plan.
             result["practice_skills"] = practice_skills(result["plan"], result["jobs"], overview=True)
+        else:
+            result["practice_skills"] = unique_skills(result["practice_skills"], result["plan"])
         for job in result["jobs"]:
             # Cloud results saved before per-job plans still have card notes and listed skills.
             if "plan" not in job:

@@ -69,14 +69,15 @@ def test_missing_required_skill_is_build():
     assert build and "R4" in build[0]["cites"] and "Fivetran or dbt or Snowflake: missing" in build[0]["text"]
 
 
-def test_one_jd_line_gives_one_note_with_bullet_text():
+def test_one_jd_line_gives_one_note_with_a_bullet_citation():
     notes = notes_for("07_messy_format", "mercor_de")
     line = [n for n in notes if "R2" in n["cites"]]
     assert len(line) == 1                                                # R1-R4 share one JD sentence
     n = line[0]
     # Python is only in the Skills section: a gap to build (docs/MATCHING_POLICY.md), so the line is "build"
     assert n["type"] == "build" and {"R1", "R2", "R3", "R4", "E2.1", "E1.2"} <= set(n["cites"])
-    assert '"wrote ad-hoc SQL for finance"' in n["text"]                 # quotes the resume line
+    assert "wrote ad-hoc SQL for finance" not in n["text"]              # shown once via E2.1 in the disclosure
+    assert "scale or a result" in n["text"]
     assert "Python is only in your skills list, no bullet shows it" in n["text"]
     assert "dbt ✓ (E1.2)" in n["text"]                                  # names the alternative actually used
     assert n["text"].startswith("Proven experience in data engineering, with strong knowledge of SQL, Python, and…")
@@ -147,11 +148,17 @@ def pairs_for(resume, judge=M.offline_judge):
 
 
 def test_report_caps_notes_and_counts_the_rest():
-    report, problems = R.build_report(PROFILES["07_messy_format"], pairs_for("07_messy_format"), max_notes=2)
+    profile, pairs = PROFILES["07_messy_format"], pairs_for("07_messy_format")
+    report, problems = R.build_report(profile, pairs, max_notes=2)
     assert problems == []
-    for job in report["jobs"]:
+    full, _ = R.build_report(profile, pairs, max_notes=100)
+    for job, all_notes in zip(report["jobs"], full["jobs"]):
         assert len(job["notes"]) <= 2
-    assert any(job["more_notes"] > 0 for job in report["jobs"])
+        assert job["more_notes"] == len(job["additional_notes"])
+        assert job["notes"] + job["additional_notes"] == all_notes["notes"]
+    extra = next(j["additional_notes"] for j in report["jobs"] if j["more_notes"] > 0)
+    extra[0]["cites"].append("P123.45")
+    assert any("P123.45" in error for error in R.validate_report(report, pairs, profile))
 
 
 def test_ineligible_jobs_rank_last():
@@ -517,11 +524,39 @@ def test_use_the_word_names_one_word_and_never_one_the_bullet_already_has():
     assert any("etl" in s.lower() for s in shown)
 
 
+def test_supported_pipeline_and_related_tool_do_not_prompt_keyword_substitution():
+    profile = copy.deepcopy(PROFILES["07_messy_format"])
+    profile["evidence"] = [{**profile["evidence"][0], "skills": [],
+                            "source_text": "Built a data pipeline to load reports into Power BI."}]
+    row = {"kind": "skill", "status": "resolved", "section": "Requirements", "qualification_any_of": None,
+           "parsed_by": "llm", "priority": "required"}
+    jd = {"job_id": "test", "snapshot_id": "snap_2026-12-11", "parser_version": "t", "requirements": [
+        {**row, "id": "R1", "source_quote": "Build data pipelines", "skills_any_of": [{"raw": "data pipelines"}]},
+        {**row, "id": "R2", "source_quote": "Familiarity with Tableau", "skills_any_of": [{"raw": "Tableau"}]}]}
+
+    def call(messages, model):
+        return {"judgments": [{"requirement_id": "R2", "status": "partial", "evidence_ids": ["E1.1"],
+                               "reason": "Power BI is a related tool. This example does not show Tableau."}]}
+
+    match, _ = M.match_one(profile, jd, normalizer=NORM, as_of=AS_OF, judge_call=call, model="m")
+    report, problems = R.build_report(profile, [(match, jd)])
+    assert problems == []
+    assert report["jobs_within_reach"] == ["test"]
+    assert report["show_on_resume"] == report["to_build"] == []
+    assert [(c["requirement_id"], c["evidence_ids"]) for c in report["citations"]] == [("R1", ["E1.1"])]
+    note, = report["jobs"][0]["notes"]
+    assert note["type"] == "reframe" and note["cites"] == ["R2", "E1.1"]
+    assert "does not show Tableau" in note["text"] and "use the word" not in note["text"]
+
+
 @pytest.mark.parametrize("names, line, found", [
     (["deploy"], "Deployed it with TorchServe", True),
     (["ML"], "Built an HTML dashboard", False),        # "ML" inside "HTML" does not count
     (["ML"], "Led ML experiments", True),
     (["ETL", "ELT"], "Nightly loads into PostgreSQL", False),
+    (["data pipelines"], "Built a data pipeline for retail orders.", True),
+    (["Java"], "Built a JavaScript app.", False),
+    (["SQL"], "Used SQLite for storage.", False),
 ])
 def test_already_named(names, line, found):
     assert R.already_named(names, ["E1.1"], {"E1.1": line}) is found

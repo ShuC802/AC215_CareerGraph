@@ -359,13 +359,31 @@
             ],
             "title": "Mode"
           },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/Turn"
             },
             "type": "array",
-            "maxItems": 3,
+            "maxItems": 10,
             "title": "History"
+          },
+          "finish": {
+            "type": "boolean",
+            "title": "Finish",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -410,6 +428,12 @@
             "maxLength": 700,
             "minLength": 1,
             "title": "Question"
+          },
+          "feedback": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Feedback",
+            "default": ""
           },
           "answer": {
             "type": "string",

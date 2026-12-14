@@ -239,7 +239,8 @@ class JobAdvice(Strict):
     match_score: float | None = Field(
         default=None, description="Weighted share of the posting the resume shows, 0..1 (docs/MATCHING_POLICY.md)")
     notes: list[Note] = Field(description="Most important first, at most max_notes")
-    more_notes: int = Field(description="How many lower-priority notes were left out")
+    more_notes: int = Field(description="How many lower-priority notes were left out of the card")
+    additional_notes: list[Note] = Field(default_factory=list, description="Remaining notes for the plan and resume")
 
 
 class GapJob(Strict):

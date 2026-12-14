@@ -97,6 +97,24 @@ def ids_of(item: dict, multi: str = "lines", single: str = "line") -> list[str]:
     return [item[single]] if item.get(single) else []
 
 
+def grouped_bullets(entry: dict, lines: dict[str, Line]) -> list[tuple[list[str], list[str]]]:
+    """Repair a wrap split by the model only across adjacent bullets of this entry."""
+    groups: list[tuple[list[str], list[str]]] = []
+    for bullet in entry.get("bullets", []):
+        ids = ids_of(bullet)
+        if not ids:
+            continue
+        skills = bullet.get("skills") or []
+        if groups:
+            prior_ids, prior_skills = groups[-1]
+            if lines[ids[0]].continuation_of == prior_ids[-1]:
+                prior_ids.extend(ids)
+                prior_skills.extend(skills)
+                continue
+        groups.append((ids, list(skills)))
+    return groups
+
+
 def find_dates(text: str) -> tuple[str | None, str | None]:
     m = DATE_RANGE.search(text)
     if m:
@@ -235,15 +253,15 @@ def build_profile(layout: dict, lines_list: list[Line], resume_id: str,
                     "source_text": header,
                 })
             label = "Experience" if prefix == "E" else "Project"
-            for j, b in enumerate(entry.get("bullets", []), 1):
-                src = text_of(ids_of(b))
+            for j, (ids, names) in enumerate(grouped_bullets(entry, lines), 1):
+                src = text_of(ids)
                 evidence.append({
                     "id": f"{prefix}{k}.{j}",
                     "section": "experience" if prefix == "E" else "project",
                     "parent_id": f"{prefix}{k}",
                     "source_ref": f"{label} {k}, bullet {j}",
                     "source_text": src,
-                    "skills": skills_from(b.get("skills", []), src, f"{prefix}{k}.{j}"),
+                    "skills": skills_from(names, src, f"{prefix}{k}.{j}"),
                 })
 
     # Skills section (listed-only)

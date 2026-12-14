@@ -1,7 +1,9 @@
 """One practice turn. The browser keeps the conversation and the matching report stays unchanged."""
 
 import json
+import logging
 import os
+import re
 from collections import Counter
 from typing import Literal
 
@@ -9,6 +11,35 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 import llm_client
+from normalize import Normalizer
+
+
+_names = Normalizer()
+
+
+def skill_key(skill: str) -> str:
+    # Reuse the matcher's alias table without storing unknown labels between requests.
+    return _names.canonical(skill) if _names.is_known(skill) else skill.casefold()
+
+
+def alternatives(label: str) -> list[str]:
+    """The plan joins alternatives with ' or '. A lesson is about just one skill."""
+    return [part for part in re.split(r"\s+or\s+", label.strip(), flags=re.I) if part and len(part) <= 500]
+
+
+def unique_skills(skills: list[str], plan: dict) -> list[str]:
+    """Keep the first spelling and connect plan links to the exact menu labels."""
+    labels = {}
+    for raw in skills:
+        for skill in alternatives(raw):
+            labels.setdefault(skill_key(skill), skill)
+    for item in plan.get("to_build", []) + plan.get("show_on_resume", []):
+        if item.get("kind", "skill") == "skill":
+            keys = dict.fromkeys(skill_key(s) for s in alternatives(item["label"]))
+            topics = [labels[k] for k in keys if k in labels]
+            if topics != [item["label"]]:
+                item["practice_topics"] = topics
+    return list(labels.values())
 
 
 def listed_skills(jobs: list[dict], limit: int | None = 5) -> list[str]:
@@ -18,13 +49,13 @@ def listed_skills(jobs: list[dict], limit: int | None = 5) -> list[str]:
     for job in jobs:
         listed = job.get("listed_skills", []) + (job.get("related_skills") or {}).get("listed", [])
         seen = set()
-        for skill in listed:
-            skill = skill.strip()
-            key = skill.casefold()
-            if key not in seen and skill and len(skill) <= 500:
-                labels.setdefault(key, skill)
-                counts[key] += 1
-                seen.add(key)
+        for raw in listed:
+            for skill in alternatives(raw):
+                key = skill_key(skill)
+                if key not in seen:
+                    labels.setdefault(key, skill)
+                    counts[key] += 1
+                    seen.add(key)
     return [labels[key] for key, _ in counts.most_common(limit)]
 
 
@@ -35,12 +66,7 @@ def practice_skills(plan: dict, jobs: list[dict], *, overview: bool = False) -> 
     skills.extend(item["label"] for item in plan.get("show_on_resume", []) if item.get("kind", "skill") == "skill")
     if overview:
         skills.extend(listed_skills(jobs, limit=None))
-    labels = {}
-    for skill in skills:
-        skill = skill.strip()
-        if skill and len(skill) <= 500:
-            labels.setdefault(skill.casefold(), skill)
-    return list(labels.values()) or listed_skills(jobs)
+    return unique_skills(skills, plan) or listed_skills(jobs)
 
 
 class Turn(BaseModel):
@@ -155,7 +181,7 @@ def coaching_instruction(request: PracticeRequest) -> str:
             "answer clarification requests and ask one natural follow-up "
             "about their actual decision, trade-off, evidence or reasoning. If stuck, narrow the scenario. "
             "Do not tutor, evaluate, grade, or give feedback during the interview. "
-            'Return JSON {"question": "..."} with one concise interviewer turn.'
+            'Return JSON {"question": "..."} with one interviewer turn of at most 40 words.'
         )
     return (
         "Teach the selected skill through a Socratic conversation. Introduce one useful idea with a tiny "
@@ -166,8 +192,9 @@ def coaching_instruction(request: PracticeRequest) -> str:
         "Correct specific misunderstandings. After success change one detail to check understanding. "
         "Start directly with the idea, without a greeting, praise or a score. Use backticks for commands. "
         "Be precise about what the step changes and what stays unchanged. Do not end the lesson. "
-        "Put the short teaching point in feedback and exactly one "
-        'simple follow-up in question. Return JSON {"feedback": "...", "question": "..."}.'
+        "Put the teaching point in feedback in one or two short statements, at most 35 words. "
+        "Ask exactly one follow-up of at most 20 words in question. Never put a question in feedback. "
+        'Return JSON {"feedback": "...", "question": "..."}.'
     )
 
 
@@ -182,12 +209,18 @@ def coach(request: PracticeRequest, job: dict | None) -> Reply:
             "or output format. Stay on topic. "
             "When given a role, tailor the example to its work and listed skills. "
             "Do not ask for personal details, claim a hiring outcome, or invent experience. "
-            "Return only JSON in plain English. Keep each turn under 60 words."
+            "Return only JSON in plain English. Keep the whole reply under 60 words. "
+            "Write examples as short sentences. No Markdown tables, lists, headings or code blocks. "
+            "Use only inline backticks for code."
         )},
         {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
     ]
     for turn in request.history:
-        messages.append({"role": "assistant", "content": f"{turn.feedback}\n{turn.question}".strip()})
+        # Model the same JSON shape on follow-ups as on the first turn.
+        previous = {"question": turn.question}
+        if request.mode == "learn":
+            previous["feedback"] = turn.feedback
+        messages.append({"role": "assistant", "content": json.dumps(previous, ensure_ascii=False)})
         messages.append({"role": "user", "content": turn.answer})
     model = os.environ["OPENAI_MODEL"]
     options = {"reasoning_effort": "low"} if "gpt-oss" in model else {}
@@ -197,9 +230,12 @@ def coach(request: PracticeRequest, job: dict | None) -> Reply:
     choice = response.choices[0]
     if choice.finish_reason == "length":
         raise ValueError("Incomplete practice response")
-    reply = Reply.model_validate(llm_client.parse_json(choice.message.content or ""))
+    payload = llm_client.parse_json(choice.message.content or "")
+    reply = Reply.model_validate({key: value for key, value in payload.items() if value is not None})
     if not (reply.feedback if request.finish else reply.question):
         raise ValueError("Missing practice response")
+    if not request.finish:
+        reply.feedback = reply.feedback.removesuffix(reply.question).rstrip()
     return reply
 
 
@@ -212,6 +248,8 @@ def practice_turn(request: PracticeRequest, result: dict, offline: bool) -> dict
     try:
         reply = offline_reply(request) if offline else coach(request, job)
     except Exception as exc:
+        # Keep provider details and the conversation out of logs and the public error.
+        logging.getLogger(__name__).warning("Practice %s failed (%s)", request.mode, type(exc).__name__)
         raise HTTPException(503, "The practice coach is unavailable. Please try again.") from exc
     if request.finish:
         return {"question": "", "feedback": reply.feedback, "exercise": reply.exercise, "offline": offline}

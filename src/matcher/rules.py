@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
 
 # ---------------------------------------------------------------- shared result type
 
@@ -42,9 +43,19 @@ NO_TEXT_SEARCH = {"r", "go", "ml", "dl", "tf", "js", "py", "ray", "lambda", "hiv
                   "mice", "excel", "survival", "statistics", "scikit", "torch", "transformers", "mongo"}
 
 
-def contains(haystack: str, needle: str) -> bool:
-    pattern = r"(?<![\w+#])" + re.escape(needle.strip()) + r"(?![\w+#])"
-    return re.search(pattern, haystack, re.I) is not None
+# Only vary common count nouns. Removing a final 's' indiscriminately also changes
+# product names (Pandas, Kubernetes) and words such as "analysis".
+COUNT_NOUN = re.compile(r"\b(api|agent|dashboard|database|model|network|pipeline|structure|system|tool)s?$", re.I)
+
+
+@lru_cache(maxsize=1024)
+def skill_pattern(name: str) -> re.Pattern:
+    """Whole skill names, allowing e.g. 'data pipeline' for 'data pipelines'."""
+    name = name.strip()
+    noun = COUNT_NOUN.search(name)
+    stem = name[:noun.end(1)] if noun else name
+    text = r"[\s-]+".join(re.escape(word) for word in stem.split())
+    return re.compile(r"(?<![\w+#])" + text + ("s?" if noun else "") + r"(?![\w+#])", re.I)
 
 
 # Matching-side only (the shared alias table is frozen with the parser): a code host in the Skills
@@ -79,7 +90,7 @@ class SkillIndex:
         spellings = [n for n in self.names_of.get(canonical, {canonical}) if n not in NO_TEXT_SEARCH and len(n) > 2]
         hits = []
         for ev_id, skills in self.bullet_skills.items():
-            if canonical in skills or any(contains(self.bullet_text[ev_id], n) for n in spellings):
+            if canonical in skills or any(skill_pattern(n).search(self.bullet_text[ev_id]) for n in spellings):
                 hits.append(ev_id)
         return hits
 

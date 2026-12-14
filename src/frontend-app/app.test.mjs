@@ -247,6 +247,33 @@ test('53 jobs still need only one meter for each resume bullet', () => {
   assert.equal(elements(panel).filter(el => el.props.className === 'meter').length, 1);
 });
 
+test('the full plan and resume use evidence beyond the card preview without duplicating it', () => {
+  const detail = 'Show the scale of your work with data.';
+  const selected = { ...job, notes:[{ type:'review', text:'Please confirm — "Check the deadline".',
+    quotes:['Check the deadline.'] }], additional_notes:[{ type:'reframe', text:detail, cites:['R4','E1.2'],
+    quotes:['Ability to translate ambiguous product questions into clear, useful charts.'] }], more_notes:1 };
+  const card = text(JobCard({ job:selected, onSelect() {} }));
+  assert.doesNotMatch(card, /Please confirm|charts/);
+  assert.match(card, /See all steps in Plan/);
+  for (const panel of [JobPlan({ job:selected, lines:resume.lines }), ResumePanel({ resume, selected })]) {
+    assert.match(text(panel), /clear, useful charts/);
+    assert.match(text(panel), /Wrote Spark pipelines/);
+    assert.doesNotMatch(text(panel), /omitted|Please confirm/);
+  }
+});
+
+test('alternative skills have individual practice links and the posting still says or', () => {
+  const item = { label:'Pandas or scikit-learn', practice_topics:['Pandas','scikit-learn'], requirement_ids:['R1'] };
+  const selected = { ...job, notes:[{ type:'build', cites:['R1'], text:'Use a library.' }],
+    practice_skills:item.practice_topics, plan:{ to_build:[item] } };
+  const panel = JobPlan({ job:selected, onPractice:skill => state.push(skill) });
+  assert.match(text(panel), /Practice Pandas or scikit-learn/);
+  for (const skill of item.practice_topics) {
+    button(panel, 'Practice ' + skill + ' →').props.onClick();
+    assert.equal(state.at(-1), skill);
+  }
+});
+
 test('matches page names the running stage until a result arrives, or shows the error', () => {
   assert.match(text(matches({ run: { stage: 'matching' } })), /Checking job requirements/);
   assert.match(text(matches({})), /Starting your match/);

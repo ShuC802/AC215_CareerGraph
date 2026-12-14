@@ -1,8 +1,8 @@
-# Recommender (MS5, v0.9)
+# Recommender (MS5, v0.10)
 
 The matcher's results for one resume (one `match_result.json` per job), the `jd_requirements`, and the `resume_profile` become one **recommendation report** (`schemas/models.py::RecommendationReport`). The report has:
 
-- **jobs:** ranked. Each job has the matcher's action (apply / reframe / build / needs_review), the weighted match score, required coverage, and up to 6 notes. Each note quotes the resume line it is about.
+- **jobs:** ranked. Each job has the matcher's action (apply / reframe / build / needs_review), the weighted match score, required coverage, and notes that cite the relevant requirements and resume lines.
 - **show_on_resume:** skills the matcher found under another name in your work.
 - **to_build:** skills and capabilities for which the matcher found no evidence in a bullet.
 - Both lists are counted over `jobs_within_reach` (see below).
@@ -19,7 +19,7 @@ All code, no LLM. The action itself is decided once, by the matcher (`src/matche
 | `review` | eligibility `not_met` or `unknown`, `uncertain` results, soft skills | Please confirm — "Location: San Jose, California"; Your M.S. Data Science ends 2026, so you may no longer be enrolled when the job starts. |
 
 - **One note per JD line.** The parser may cut one sentence into several requirements (skills plus the rest of the sentence). Their results become a single note, so the same sentence is never shown twice. Parts that are fine are marked ✓.
-- **Action first.** The note starts with a short label for the requirement (the full text is in the cited requirement), then says what to do, and quotes the resume line.
+- **Action first.** The note starts with a short label for the requirement, then says what to do. The app can show the full text from the citations.
 - **One eligibility note per card.** Every `not_met` reason goes into one "Not eligible" note, and the card shows nothing else (open conditions and gap advice are moot); otherwise every `unknown` reason goes into one "Please confirm" note that quotes the posting.
 - **No repeats, no judge failures.** A note text appears once per card; requirements the LLM judge failed on are counted in one "could not be checked automatically" note instead of quoting the failure.
 - **Order:**
@@ -27,7 +27,7 @@ All code, no LLM. The action itself is decided once, by the matcher (`src/matche
   2. required build, then required reframe, then required review
   3. preferred build, then preferred reframe, then preferred review
   4. soft skills
-- **Limit.** Only the first `max_notes` (6) notes are shown; `more_notes` counts the rest.
+- **Limit.** The card preview gets the first `max_notes` (6) notes. The report keeps the rest in `additional_notes` for Plan and Your resume, with their count in `more_notes`.
 
 ## Ranking and the two cross-job lists
 
@@ -38,7 +38,7 @@ All code, no LLM. The action itself is decided once, by the matcher (`src/matche
   4. If scores tie, eligibility met before unknown.
 - **Required coverage** = (supported + 0.5 × partial) / required requirements. Soft skills are excluded. If the posting has no required lines, duties count instead.
 - **Which jobs count.** Both lists use jobs in `jobs_within_reach`. Eligibility must allow the job and the [weighted match score](../../docs/MATCHING_POLICY.md) must reach 50%. The API also excludes jobs with no assessable coverage and jobs with a nationality restriction in the title.
-- **`show_on_resume`.** The matcher found evidence for a named skill under a different name. Use the posting’s wording only if it describes your work accurately.
+- **`show_on_resume`.** The matcher found support for a named skill under a different name. Use the posting’s wording only if it describes your work accurately. A partial match can explain a gap but cannot justify adding a skill name.
 - **`to_build`.** These skills and capabilities lack evidence in a bullet. The Skills section alone is insufficient. Missing skills found in a longer requirement replace the full sentence in the list. Soft skills and degree requirements are excluded.
 - **What closing a gap would change.** For a capability gap, `action_if` reruns the matcher's `decide` with full work experience credit on that requirement. The job gets `if_closed` only when the original decision can be reproduced and the resulting action changes. A named skill alone may cover only part of a sentence, so these items never get a projected action. This calculation estimates what the app would recommend, with no claim about hiring outcomes.
 - **Resume lines and citations (v0.8):** `resume_lines` has every bullet of the profile, in resume order. `citations` has one entry per requirement, over all checked jobs, that the matcher marked as `supported` and that cites at least one bullet: the job, the requirement's quote and priority, and the cited bullet ids (`cited_lines`). Soft-skill requirements are left out, as in the coverage, because almost any bullet is cited for them. `partial` results are left out. Limits: a citation is the LLM judge's reading. The code checks that a cited id exists, not that the bullet supports the requirement. One real run (20 jobs, the sample resume) gave 69 citations: 30 with one cited bullet, 22 with two, 17 with three, which is 125 requirement-bullet pairs. One person read 12 random pairs: 7 clear, 2 partly right, 3 loose. The 4 pairs from a requirement with one cited bullet were all clear; the 5 that were partly right or loose all came from requirements with two or three cited bullets. This is why the page shows a requirement with all its cited bullets. Ids of education and experience records are dropped from a citation (1 of the 69 also cited a degree), so the tab can show a bullet as the evidence when the judge also used a record. The counts cover every checked job, also the ones the plan leaves out (ruled out, or needs review). A bullet with few citations is not a weak bullet: few of the checked jobs asked for what it shows.

@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 
-JUDGE_VERSION = "judge-prompt-v0.6"
+JUDGE_VERSION = "judge-prompt-v0.7"
 CONTEXT_JUDGE_VERSION = "judge-context-v1"
 NO_JUDGMENT = "The judge returned no valid judgment for this requirement."   # the recommender never shows it
 
@@ -42,6 +42,10 @@ For EACH requirement return one judgment:
 
 Rules:
 - Judge only from the listed evidence. Do not assume anything that is not written.
+- Never infer a language or tool just because it is commonly used for the task. For example, building
+  a data pipeline does not show Python use. If that is the only connection, return insufficient.
+- Storing records in a database does not prove the candidate wrote SQL queries. Collecting or
+  scraping data alone does not show analysis. Look for the method or the result of the analysis.
 - A word match alone is not enough ("sales pipeline" is not a data pipeline). Real work counts even
   without the exact words ("built daily API ingestion into PostgreSQL using Airflow" shows building data pipelines).
 - For "strong", "deep", "expert", "proficiency" or "N+ years" with N above 2, use partial unless the evidence
